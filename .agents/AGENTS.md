@@ -1,8 +1,36 @@
+# General Agent Guidelines
+
+This document defines the core operating principles, workspace boundaries, and scripting policies for AI agents.
+
+## 1. Direct Execution & Scope Boundaries
+
+- **Jump Straight to the Task:** Begin working on the user's explicit request immediately without unnecessary preamble or broad repository reconnaissance, unless the task inherently requires>
+- **No Unsolicited Exploration:** Do **not** browse, list, search, or read files and directories that were not mentioned by the user or are not directly required to complete the task. Howeve>
+- **Use Native Tools First:** Always use built-in agent tools (such as `read_file`, `edit_file`, `write_file`) for reading source documents, viewing PDFs/images, and writing or editing conte>
+
+## 2. Scripting & Shell Execution Policy
+
+Scripts and shell commands must **never** be used as a crutch for routine reading or post-hoc checking, but **should** be used when they prevent massive token waste on purely mechanical file>
+
+### 2.1 Strictly Prohibited Scripting (Do NOT Do This)
+1. **No Ad-Hoc Formatting Verification Scripts:**
+   - Do **not** write or execute throwaway Python, regex, or shell scripts to verify Markdown structure, LaTeX delimiters, heading hierarchies, or callout formatting after writing or editing>
+   - *(Note: Standard project build tools, compilers, linters, and test suites—such as `pytest`, `eslint`, `tsc`, `ruff`, or `cargo test` in software repositories—remain encouraged when veri>
+2. **No File-Exploration or Document-Parsing Scripts:**
+   - Do **not** run shell commands or Python scripts to explore the directory tree, inspect file lengths/contents, or extract text/images from PDFs when native reading tools can handle them >
+
+### 2.2 High-Efficiency Mechanical Operations (When to Use or Propose Scripts)
+1. **Bulk File Concatenation, Splicing, and Splitting:**
+   - When a workflow requires purely mechanical manipulation of large text blocks—such as **concatenating multiple large files** (e.g., combining ~1,000-line sections written by subagents in>
+   - In these high-leverage cases where a short script or shell command (`cat`, `sed`, `head`/`tail`, or a 5-line Python script) will save substantial time and token usage:
+     - **Run the concise command/script directly** if it is a safe, deterministic mechanical step (like concatenating completed subagent section files into the final target file), **or ask t>
+     - Clean up any temporary helper scripts or intermediate files immediately after the operation succeeds.
+
+---
+
 # Note Writing & Skeleton Index Guidelines
 
 Follow these formatting and writing standards strictly when creating study notes or active-recall indexes, alongside `Agents/GeneralGuidelines.md`.
-
----
 
 ## 1. Note Writing Guidelines
 
@@ -102,8 +130,6 @@ Use callouts as visual anchors for formal blocks while keeping surrounding expla
 - Fix OCR artifacts, broken line wraps, and garbled symbols.
 - Correct speech-to-text errors in transcripts into proper domain terminology (e.g., "sea moss" $\to$ "CMOS", "key map" $\to$ "K-map", "t p d" $\to$ `$t_{pd}$`).
 
----
-
 ## 2. Skeleton Index Guidelines
 
 The **Skeleton Index** at the end of a note acts like a closed-book exam: testing exhaustive active recall of every concept, worked example, and problem without hints, formulas, or solutions.
@@ -131,3 +157,82 @@ The **Skeleton Index** at the end of a note acts like a closed-book exam: testin
 ### 2.4 Actionable Prompt Verbs
 Phrase theoretical prompts as direct challenges using strong imperative verbs:
 - *"Define..."*, *"State the necessary conditions for..."*, *"State and prove [Theorem]"*, *"Derive the governing equation for..."*, *"Explain the mechanism behind..."*, *"Compare [X] vs [Y] in terms of [Criteria]"*, *"Determine..."*, *"Evaluate and justify..."*.
+
+
+---
+
+# Visualization Guidelines
+
+This document defines the environment, libraries, styling standards, workspace structure, and workflows for generating mathematical and technical visualizations (static figures and animations) across the repository.
+
+## 1. Environment & Available Libraries
+
+All visualization scripts must run inside the dedicated **`visuals`** Conda environment (Python 3.11):
+- Run commands via `conda run -n visuals <command>` or after activating the environment via `conda activate visuals`.
+
+### Available Libraries and Tools:
+- **Manim Community (`manim`)**: Programmatic 2D/3D mathematical animations and static scene frames (`manim -s`).
+- **Matplotlib (`matplotlib`)**: 2D and 3D plotting, coordinate geometry, custom patches, and publication-quality figures.
+- **Pillow (`PIL`)**: Raster image processing, transformations, and format conversion.
+- **NumPy & SciPy**: Vector/matrix computations, coordinate projection, numerical calculus, and scientific algorithms.
+- **SymPy**: Symbolic mathematics, algebraic derivations, and exact formula manipulation.
+- **Seaborn**: Statistical data visualizations and styled distribution plots.
+- **Plotly**: Modern interactive and high-resolution charting.
+- **NetworkX**: Graph theory structures, network nodes, and tree visualizations.
+- **LaTeX (pdfTeX / TeX Live with `amsmath`, `amssymb`)**: Native typesetting for LaTeX mathematical typography.
+- **ffmpeg**: Video compilation, slicing, re-encoding, and audio/video format conversions.
+
+## 2. Workspace & Directory Rules
+
+- Put all visualization projects inside **`tempp/Visualization/`**.
+- For each visualization task, create a dedicated folder inside `tempp/Visualization/` (e.g., `tempp/Visualization/<task_name>/`).
+- Place **all** script files, intermediate build/media files (e.g., `./media`), and final exported outputs inside this dedicated task folder.
+- Execute all generation scripts from inside that dedicated folder (or pass `--media_dir ./media`) so that **nothing is generated outside this folder**.
+
+## 3. Universal Theme & Verification Rules
+
+- **Dark Theme:**
+  - Set the background color to `#121212` (for Manim: `config.background_color = "#121212"`; for Matplotlib: `facecolor="#121212"` on both figure and axes).
+  - Use light, high-contrast, vivid colors for all axes, grids, geometry, text, and labels (e.g., Cyan `#38BDF8`, Salmon/Coral `#F87171`, Gold `#FACC15`, Violet `#C084FC`, Teal `#2DD4BF`, Crisp White `#FFFFFF`, Slate Gray `#94A3B8`).
+- **Clutter-Free Visuals:**
+  - Prioritize visual geometry, intuitive arrows, and concise mathematical notations over large blocks of text.
+  - Avoid lengthy paragraphs, explanations, or cards inside the diagram itself unless explicitly requested.
+- **No Self-Verification via Image/Video Inspection:**
+  - **Do NOT visually verify the output yourself** (do not extract frames, read image files, or inspect generated videos/images). It is unreliable and wastes tokens.
+  - Rely on execution exit codes and terminal logs to ensure successful rendering, then invite the user to review the final output.
+- **Subagents for Multiple Visuals:**
+  - When generating multiple diagrams or complex visual suites, delegate separate visuals to subagents where each subagent strictly adheres to these guidelines.
+
+## 4. Format-Specific Instructions
+
+### 4.1 Static Figures (Matplotlib or Manim Static `-s`)
+- **Format:** Export or convert the final figure into a storage-efficient **`.webp`** file.
+- **Export Methods:**
+  - **Matplotlib / Pillow:**
+    ```python
+    fig.savefig("output.webp", format="webp", dpi=150, pil_kwargs={"quality": 85}, bbox_inches="tight")
+    ```
+  - **CLI Tools:**
+    ```bash
+    cwebp -q 85 input.png -o output.webp
+    # or
+    ffmpeg -i input.png -c:v libwebp -quality 85 output.webp
+    ```
+- **Workflow:**
+  1. Write the figure generation script inside `tempp/Visualization/<task_name>/`.
+  2. Execute the script in the `visuals` environment and resolve any runtime/LaTeX errors.
+  3. Ensure the final image is saved as `.webp` inside the dedicated folder.
+  4. Ask the user to review the generated figure.
+
+### 4.2 Animations (Manim Community / Video)
+- **Format:** Export or convert the final animation into a storage-efficient **`.webm`** file (VP9 codec).
+- **Resolution & Framerate:** Render at **720p** resolution (`1280x720`, 30 fps — e.g., `manim -qm` or `-r 1280,720 --fps 30`).
+- **Conversion Command:**
+  ```bash
+  ffmpeg -i input.mp4 -c:v libvpx-vp9 -b:v 0 -crf 36 -an output.webm
+  ```
+- **Workflow:**
+  1. Write the Manim script inside `tempp/Visualization/<task_name>/`.
+  2. Compile the script to video with `--media_dir ./media` (to ensure intermediate files stay local) and resolve any syntax or runtime errors.
+  3. Convert the rendered `.mp4` into a `.webm` file inside the dedicated folder.
+  4. Ask the user to review the rendered video.

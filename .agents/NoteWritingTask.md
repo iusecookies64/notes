@@ -1,7 +1,3 @@
-Read @Agents/NoteWritingGuidelines.md for note writing guidelines.
-
----
-
 # Task
 We are in the process of developing notes for the book Calculus And Analytic Geometry (9ed).
 
