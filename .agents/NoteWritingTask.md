@@ -1,11 +1,5 @@
 # Task
-We are in the process of developing notes for the book Calculus And Analytic Geometry (9ed).
 
-I asked you previously to add notes for section 8.4 to the file @content/Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series.md, which you did successfully, now I want to include some selected problems from the problem set of this section, and add them at the end of note for the section. Unlike the conversation style used for theory, I want more direct and concise solutions, like written by walter rudin himself.
+So, I am in the process of generating notes for my course subjects. We will generate full notes for every module (module = week) for every subject one by one. I have not gone through the lectures, but have collected the transcripts for every lecture and the final review lecture for every week. You have to spawn subagents for each week that will go through the transcripts and then synthesise notes for that week.
 
-The Problem Numbers Are:
-23,33,34,35,36,37,39,41,42
-
-The problem set pages are extracted as images and are present in the following page ranges in the directory @tempp/Calculus/extracted (format page-XYZ.png) from page 643 to 644.
-
-For any out of text visualizations that are required, read @Agents/VisualizationGuidelines.md and generate them, but not add them to the note yet, leave them in the directory and leave placeholder in the note, I'll review and add them myself.
+The input files are in @tempp/Trimester IV/Deep Learning and the output is supposed to go in @content/MSC DSAI/Trimester 4/Deep Learning in the format `Week X - Fitting Title.md`

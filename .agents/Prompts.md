@@ -1,0 +1,83 @@
+### Generate Theory Notes Prompt
+
+We are in the process of developing notes for the book Calculus And Analytic Geometry (9ed). For this task you have to create notes for below mentioned sections and add them to the note @content/Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series.md,
+
+If single section provided, then you can finish the job yourself. In case of multiple sections provided, you don't have to read the content yourself, you have to spin up subagents for each section, each reads content for their own section, then created 2 files, one for note, and other for skeleton index, then you have to write a simple script that combines all in the right order.
+
+The section(s) are extracted as images and are present in the following page ranges in the directory @tempp/Calculus/extracted (format page-XYZ.png)
+- 8.1 -> 613 to 619
+
+---
+
+### Generate Problem Solutions Prompt
+
+We are in the process of developing notes for the book Calculus And Analytic Geometry (9ed).
+
+I asked you previously to add notes for section 8.4 to the file @content/Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series.md, which you did successfully, now I want to include some selected problems from the problem set of this section, and add them at the end of note for the section. Unlike the conversation style used for theory, I want more direct and concise solutions, like written by walter rudin himself.
+
+The Problem Numbers Are:
+23,33,34,35,36,37,39,41,42
+
+The problem set pages are extracted as images and are present in the following page ranges in the directory @tempp/Calculus/extracted (format page-XYZ.png) from page 643 to 644.
+
+For any out of text visualizations that are required, generate them, but not add them to the note yet, leave placeholder in the note, I'll review and add them myself.
+
+---
+
+### Generate MSC Notes Prompt (Old)
+
+So, I am in the process of generating notes for my course subjects. We will generate full notes for every module for every subject one by one. I have not gone through the lectures, but have collected the list of topics for every lesson in each module (week) in a json file. Along with the list of topics, I have also included transcripts of the the lecture that sort of goes over the weeks topics (not exhaustive coverage). This is MSc curriculum, hence you have to keep the depth accordingly, you have to go through the topics and transcript for the week and then first generate a plan of what all topics and subtopics should be covered in the note, what to be taught in every subtopic etc. then once the plan is approved, you will launch subagents that each will be responsible for writing a particular section. Each subagent should generate 2 files, one for content, one for skeleton index, and you will use a simple script to combine the file in the correct order and put in output file. The agents should write the note following the guidelines.
+
+#### Source Materials In:
+@tempp/Trimester IV/Deep Learning
+
+#### Output File:
+@content/MSC DSAI/Trimester 4/Week 1 - Deep Learning Foundations.md
+
+#### Annotated JSON Blueprint:
+```json
+{
+    "Modules": [
+    {
+        "Title": "<string: Week Module Title (e.g. 'Week 1: Deep Learning Foundations')>",
+        "Modules": [
+        {
+            "Title": "<string: Lesson Submodule Title (e.g. 'Lesson 1: Foundations of Deep Learning')>",
+            "Modules": [
+            /* Recursive submodules if present (typically empty: []) */
+            ],
+            "Topics": [
+            {
+                "Title": "<string: Topic / Content Item Title (e.g. 'Deep Learning vs Traditional ML')>"
+            }
+            ]
+        }
+        ],
+        "Topics": [
+        /* Direct week-level topics (e.g., Week Overview, Live Sessions, Lecture Recordings) */
+        {
+            "Title": "<string: Topic Title (e.g. 'Week 1: Overview')>"
+        }
+        ]
+    }
+    ]
+}
+```
+
+#### Key Specifications 
+
+Field Path                             │ Type                                   │ Description
+────────────────────────────────────────┼────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────
+Modules                                │ Array<Module>                          │ Top-level list containing only weekly modules (Week 0 to Week 13).
+Module.Title                           │ string                                 │ Display name of the week or lesson.
+Module.Modules                         │ Array<Module>                          │ Child submodules (e.g., lessons within a week). Follows identical recursive schema.
+Module.Topics                          │ Array<Topic>                           │ Content items directly belonging to this module level, ordered as displayed on the LMS.
+Topic.Title                            │ string                                 │ Display title of the topic/content item (videos, readings, practice quizzes, etc.).
+
+---
+
+### Generate MSC Notes Prompt (New)
+
+So, I am in the process of generating notes for my course subjects. We will generate full notes for every module (module = week) for every subject one by one. I have not gone through the lectures, but have collected the transcripts for every lecture and the final review lecture for every week. You have to spawn subagents for each week that will go through the transcripts and then synthesise notes for that week.
+
+The input files are in @tempp/Trimester IV/Deep Learning and the output is supposed to go in @content/MSC DSAI/Trimester 4/Deep Learning in the format `Week X - Fitting Title.md`
