@@ -11,8 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-PDF_DIR = Path("/home/iusecookies64/Desktop/Tushar/notes/tempp/Calculus")
-PDF_PATH = PDF_DIR / "Calculus And Analytic Geometry 9e.pdf"
+PDF_DIR = Path("/home/iusecookies64/Desktop/Tushar/notes/tempp/Trimester IV/Deep Learning/Assignment")
+PDF_PATH = PDF_DIR / "Graded Assignment - Deep Learning.pdf"
 OUT_DIR = PDF_DIR / "extracted"
 DPI = 300
 
@@ -22,8 +22,8 @@ def convert_with_pymupdf() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     doc = fitz.open(PDF_PATH)
     for i, page in enumerate(doc, start=1):
-        if i < 1276:
-            continue
+        # if i < 1276:
+        #     continue
         pix = page.get_pixmap(dpi=DPI)
         out = OUT_DIR / f"page-{i-19:02d}.png"
         pix.save(out)
