@@ -1,3 +1,14 @@
 # Task
 
-So, In my deep learning course, I am given an assignment, I have gone through the lectures and the study material, I am still struggling with the assignment, so I want you to help me with it. What I want from you is a complete guided solution, which I can refer to whenever I am stuck, your solution must clearly explain each and every line of code like a teacher explaining to students. I just want from you code file and an mark down file. The requirements are present in @tempp/Trimester IV/Deep Learning/Assignment/extracted as images in format page-X.png. The notes that I made are present in the folder @content/MSC DSAI/Trimester 4/Deep Learning which you can refer to know what all topics were taught. The output files I want in the assignment folder only next to the extracted directory. If you want me to download the dataset or something else, do let me know.
+I want you to do the following task,
+
+1. First organize the material for my course present in the directory @tempp/Trimester IV/Applied Financial Analytics similar to the ones in @tempp/Trimester IV/Deep Learning, i.e. week wise, and inside every week the experiential learning/lab material has separate folder.
+
+2. Once the course material is organized, we need to process them and clean them. Each week has three types of material, one is the regular lecture transcript, next is the week review lecture transcript and finally experiential learning.
+    - If anything is in a zip file, then unzip it.
+    - If anything is in pdf format, then extract the text in it using the script @scripts/simple_pdf_to_text.py
+    - The Review lecture transcripts usually have unwanted text which can be cleaned using the script @scripts/clean_transcript.py
+    - Use --help with both above scripts to know how to use them.
+    - Remove old files once processed.
+
+3. Once the course material is organized and cleaned, we need to generate week wise notes for each week based on these materials only. For it you can spawn subagents for each week that go through each weeks material and make notes according to the guidelines. The output notes must go in @content/MSC DSAI/Trimester 4/Applied Financial Analytics with note names in the format Week X - Title.md
