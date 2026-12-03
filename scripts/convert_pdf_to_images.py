@@ -11,8 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-PDF_DIR = Path("/home/iusecookies64/Desktop/Tushar/notes/tempp/Trimester IV/Deep Learning/Assignment")
-PDF_PATH = PDF_DIR / "Graded Assignment - Deep Learning.pdf"
+PDF_DIR = Path("/home/iusecookies64/Desktop/Tushar/notes/tempp/Trimester IV/AI ML Applications In Finance/Assignment")
+PDF_PATH = PDF_DIR / "Graded Assignment - AI & ML Applications in Finance - BITS Pilani Digital.pdf"
 OUT_DIR = PDF_DIR / "extracted"
 DPI = 300
 
@@ -25,7 +25,7 @@ def convert_with_pymupdf() -> int:
         # if i < 1276:
         #     continue
         pix = page.get_pixmap(dpi=DPI)
-        out = OUT_DIR / f"page-{i-19:02d}.png"
+        out = OUT_DIR / f"page-{i:02d}.png"
         pix.save(out)
         print(f"Wrote {out}")
     return len(doc)

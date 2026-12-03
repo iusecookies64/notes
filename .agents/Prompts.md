@@ -78,6 +78,15 @@ Topic.Title                            │ string                               
 
 ### Generate MSC Notes Prompt (New)
 
-So, I am in the process of generating notes for my course subjects. We will generate full notes for every module (module = week) for every subject one by one. I have not gone through the lectures, but have collected the transcripts for every lecture and the final review lecture for every week. You have to spawn subagents for each week that will go through the transcripts and then synthesise notes for that week.
+I want you to do the following task,
 
-The input files are in @tempp/Trimester IV/Deep Learning and the output is supposed to go in @content/MSC DSAI/Trimester 4/Deep Learning in the format `Week X - Fitting Title.md`
+1. First organize the material for my course present in the directory @tempp/Trimester IV/Financial Risk Analytics similar to the ones in @tempp/Trimester IV/Deep Learning, i.e. week wise, and inside every week the experiential learning/lab material has separate folder.
+
+2. Once the course material is organized, we need to process them and clean them. Each week has three types of material, one is the regular lecture transcript, next is the week review lecture transcript and finally experiential learning.
+    - If anything is in a zip file, then unzip it.
+    - If anything is in pdf format, then extract the text in it using the script @scripts/simple_pdf_to_text.py
+    - The Review lecture transcripts usually have unwanted text which can be cleaned using the script @scripts/clean_transcript.py
+    - Use --help with both above scripts to know how to use them.
+    - Remove old files once processed.
+
+3. Once the course material is organized and cleaned, we need to synthesize each weeks material into notes. For it you can spawn subagents for each week that go through each weeks material and make notes according to the guidelines. The output notes must go in @content/MSC DSAI/Trimester 4/Financial Risk Analytics with note names in the format Week X - Title.md

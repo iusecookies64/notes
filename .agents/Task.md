@@ -1,14 +1,21 @@
 # Task
 
-I want you to do the following task,
+Help me finish my assignment, the requirements will be provided to you, you have to go through them, any other required file/material will also be provided. You have to finish the assignment only using the course material (which will also be provided to you). Follow the following guidelines.
 
-1. First organize the material for my course present in the directory @tempp/Trimester IV/Financial Risk Analytics similar to the ones in @tempp/Trimester IV/Deep Learning, i.e. week wise, and inside every week the experiential learning/lab material has separate folder.
+- The assignment should not look too professional or written by an AI, rather it should reflect how a college student (newbie) might do it.
 
-2. Once the course material is organized, we need to process them and clean them. Each week has three types of material, one is the regular lecture transcript, next is the week review lecture transcript and finally experiential learning.
-    - If anything is in a zip file, then unzip it.
-    - If anything is in pdf format, then extract the text in it using the script @scripts/simple_pdf_to_text.py
-    - The Review lecture transcripts usually have unwanted text which can be cleaned using the script @scripts/clean_transcript.py
-    - Use --help with both above scripts to know how to use them.
-    - Remove old files once processed.
+- It must pass all plagiarism tests, hence you must use creativity (if there is scope) and avoid going for the established optimal solution.
 
-3. Once the course material is organized and cleaned, we need to synthesize each weeks material into notes. For it you can spawn subagents for each week that go through each weeks material and make notes according to the guidelines. The output notes must go in @content/MSC DSAI/Trimester 4/Financial Risk Analytics with note names in the format Week X - Title.md
+- Use simple engligh language, it must be straight forward.
+
+- If the deliverables contain a jupyter notebook, then write a python file that can be converted to notebook using jupytext. Before each cell explain what we are going to do, then once the file is run, add observation after each code cell based on the output.
+
+- If the deliverables require a pdf, then writeout the content in markdown with all the attachments, I'll convert it to pdf.
+
+Assignment Requirements And Files: @tempp/Trimester IV/Deep Learning/Assignment/extracted
+
+Source Notes: @content/MSC DSAI/Trimester 4/Deep Learning
+
+Output Files: @tempp/Trimester IV/Deep Learning/Assignment/solution
+
+Environment: Use conda env called "ml" it should have everything, if not, then ask me, I'll install it for you.
