@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 7 - Credit Risk Modelling and Scorecard Development.md",
+                "file": "Philosophy/Miscellaneous/Charles Bukowski - Don't Try Philosophy.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Week 7 - Credit Risk Modelling and Scorecard Development"
+              "title": "Charles Bukowski - Don't Try Philosophy"
             }
           }
         ]
@@ -184,6 +184,14 @@
   },
   "active": "463974ce1965c459",
   "lastOpenFiles": [
+    "Mathematics/Linear Algebra (Strang)/01. Vectors And Matrices.md",
+    "Philosophy/Miscellaneous/Charles Bukowski - Don't Try Philosophy.md",
+    "Philosophy/Miscellaneous",
+    "Philosophy/Charles Bukowski",
+    "Philosophy",
+    "MSC DSAI/Trimester 4/Deep Learning/Week 11 - Reinforcement Learning.md",
+    "MSC DSAI/Trimester 4/Financial Risk Analytics/Week 1 - Introduction to Banking, Credit Products and Legal Aspects.md",
+    "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 7 - Credit Risk Modelling and Scorecard Development.md",
     "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 6 - Supervised Learning, Model Evaluation, and Imbalanced Data in Finance.md",
     "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 5 - Financial Data Sources, Governance, Pipelines, and Feature Engineering.md",
     "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 4 - Investment Management and Insurance.md",
@@ -193,7 +201,6 @@
     "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 9 - Time Series Forecasting, Volatility Modelling (GARCH), and Backtesting.md",
     "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 8 - Fraud Detection Systems and Real-Time Scoring.md",
     "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 10 - Natural Language Processing (NLP) in Finance.md",
-    "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 7 - Credit Risk Modelling and Scorecard Development.md",
     "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 11 - Generative AI, LLMs, RAG, and Responsible Governance in Finance.md",
     "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 12 - RegTech, Open Banking, and Embedded Finance.md",
     "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 13 - Capstone Project Guide, Evaluation, and Presentation.md",
@@ -202,16 +209,12 @@
     "MSC DSAI/Trimester 4/Applied Financial Analytics",
     "MSC DSAI/Trimester 4/Deep Learning/Week 5 - Transformers and Attention Architecture.md",
     "MSC DSAI/Trimester 4/Deep Learning/Week 7 - Vision Transformers (ViTs).md",
-    "MSC DSAI/Trimester 4/Deep Learning/Week 11 - Reinforcement Learning.md",
     "MSC DSAI/Trimester 4/Deep Learning/Week 12 - LLM Fine-Tuning, LoRA, RAG, and AI Agents.md",
     "MSC DSAI/Trimester 4/Deep Learning/Week 6 - Transformer Variants and Large Language Models.md",
     "MSC DSAI/Trimester 4/Deep Learning/Week 9 - Generative Adversarial Networks (GANs).md",
     "MSC DSAI/Trimester 4/Deep Learning/Week 8 - Autoencoders and Variational Autoencoders (VAEs).md",
     "MSC DSAI/Trimester 4/Deep Learning/Week 10 - Diffusion Models.md",
     "MSC DSAI/Trimester 4/Deep Learning/Week 13 - Course Recap and Architectural Review.md",
-    "MSC DSAI/Trimester 4/Deep Learning/Week 4 - Recurrent Neural Networks (RNNs).md",
-    "MSC DSAI/Trimester 4/Deep Learning/Week 3 - CNN Architectures, YOLO, and U-Net.md",
-    "MSC DSAI/Trimester 4/Deep Learning/Week 2 - Convolutional Neural Networks (CNNs).md",
     "Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series-1795934858695.webp",
     "Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series-1795934772470.webp",
     "Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series-1795934590265.webp",
@@ -226,9 +229,6 @@
     "MSC DSAI/Trimester 4",
     "Mathematics/Linear Algebra (Strang)/shift_not_linear.mp4",
     "Mathematics/Linear Algebra (Strang)/shift_not_linear.webm",
-    "Mathematics/Linear Algebra (Strang)/image-compression.mp4",
-    "Mathematics/Linear Algebra (Strang)/subspaces_and_projectors.mp4",
-    "Mathematics/Linear Algebra (Strang)/complementarity_three_panel_3d.html",
-    "Mathematics/Linear Algebra (Strang)/rotating vectors.mp4"
+    "Mathematics/Linear Algebra (Strang)/image-compression.mp4"
   ]
 }
