@@ -1,0 +1,25 @@
+/* Editing view */
+.markdown-source-view.mod-cm6 .cm-line {
+  text-align: justify;
+}
+
+/* Reading view */
+.markdown-preview-view p,
+.markdown-preview-view li {
+  text-align: justify;
+  hyphens: auto;
+}
+
+
+
+/* Editing view (Live Preview & Source Mode) */
+/* .markdown-source-view.mod-cm6 .cm-line {
+  word-break: break-all;
+} */
+
+/* Reading view */
+/* .markdown-preview-view p,
+.markdown-preview-view li {
+  word-break: break-all;
+} */
+

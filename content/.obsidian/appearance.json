@@ -1,5 +1,5 @@
 {
-  "cssTheme": "Material Gruvbox",
+  "cssTheme": "Shimmering Focus",
   "theme": "obsidian",
   "accentColor": "#c44ce6",
   "baseFontSize": 18,
@@ -12,7 +12,8 @@
     "centered_images",
     "hide_images_explorer",
     "centered_tables",
-    "widen-line-width"
+    "widen-line-width",
+    "work-break"
   ],
   "showRibbon": true
 }
