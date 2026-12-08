@@ -1,21 +1,3 @@
 # Task
 
-Help me finish my assignment, the requirements will be provided to you, you have to go through them, any other required file/material will also be provided. You have to finish the assignment only using the course material (which will also be provided to you). Follow the following guidelines.
-
-- The assignment should not look too professional or written by an AI, rather it should reflect how a college student (newbie) might do it.
-
-- It must pass all plagiarism tests, hence you must use creativity (if there is scope) and avoid going for the established optimal solution.
-
-- Use simple engligh language, it must be straight forward.
-
-- If the deliverables contain a jupyter notebook, then write a python file that can be converted to notebook using jupytext. Before each cell explain what we are going to do, then once the file is run, add observation after each code cell based on the output.
-
-- If the deliverables require a pdf, then writeout the content in markdown with all the attachments, I'll convert it to pdf.
-
-Assignment Requirements And Files: @tempp/Trimester IV/Deep Learning/Assignment/extracted
-
-Source Notes: @content/MSC DSAI/Trimester 4/Deep Learning
-
-Output Files: @tempp/Trimester IV/Deep Learning/Assignment/solution
-
-Environment: Use conda env called "ml" it should have everything, if not, then ask me, I'll install it for you.
+In the note @content/Mathematics/Linear Algebra (Strang)/02. Solving Linear Equations.md in the section 2.4 we discuss the group properties of unit lower triangular matrices, for the inverse I have another proof, which is that if we do gaussian elimination on a unit lower triangular matrix then we get the identity matrix and each row operation is done by multiplying by a unit lower triangular matrix itself (as all pivots are already 1 i.e. non zero and only elements below the primary diagonal need to be eliminated) and their combined product must be unit lower triangular by previous property. add this proof in the note.
