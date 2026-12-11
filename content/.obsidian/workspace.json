@@ -34,6 +34,20 @@
               "icon": "lucide-file",
               "title": "Week 1 - Introduction to Banking, Credit Products and Legal Aspects"
             }
+          },
+          {
+            "id": "17f2b5b08c556128",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "MSC DSAI/Trimester 4/Financial Risk Analytics/Week 1 - Introduction to Banking, Credit Products and Legal Aspects.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Week 1 - Introduction to Banking, Credit Products and Legal Aspects"
+            }
           }
         ],
         "currentTab": 1
@@ -199,9 +213,9 @@
   },
   "active": "a771ab4616e0ef32",
   "lastOpenFiles": [
-    "Mathematics/Linear Algebra (Strang)/02. Solving Linear Equations.md",
-    "MSC DSAI/Trimester 4/Financial Risk Analytics/Week 1 - Introduction to Banking, Credit Products and Legal Aspects.md",
     "MSC DSAI/Trimester 4/Trimester_4_Study_Plan.md",
+    "MSC DSAI/Trimester 4/Financial Risk Analytics/Week 1 - Introduction to Banking, Credit Products and Legal Aspects.md",
+    "Mathematics/Linear Algebra (Strang)/02. Solving Linear Equations.md",
     "Mathematics/Linear Algebra (Strang)/03. The Four Fundamental Subspaces.md",
     "Mathematics/Linear Algebra (Strang)/01. Vectors And Matrices.md",
     "Philosophy/Miscellaneous/Charles Bukowski - Don't Try Philosophy.md",
