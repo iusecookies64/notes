@@ -1,8 +1,8 @@
 # Task
 
-Rewrite the study note(s) below so that someone **new to this domain** can read and learn from them effortlessly—without ever hitting unexplained jargon or abrupt topic jumps.
+Rewrite the study note(s) below so that someone **new to this domain** (new to Finance and not AI/ML) can read and learn from them effortlessly—without ever hitting unexplained jargon or abrupt topic jumps.
 
-- **Target:** @content/MSC DSAI/Trimester 4/Applied Financial Analytics
+- **Target:** @content/MSC DSAI/Trimester 4/AI ML Applications In Finance
 - **Reader Background:** Analytically strong (MSc DSAI), but new to the subject's domain terminology
 
 ## What I Want
