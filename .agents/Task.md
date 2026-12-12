@@ -1,16 +1,26 @@
 # Task
 
-I am reading the note @content/MSC DSAI/Trimester 4/Financial Risk Analytics/Week 1 - Introduction to Banking, Credit Products and Legal Aspects.md but it is full of terms that are un explained, I am new to finance and mostly unaware of terminology used, so I am finding it hard to learn from this note. For example consider this bit:
+Rewrite the study note(s) below so that someone **new to this domain** can read and learn from them effortlessly—without ever hitting unexplained jargon or abrupt topic jumps.
 
-```
-> [!abstract] Definition: Non-Performing Asset (NPA)
-> A **Non-Performing Asset (NPA)** is a credit facility that has ceased to generate income for the bank. Under RBI's objective prudential rules, a loan becomes an NPA when any of the following triggers occur:
-> - **Term Loans:** Interest and/or principal installment remains overdue for **more than $90$ days**.
-> - **Overdraft / Cash Credit (OD/CC):** The account remains **"out of order"** (e.g., continuously exceeding sanctioned limits or lacking sufficient credits to cover interest).
-> - **Bills Purchased / Discounted:** The bill remains overdue for **more than $90$ days**.
-> - **Agricultural Crop Loans:** Adapted to seasonal harvest cycles—overdue for **two crop seasons** for short-duration crops, or **one crop season** for long-duration crops.
-```
+- **Target:** @content/MSC DSAI/Trimester 4/Applied Financial Analytics
+- **Reader Background:** Analytically strong (MSc DSAI), but new to the subject's domain terminology
 
-The second trigger explains the account remains out of order, but what does that mean? then it gives example that it continuously exceeding sanctioned limits what is a sanction limit? and how does someone exceed it?
+## What I Want
 
-I hope it explains the kind of note that I am looking for reading and learning from. So your task is to update/rewrite this note.
+1. **Read Like One Continuous Story:**
+   - The entire note must flow as a single connected narrative where every section, concept, and formula builds naturally on the previous one and motivates what comes next.
+   - Open with a brief framing of the note's overall arc, add smooth bridges between sections, and maintain continuity across weeks/chapters when rewriting a folder of notes.
+
+2. **Explain Every Term Inline Through Its Mechanism:**
+   - Unpack every domain, technical, or specialized term right where it first appears—woven into connected, tutor-like prose rather than pausing for pre-table vocabulary lists or glossary dumps.
+   - Go beyond dictionary synonyms: explain *what it is, why it exists, and how it actually works* (using short, concrete mini-examples whenever a mechanism would otherwise feel abstract).
+   - Translate every variable, numerator, denominator, and parameter in formulas into plain English, and flag overloaded terms whose meaning shifts across contexts.
+
+3. **Preserve 100% of Original Content & Follow Repo Standards:**
+   - Keep all existing theory, formulas, tables, images/figures, worked examples, curated problems, and lecture-specific caveats intact—stay strictly source-bound without inventing external syllabus topics.
+   - Follow `.agents/AGENTS.md` for Markdown structure, Obsidian callouts, LaTeX formatting, and scripting rules, and update `# Skeleton Index` in strict 1:1 chronological order with zero spoilers.
+
+## Execution
+
+- If **Target** is a single note, read it completely first and rewrite it section by section so nothing is rushed or truncated.
+- If **Target** is a folder of notes, inspect the file list and top-level headings first for cross-note continuity, then spawn parallel subagents (one note per subagent, each rewriting section by section) so all notes follow the same standard.
