@@ -1,45 +1,58 @@
+Across the first half of this course, two distinct architectural worlds evolved almost completely in parallel. In Weeks 2 and 3, Convolutional Neural Networks (CNNs)—from VGG and ResNet to YOLO and U-Net—proved themselves masters of computer vision by baking spatial geometry directly into small, sliding filters. Then, in Weeks 5 and 6, Transformers revolutionized Natural Language Processing (NLP) by discarding rigid local scanning in favor of global self-attention, allowing every token in a sequence to interact directly with every other token in parallel.
+
+Week 7 closes that architectural circle by asking a deceptively simple question: *what happens if we slice a 2D image into a grid of small squares, treat each square just like a word token, and hand the resulting sequence straight to a standard Transformer encoder?* To answer that, we will first trace the **Vision Transformer (ViT)** architecture end-to-end from raw pixels to class probabilities (`7.1`), then open up the engine of visual self-attention to confront its quadratic cost wall and the pretraining and regularization recipes needed to tame data-hungry ViTs (`7.2`). From there, we compare CNNs and ViTs head-to-head and study how landmark successors like **DeiT**, the **Swin Transformer**, and CNN–ViT hybrids overcome vanilla ViT's limits (`7.3`), see how this single backbone transfers across medical imaging, Earth observation, and video (`7.4`), and finally build a ViT from scratch and fine-tune an ImageNet-pretrained `vit_b_16` on CIFAR-10 in PyTorch (`7.5`).
+
 # 7.1 Introduction to Vision Transformers and Their Architecture
 
 ## From CNNs to Vision Transformers
 
-For nearly a decade, Convolutional Neural Networks (CNNs) were the undisputed workhorses of computer vision. Yet over the past few years, the same Transformer architecture that reshaped Natural Language Processing (NLP) has fundamentally transformed how neural networks perceive images. To understand *why* Vision Transformers (ViTs) emerged—and why they did not simply make CNNs obsolete overnight—we first need to look closely at what made CNNs so effective and where their design starts to hit a ceiling.
+For nearly a decade, Convolutional Neural Networks (CNNs) were the undisputed workhorses of computer vision. Yet over the past few years, the very same Transformer architecture that reshaped NLP has fundamentally transformed how neural networks perceive images. To understand *why* Vision Transformers (ViTs) emerged—and why they did not simply make CNNs obsolete overnight—we first need to look closely at what made CNNs so effective in the first place, and where their hard-wired design starts to hit a ceiling.
 
 ### The CNN Era: Localized Feature Extraction
 
-Convolutional networks process images by scanning them locally and building representations from the bottom up, moving progressively from raw pixels to edges, textures, object parts, and finally semantic concepts. Three architectural pillars define this paradigm:
+Recall from Weeks 2 and 3 that a CNN reads an image from the bottom up: early layers inspect tiny pixel neighborhoods to spot edges and color gradients, middle layers assemble those edges into textures and object parts, and deep layers compose parts into full semantic objects. Three architectural pillars define this localized paradigm:
 
-1. **Sliding Kernels:** Small, learned filters slide across the spatial grid of the image, detecting localized patterns such as edges, textures, and color gradients.
-2. **Strong Inductive Bias:** CNNs bake **spatial locality** (nearby pixels belong together) and **translation invariance/equivariance** (a pattern matters regardless of where it sits in the frame) directly into their wiring. Because the network does not have to rediscover these geometric facts from scratch, CNNs are remarkably efficient on small and mid-sized datasets.
-3. **Pooling:** Progressively downsampling spatial feature maps reduces computational cost while preserving the strongest, most dominant activations as features move deeper into the network.
+1. **Sliding Kernels:** Small, learned weight matrices (filters, such as $3 \times 3$ kernels) slide across the spatial grid of the image, computing localized dot products to detect edges, textures, and color gradients.
+2. **Strong Inductive Bias:** CNNs hard-code two geometric assumptions directly into their wiring: **spatial locality** (the assumption that pixels close to one another are far more strongly related than pixels on opposite sides of the frame) and **translation equivariance / invariance**. It helps to keep those two translation properties distinct: *translation equivariance* means that shifting an object in the input image shifts its detected feature map by the exact same offset (because the same kernel weights slide everywhere), whereas *translation invariance* means the final prediction stays unchanged regardless of where the object sits in the frame (achieved once pooling aggregates features across locations). Because a CNN never has to rediscover these basic rules of 2D space from scratch, it learns remarkably efficiently on small and mid-sized datasets.
+3. **Pooling:** Progressively downsampling spatial feature maps (such as taking the maximum or average within $2 \times 2$ blocks) reduces computational cost while preserving the strongest, most dominant activations as representations move deeper into the network.
 
-This local-to-global hierarchy works wonderfully when data is modest. So why did researchers look for an alternative?
+> [!note] Overloaded Term: "Inductive Bias"
+> In machine learning, the word *bias* wears at least three different hats. Here, **inductive bias** refers to the built-in structural assumptions an architecture makes about the problem before seeing a single training example (such as a CNN assuming spatial locality and weight sharing). Do not confuse this with the additive scalar **neuron bias** $b$ in $\mathbf{w}^\top \mathbf{x} + b$, nor with **statistical estimator bias** ($\mathbb{E}[\hat{\theta}] - \theta$) from the bias–variance trade-off.
+
+This local-to-global hierarchy works wonderfully when training data is modest. So why did vision researchers bother looking for an alternative?
 
 ### Three Motivations for Moving Beyond CNNs
 
-The shift from convolutions to attention in vision was pushed forward by three converging forces:
+The shift from convolutions to self-attention in computer vision was driven by three converging forces:
 
-1. **The Limited Receptive Field:** Because convolutional kernels are spatially small and fixed, a single layer only sees a tiny neighborhood of pixels. Capturing **long-range dependencies** across distant parts of an image—say, relating the left and right sides of a high-resolution scene—requires stacking many convolutional layers on top of one another. Stacking deep layers is computationally expensive and still produces an imperfect approximation of true global interaction.
-2. **The NLP Catalyst (and Multimodal Unification):** Transformers in NLP demonstrated that global self-attention learns richer, more flexible relationships than rigid local operations. Beyond pure image accuracy, CNNs are not natively designed to understand language. When real-world tasks pair images with textual descriptions (for example, matching visual scenes with captions or text prompts), extending the Transformer architecture from text to vision allows both modalities to operate within a unified embedding-and-attention framework.
-3. **The Scaling Advantage:** When trained on massive datasets exceeding $100\text{M}$ images, Vision Transformers consistently outperform CNNs. At this scale, a CNN's hard-coded spatial priors actually become a constraint, whereas a ViT's lack of rigid architectural assumptions turns into a major advantage—allowing the model to discover richer visual relationships directly from data.
+1. **The Limited Receptive Field:** A neuron's **receptive field** is the region of the original input image that can influence its activation. Because convolutional kernels are spatially tiny and fixed, a single convolutional layer only sees a small neighborhood of pixels. Capturing **long-range dependencies** across distant corners of a scene—say, relating the left and right edges of a high-resolution image to decide whether two separated segments belong to the same bridge—requires stacking dozens of convolutional layers so the receptive field gradually widens. Stacking deep layers is computationally expensive and still offers only an indirect, blurred approximation of true global interaction.
+2. **The NLP Catalyst (and Multimodal Unification):** As we saw in Weeks 5 and 6, Transformers in NLP demonstrated that global self-attention learns richer, more flexible relationships than rigid local operations. Beyond pure image accuracy, CNNs are not natively built to process language. When modern applications pair visual inputs with text—such as matching photographs to captions or answering questions about a diagram—extending the Transformer architecture from text to images enables **multimodal unification**: both language and vision live inside one shared sequence-of-embeddings and attention framework.
+3. **The Scaling Advantage:** When trained on massive datasets exceeding $100\text{M}$ images, Vision Transformers consistently outperform CNNs. At that scale, a CNN's hard-coded local priors actually turn into a glass ceiling, restricting the kinds of patterns the model can express. A ViT's lack of rigid architectural assumptions becomes a decisive asset, freeing the network to discover richer visual relationships directly from data.
 
 ### The Patch-Based Revolution and the Hybrid Horizon
 
-How do you feed a two-dimensional grid of pixels into a Transformer built for one-dimensional sequences of words? Treating every single pixel as a token quickly explodes computationally, so ViT takes a simpler, more elegant route—splitting the image into patches and turning those patches into tokens in four steps:
+That raises the central engineering puzzle of Week 7: *how do you feed a two-dimensional grid of pixels into a Transformer built for one-dimensional sequences of words?*
 
-1. **Partition:** Divide the image into a regular grid of non-overlapping $16 \times 16$ pixel patches (producing $196$ patches for a standard $224 \times 224$ image).
-2. **Embed:** Flatten each patch into a one-dimensional vector and project it linearly into a fixed-dimension embedding space.
-3. **Encode Position:** Add learnable positional encodings so the model knows where in the image each patch originated.
-4. **Attend Globally:** Apply self-attention so every patch communicates simultaneously with every other patch, with no spatial distance limit.
+Your first instinct might be to flatten the image and treat every individual pixel as its own token. Try the arithmetic on a standard $224 \times 224$ photograph, though, and that idea collapses instantly: the image holds $224 \times 224 = 50{,}176$ pixels. Because standard self-attention compares every token against every other token, a single attention head in a single layer would need to compute $50{,}176^2 \approx 2.52 \times 10^9$ pairwise attention weights—over two and a half billion scores for one image!
 
-It is worth pausing right away to note that neither pure CNNs nor pure ViTs dominate every regime. As we will explore in depth later, the field has entered a **hybrid era** exemplified by architectures such as the **Swin Transformer**, which combine local windowed attention and hierarchical feature maps to recover CNN-like efficiency while preserving Transformer flexibility. Increasingly, modern vision models are converging toward **adaptive receptive fields**—neither strictly local nor uniformly global.
+Vision Transformers sidestep this explosion with a remarkably simple insight: instead of treating individual pixels as words, group small blocks of pixels into **patches** and treat each patch as a visual token. Doing so transforms a 2D image into a Transformer-ready sequence in four clean steps:
+
+1. **Partition:** Divide the image into a regular grid of non-overlapping $16 \times 16$ pixel patches. On a $224 \times 224$ image, this produces just $14 \times 14 = 196$ patches—shrinking the attention matrix from $2.52 \times 10^9$ entries down to $196^2 = 38{,}416$ entries (a reduction of more than $65{,}000\times$).
+2. **Embed:** Flatten each $16 \times 16$ patch across its color channels into a one-dimensional numerical vector, then linearly project it into a fixed-size embedding space.
+3. **Encode Position:** Add learnable positional encodings to every patch vector so the model knows where on the 2D canvas each patch came from.
+4. **Attend Globally:** Pass the sequence into self-attention layers so every patch communicates directly and simultaneously with every other patch, giving every layer a **global receptive field** from Layer $1$ onward with zero spatial distance limit.
+
+Before we dive into the exact math of ViT, it is worth noting right away that neither pure CNNs nor pure ViTs dominate every real-world setting. As we will explore in Section 7.3, the field has moved into a **hybrid era** exemplified by architectures like the **Swin Transformer**, which combine local windowed attention and hierarchical multi-scale feature maps to recapture CNN-like efficiency while keeping Transformer flexibility. Increasingly, modern vision models converge toward **adaptive receptive fields**—neither permanently trapped in tiny local neighborhoods nor forced to pay full global attention cost everywhere.
 
 ## ViT Architecture: From Pixels to Class Predictions
 
-Introduced by Dosovitskiy et al. (2020) in *"An Image is Worth $16 \times 16$ Words: Transformers for Image Recognition at Scale"*, the Vision Transformer replaces convolutional feature extraction entirely with a clean, scalable Transformer encoder. The key insight is that **everything inside the Transformer encoder remains essentially identical to NLP**—the decisive architectural bridge happens right at the input, where a 2D image is transformed into a 1D sequence of numerical embeddings.
+Introduced by Dosovitskiy et al. (2020) in *"An Image is Worth $16 \times 16$ Words: Transformers for Image Recognition at Scale"*, the Vision Transformer replaces convolutional feature extraction entirely with a clean, scalable Transformer encoder. The beauty of their design is its minimalism: **everything inside the Transformer encoder remains essentially identical to the NLP Transformer from Week 5**. All the vision-specific engineering happens right at the front door, where a 3D image tensor is converted into a 1D sequence of numerical vectors.
+
+Let us walk through each piece of that front-door conversion—patch embedding, the `[CLS]` token, and position embeddings—before assembling the complete pipeline.
 
 ### Patch Embedding: Bridging 2D Images and 1D Sequences
 
-Standard Transformers expect a one-dimensional sequence of token vectors, whereas an image is a three-dimensional tensor of shape $(C, H, W)$ representing channels $C$, height $H$, and width $W$. **Patch embedding** bridges this dimensional gap.
+A standard Transformer encoder expects a 2D matrix of shape $(N, D)$—a sequence of $N$ token vectors, each of length $D$. A raw color image, by contrast, arrives as a 3D tensor $\mathbf{X} \in \mathbb{R}^{C \times H \times W}$, where $C$ is the number of color channels ($C = 3$ for RGB), $H$ is the image height in pixels, and $W$ is the image width in pixels. **Patch embedding** is the linear bridge that converts this $(C, H, W)$ pixel volume into an $(N, D)$ sequence of patch tokens.
 
 > [!abstract] Definition: Patch Embedding
 > Given an input image $\mathbf{X} \in \mathbb{R}^{C \times H \times W}$ and a fixed patch size $P$ such that $P$ divides both $H$ and $W$, **patch embedding** partitions $\mathbf{X}$ into
@@ -51,7 +64,18 @@ Standard Transformers expect a one-dimensional sequence of token vectors, wherea
 > \mathbf{e}_i = \mathbf{x}_p^i \mathbf{E} \in \mathbb{R}^{D}, \qquad i = 1, \dots, N.
 > $$
 
-In plain language, rather than asking the Transformer to look at raw pixels one by one, we slice the picture into a neat grid of small tiles—each tile being a collection of pixels—unroll each tile into a flat vector, and project it into an embedding vector of size $D$ (for instance, $D = 768$ in ViT-Base). Notice an important engineering requirement: the image dimensions $H$ and $W$ must be **evenly divisible** by the patch size $P$ so the grid partitions cleanly. While standard ViT uses disjoint, non-overlapping patches, specialized variants occasionally introduce slight overlap between adjacent patches to capture boundary continuity explicitly.
+Let us translate every piece of this formula into plain English:
+- In the patch count $N = \frac{H \cdot W}{P^2}$, the numerator $H \cdot W$ is the total number of pixels in a single 2D spatial plane of the image, while the denominator $P^2 = P \times P$ is the number of pixels inside one square patch. Dividing one by the other yields the exact number of tiles $N$ needed to cover the picture without gaps or overlaps.
+- Each flattened patch $\mathbf{x}_p^i \in \mathbb{R}^{P^2 \cdot C}$ stacks all $P^2$ pixels from each of the $C$ color channels into one long row vector of raw pixel intensities.
+- The shared learnable weight matrix $\mathbf{E} \in \mathbb{R}^{(P^2 \cdot C) \times D}$ multiplies every flattened patch vector to produce its $D$-dimensional **patch embedding** $\mathbf{e}_i \in \mathbb{R}^{D}$ (for instance, $D = 768$ in ViT-Base). Notice that the *same* matrix $\mathbf{E}$ is applied to all $N$ patches, so every patch is mapped into the same shared visual representation space.
+
+> [!note] Overloaded Terms: "Token", "Embedding", and "Resolution vs. Patch Grid"
+> Because ViT borrows terminology directly from NLP, three familiar words shift their operational meaning here:
+> - **Token:** In Weeks 5–6, a token was a discrete word or subword ID drawn from a finite dictionary. In ViT, a **token** is a continuous numerical vector representing one flattened $P \times P$ tile of raw pixels (or a special summary vector like `[CLS]`).
+> - **Embedding:** In NLP, an embedding layer is a discrete lookup table (`nn.Embedding`) that fetches a row vector by integer word ID. In ViT, **patch embedding** is a *continuous linear transformation* ($\mathbf{x}_p^i \mathbf{E}$) applied to raw pixel values.
+> - **Image Resolution vs. Patch Grid Size:** Image *resolution* is measured in pixels as $(H, W)$ (e.g., $224 \times 224$), whereas the **patch grid size** is measured in patches as $(H/P, W/P)$ (e.g., $14 \times 14$). Keeping pixel resolution distinct from patch grid dimensions is essential whenever we count tokens or resize images for pretrained models.
+
+Notice also a strict engineering requirement built into the definition: both $H$ and $W$ must be **evenly divisible** by $P$ so the grid tiles the image cleanly without leftover border pixels. While standard ViT uses strictly disjoint, non-overlapping patches, some specialized variants introduce slight overlap between neighboring patches to capture boundary continuity explicitly. Let us work through the exact numbers for ViT-Base so these tensor shapes become second nature.
 
 > [!example] Example: Computing Patch Count and Sequence Dimensions for ViT-Base
 > Consider a standard RGB image of resolution $224 \times 224$ ($H = 224$, $W = 224$, $C = 3$) fed into a Vision Transformer with patch size $P = 16$ and embedding dimension $D = 768$.
@@ -62,38 +86,42 @@ In plain language, rather than asking the Transformer to look at raw pixels one 
 
 **Solution:**
 
-First, we check divisibility along both spatial axes:
+First, we check divisibility along both spatial axes to find the patch grid dimensions:
 
 $$
 \frac{H}{P} = \frac{224}{16} = 14, \qquad \frac{W}{P} = \frac{224}{16} = 14.
 $$
 
-Because both quotients are integers, the image splits cleanly into a $14 \times 14$ grid of patches. Multiplying the grid dimensions gives the total number of patch tokens:
+Because both quotients are exact integers, the $224 \times 224$ pixel image partitions cleanly into a $14 \times 14$ grid of patches. Multiplying the grid height and grid width gives the total number of patch tokens:
 
 $$
 N = \frac{H \cdot W}{P^2} = 14 \times 14 = 196.
 $$
 
-Next, each $16 \times 16$ patch spans all $C = 3$ RGB color channels, so flattening a single patch yields a $1\text{D}$ vector of length:
+Next, each $16 \times 16$ patch spans all $C = 3$ RGB color channels, so unrolling a single patch into a $1\text{D}$ vector yields length:
 
 $$
 P^2 \cdot C = 16 \times 16 \times 3 = 768.
 $$
 
-The linear projection $\mathbf{E} \in \mathbb{R}^{768 \times 768}$ maps each flattened patch into the $D = 768$-dimensional embedding space, forming a patch token matrix of shape $(196, 768)$. Finally, prepending the single learnable `[CLS]` token increases the sequence length by $1$, yielding an input sequence matrix of shape $(197, 768)$ for the Transformer encoder. $\blacksquare$
+Interestingly, for $P = 16$ and $C = 3$ in ViT-Base, the raw flattened patch dimension ($768$) happens to equal the latent embedding dimension ($D = 768$), though in general $D$ is an independent hyperparameter we can set smaller or larger than $P^2 \cdot C$. Applying the learnable linear projection $\mathbf{E} \in \mathbb{R}^{768 \times 768}$ to each of the $196$ flattened patches produces a patch token sequence matrix of shape $(196, 768)$. Finally, prepending the single learnable `[CLS]` token (which we examine next) increases the sequence length from $N$ to $N + 1$, giving an input sequence matrix of shape $(197, 768)$ for the Transformer encoder. $\blacksquare$
 
 ### The Learnable `[CLS]` Token: Global Image Representation
 
-Once we have $N$ patch embeddings, a natural question arises: *how do we turn $N$ separate patch representations into a single prediction for the entire image?* Unlike CNNs, which typically end with global spatial average pooling, standard Transformer encoders output one updated hidden vector per input token and have no built-in image-level summary mechanism.
+Once patch embedding hands us $N$ separate $D$-dimensional patch vectors, we immediately face a practical design question: *how do we collapse $N$ patch representations into a single classification decision for the whole image?* A CNN solves this with global spatial average pooling—averaging each feature channel across height and width. A standard Transformer encoder, however, outputs one updated vector for every input token and has no built-in spatial pooling layer.
+
+Drawing directly from BERT in Week 6—where a special `[CLS]` token was prepended to every sentence to collect a sentence-level summary—ViT prepends a learnable classification token to the sequence of visual patches.
 
 > [!abstract] Definition: Class (`[CLS]`) Token
 > The **`[CLS]` token** is a single learnable embedding vector $\mathbf{x}_{\text{class}} \in \mathbb{R}^{D}$ prepended to the sequence of $N$ patch embeddings prior to entering the Transformer encoder, creating a total sequence length of $N + 1$. Its final encoder output state serves as the aggregated global image representation passed to the classification head.
 
-Think of the `[CLS]` token as a dedicated "summary collector" traveling through the network alongside the image patches. At the beginning of training, it is just a learnable parameter vector. Layer by layer, through multi-head self-attention, it learns to attend to the most informative patches across the entire image and absorb global scene context. By the final encoder block, its hidden state acts as the learned summary of the full picture, ready to be mapped directly to class scores.
+Think of the `[CLS]` token as a dedicated "summary collector" traveling alongside the $N$ image patches through every encoder block. At the start of training, $\mathbf{x}_{\text{class}}$ is just a single learnable parameter vector—it does not come from any pixel patch. Layer by layer, through multi-head self-attention, it queries all $N$ patch tokens, learns to assign high attention weights to the most informative regions of the scene, and absorbs global context into its own $D$-dimensional vector. By the end of the final encoder block, its output state acts as an attention-pooled summary of the entire image, ready to be handed directly to the classifier.
 
 ### Position Embeddings: Injecting Spatial Structure
 
-There is still one glaring problem with our token sequence. Self-attention compares every token against every other token purely through dot products—it has no built-in notion of order or 2D geometry. In other words, self-attention is **permutation-invariant**: it treats the input tokens as an unordered bag of patches. Without explicit spatial cues, the model would have no way to tell whether patch $1$ came from the top-left corner or patch $196$ came from the bottom-right corner—shuffling the patches like puzzle pieces would produce the exact same attention interactions.
+Even with patch tokens and a `[CLS]` token in hand, one crucial ingredient is still missing. Recall from Week 5 that self-attention computes pairwise dot products between every token and every other token with zero built-in awareness of sequence order or 2D coordinates. Mathematically, pure self-attention is **permutation-invariant**: it treats its input as an unordered bag of tokens.
+
+To see why that is fatal for vision, imagine cutting a photograph of a face into $196$ square jigsaw pieces and throwing them into a bag. If you scramble the order of those $196$ patches—putting an eye in the bottom-right corner and the chin at the top—pure self-attention would compute the exact same pairwise interactions between patches and reach the exact same prediction! Without explicit spatial coordinates, the Transformer cannot tell whether patch $1$ came from the top-left corner or the bottom-right corner.
 
 > [!abstract] Definition: Learnable 1D Position Embeddings
 > **Position embeddings** are a learnable matrix $\mathbf{E}_{\text{pos}} \in \mathbb{R}^{(N+1) \times D}$ added element-wise to the concatenated `[CLS]` and patch token embeddings to inject spatial structure into the permutation-invariant Transformer:
@@ -101,34 +129,40 @@ There is still one glaring problem with our token sequence. Self-attention compa
 > \mathbf{z}_0 = \left[\mathbf{x}_{\text{class}};\; \mathbf{x}_p^1 \mathbf{E};\; \mathbf{x}_p^2 \mathbf{E};\; \dots;\; \mathbf{x}_p^N \mathbf{E}\right] + \mathbf{E}_{\text{pos}} \in \mathbb{R}^{(N+1) \times D}.
 > $$
 
-Crucially, ViT does not rely on hand-crafted geometric formulas here; $\mathbf{E}_{\text{pos}}$ is **learned end-to-end during training**. That way, the model discovers for itself which spatial relationships (adjacency, rows, columns, relative layout) matter most for visual recognition.
+Reading $\mathbf{z}_0$ term by term clarifies the exact geometry:
+- Inside the brackets, we stack $N + 1$ row vectors of dimension $D$: the `[CLS]` vector $\mathbf{x}_{\text{class}}$ sits at index $0$, followed by the $N$ projected patch embeddings $\mathbf{x}_p^1 \mathbf{E}, \dots, \mathbf{x}_p^N \mathbf{E}$.
+- The matrix $\mathbf{E}_{\text{pos}}$ has shape $(N + 1) \times D$—one learnable $D$-dimensional position vector for each of the $N$ patch slots plus one for the `[CLS]` token at index $0$. Adding $\mathbf{E}_{\text{pos}}$ element-wise stamps each token with a unique spatial signature before it enters Layer $1$.
+- Notice how this differs from the fixed sinusoidal positional encodings we saw in the original 2017 NLP Transformer (Week 5). ViT does not rely on hand-crafted trigonometric formulas; instead, $\mathbf{E}_{\text{pos}}$ is **learned end-to-end by backpropagation**. Remarkably, even though $\mathbf{E}_{\text{pos}}$ is indexed as a flat $1\text{D}$ list of $N + 1$ positions, training teaches the model to discover $2\text{D}$ spatial geometry (row alignment, column alignment, and patch proximity) on its own.
 
 > [!note] Clarifying Patch Flattening and Token Interaction
-> A common misconception is that ViT treats individual pixels as tokens or scans separately along the $x$- and $y$-axes. In reality, each token represents a full $P \times P$ **patch** of pixels flattened from 2D into a 1D embedding vector. Once flattened and augmented with $\mathbf{E}_{\text{pos}}$, the sequence enters standard Transformer self-attention, where every patch token can interact simultaneously with every other patch token in a single global operation.
+> A common misconception is that ViT treats individual pixels as tokens or scans separately along the $x$- and $y$-axes. In reality, each token represents a full $P \times P$ **patch** of pixels flattened from 2D into a 1D embedding vector. Once flattened, projected, and augmented with $\mathbf{E}_{\text{pos}}$, the sequence enters standard Transformer self-attention, where every patch token can interact simultaneously with every other patch token in a single global operation.
 
 ### The Complete ViT Technical Pipeline
 
-Putting all the pieces together yields a remarkably clean end-to-end pipeline from raw pixels to class probabilities (such as *bird*, *ball*, or *car*):
+Putting patch embedding, the `[CLS]` token, learnable position embeddings, and the standard Transformer encoder together gives a remarkably clean end-to-end pipeline from raw pixels to class probabilities (such as *bird*, *ball*, or *car*):
 
-1. **Patchify & Flatten:** Split the input image $\mathbf{X} \in \mathbb{R}^{C \times H \times W}$ into $N = HW / P^2$ non-overlapping $P \times P$ patches and flatten each patch.
-2. **Linear Projection:** Project each flattened patch into dimension $D$ using the learnable projection $\mathbf{E}$.
-3. **Prepend `[CLS]` & Add Position Embeddings:** Concatenate $\mathbf{x}_{\text{class}}$ at position $0$ and add learnable 1D position embeddings $\mathbf{E}_{\text{pos}}$ element-wise to form $\mathbf{z}_0 \in \mathbb{R}^{(N+1) \times D}$.
-4. **Transformer Encoder Stack:** Pass $\mathbf{z}_0$ through $L$ identical Transformer encoder blocks. Inside each block $\ell \in \{1, \dots, L\}$, tokens pass through **Layer Normalization ($\operatorname{LN}$)**, **Multi-Head Self-Attention ($\operatorname{MHSA}$)**, and a position-wise **MLP (Feed-Forward Network)**, with **residual connections** linking each stage:
+1. **Patchify & Flatten:** Partition the input image $\mathbf{X} \in \mathbb{R}^{C \times H \times W}$ into $N = HW / P^2$ non-overlapping $P \times P$ patches and flatten each patch into a vector $\mathbf{x}_p^i \in \mathbb{R}^{P^2 \cdot C}$.
+2. **Linear Projection:** Project each flattened patch into latent dimension $D$ using the shared learnable matrix $\mathbf{E} \in \mathbb{R}^{(P^2 \cdot C) \times D}$.
+3. **Prepend `[CLS]` & Add Position Embeddings:** Concatenate $\mathbf{x}_{\text{class}}$ at position $0$ and add the learnable $1\text{D}$ position embedding matrix $\mathbf{E}_{\text{pos}}$ element-wise to form the encoder input sequence $\mathbf{z}_0 \in \mathbb{R}^{(N+1) \times D}$.
+4. **Transformer Encoder Stack:** Pass $\mathbf{z}_0$ sequentially through $L$ identical Transformer encoder blocks. Inside each block $\ell \in \{1, \dots, L\}$, the token sequence $\mathbf{z}_{\ell-1}$ passes through **Layer Normalization ($\operatorname{LN}$)**, **Multi-Head Self-Attention ($\operatorname{MHSA}$)**, and a position-wise **MLP (Feed-Forward Network)**, with **residual (skip) connections** bridging both sub-layers:
    $$
    \begin{aligned}
    \mathbf{z}'_\ell &= \operatorname{MHSA}(\operatorname{LN}(\mathbf{z}_{\ell-1})) + \mathbf{z}_{\ell-1}, \\
    \mathbf{z}_\ell &= \operatorname{MLP}(\operatorname{LN}(\mathbf{z}'_\ell)) + \mathbf{z}'_\ell.
    \end{aligned}
    $$
-5. **MLP Classification Head:** Extract the final hidden state of the `[CLS]` token, $\mathbf{z}_L^0$, pass it through Layer Normalization and an MLP classification head, and output class probabilities (e.g., via Softmax).
+   Here $\mathbf{z}_{\ell-1} \in \mathbb{R}^{(N+1) \times D}$ is the sequence entering block $\ell$, $\mathbf{z}'_\ell$ is the intermediate sequence after cross-patch attention mixes information across tokens, and $\mathbf{z}_\ell$ is the block's output after the MLP refines each token independently. Notice an important architectural nuance compared to the original 2017 Transformer in Week 5: where the original NLP paper placed LayerNorm *after* each residual addition (**Post-Norm**), ViT applies LayerNorm *before* each sub-layer (**Pre-Norm**). Placing $\operatorname{LN}$ inside the residual branch leaves an unobstructed identity highway from input to output, which stabilizes gradient flow in deep encoders.
+5. **MLP Classification Head:** After the final block $L$, extract only the updated `[CLS]` token vector at index $0$, denoted $\mathbf{z}_L^0 \in \mathbb{R}^D$, pass it through Layer Normalization and an MLP classification head, and convert the resulting logits into class probabilities (for example, via Softmax).
 
-Notice how clean the division of labor is: once the image has been converted into numerical embeddings, the rest of the network uses the exact same machinery as a standard Transformer—multi-head attention, feed-forward layers, standard activation functions (such as ReLU, Leaky ReLU, Sigmoid, Tanh, or Softmax at the output), and standard neural loss functions optimized via backpropagation.
+Step back and appreciate how cleanly the engineering separates: once patch embedding and position embeddings convert the 2D image into a $(N + 1) \times D$ matrix of numerical tokens, **the entire rest of the network uses standard Transformer and deep-learning machinery**—multi-head self-attention, feed-forward layers, standard activation functions (such as ReLU, Leaky ReLU, Sigmoid, Tanh, or Softmax at the output), and standard neural loss functions optimized end-to-end via backpropagation.
 
 > [!summary] Key Takeaways from Section 7.1
-> - **CNNs vs. ViTs at a Glance:** CNNs excel with limited data thanks to baked-in spatial locality and translation invariance, whereas ViTs trade away hard-coded priors for global self-attention that scales superiorly beyond $100\text{M}$ images.
-> - **Patch Embedding:** Splitting images into $P \times P$ patches, flattening them, and linearly projecting them into $D$-dimensional vectors converts 2D images into 1D Transformer token sequences.
+> - **CNNs vs. ViTs at a Glance:** CNNs excel with limited data thanks to baked-in spatial locality and translation equivariance/invariance, whereas ViTs trade away hard-coded priors for global self-attention that scales superiorly beyond $100\text{M}$ images.
+> - **Patch Embedding:** Splitting images into $P \times P$ patches, flattening them, and linearly projecting them into $D$-dimensional vectors converts 2D images into 1D Transformer token sequences while avoiding the quadratic pixel-level explosion.
 > - **`[CLS]` Token & Position Embeddings:** The learnable `[CLS]` token aggregates a global image summary for classification, while learnable 1D position embeddings overcome self-attention's permutation invariance.
-> - **End-to-End Simplicity & Hybrid Future:** After patch tokenization, ViT relies purely on standard Transformer encoder blocks (LayerNorm, MHSA, MLP, residuals), while modern hybrid architectures like Swin merge local efficiency with global modeling.
+> - **End-to-End Simplicity & Hybrid Future:** After patch tokenization, ViT relies purely on standard Pre-Norm Transformer encoder blocks (LayerNorm, MHSA, MLP, residuals), while modern hybrid architectures like Swin merge local efficiency with global modeling.
+
+With the architectural skeleton of ViT in place, two urgent questions immediately follow: *how does self-attention actually operate across image patches—and what happens to its cost when image resolution climbs?* And once we strip away CNN inductive biases, *how do we actually train a Vision Transformer without it overfitting or collapsing?* We tackle both in Section 7.2.
 
 ---
 
@@ -136,14 +170,14 @@ Notice how clean the division of labor is: once the image has been converted int
 
 ## Self-Attention for Images
 
-Now that we know how an image enters a Vision Transformer as a sequence of patch tokens, let us look inside the engine that powers it: **visual self-attention**. How do image patches actually "talk" to each other, why does that conversation become prohibitively expensive at high resolutions, and how do modern attention schemes tame that cost?
+Now that we know how an image enters a Vision Transformer as a sequence of patch tokens, let us look inside the engine that powers every encoder block: **visual self-attention**. How do image patches actually "talk" to each other across an entire scene, why does that conversation hit a computational wall at high resolutions, and how do modern attention patterns tame that cost without sacrificing global understanding?
 
 ### The Query–Key–Value ($\mathbf{Q}, \mathbf{K}, \mathbf{V}$) Mechanism for Visual Tokens
 
-In NLP, self-attention lets every word in a sentence dynamically attend to every other word. In vision, the exact same mechanism lets every image patch dynamically interact with every other patch, transforming static pixel blocks into context-aware representations. Each token projects into three distinct roles:
+In Week 5, we saw how self-attention lets every word in a sentence dynamically attend to every other word—resolving pronouns or long-distance grammatical links in a single step. In vision, the exact same mathematical operation lets every image patch dynamically gather context from every other patch, turning isolated $16 \times 16$ pixel tiles into context-aware semantic tokens. Each input token embedding is linearly projected into three distinct vector roles:
 
 > [!abstract] Definition: Visual Self-Attention ($\mathbf{Q}, \mathbf{K}, \mathbf{V}$)
-> For a sequence of $N$ patch token embeddings linearly projected into **Queries** $\mathbf{Q}$, **Keys** $\mathbf{K}$, and **Values** $\mathbf{V}$ (with key dimension $d_k$), scaled dot-product self-attention computes context-aware token representations as
+> For a sequence of $N$ patch token embeddings linearly projected into **Queries** $\mathbf{Q} \in \mathbb{R}^{N \times d_k}$, **Keys** $\mathbf{K} \in \mathbb{R}^{N \times d_k}$, and **Values** $\mathbf{V} \in \mathbb{R}^{N \times d_v}$ (with key/query dimension $d_k$ and value dimension $d_v$), scaled dot-product self-attention computes context-aware token representations as
 > $$
 > \operatorname{Attention}(\mathbf{Q}, \mathbf{K}, \mathbf{V}) = \operatorname{softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^\top}{\sqrt{d_k}}\right)\mathbf{V},
 > $$
@@ -152,19 +186,29 @@ In NLP, self-attention lets every word in a sentence dynamically attend to every
 > - **Key ($\mathbf{K}$):** Represents *what this patch offers* to match incoming queries.
 > - **Value ($\mathbf{V}$):** Holds the *actual visual information* to be extracted and aggregated.
 
-Tracing the data flow makes the intuition concrete: first, we compute pairwise similarity scores between every patch's query and every other patch's key ($\mathbf{Q}\mathbf{K}^\top / \sqrt{d_k}$); second, we apply **Softmax** so the scores form normalized attention weights; third, we multiply those weights by the value vectors $\mathbf{V}$; and fourth, we sum them to produce an output vector enriched with global context.
+Unpacking every factor in the formula clarifies what happens during a forward pass:
+1. **Pairwise Similarity ($\mathbf{Q}\mathbf{K}^\top$):** Multiplying the $N \times d_k$ query matrix by the transposed $d_k \times N$ key matrix produces an $N \times N$ matrix of raw compatibility scores—entry $(i, j)$ measures how strongly patch $i$'s query matches patch $j$'s key.
+2. **Variance Scaling ($1 / \sqrt{d_k}$):** Dividing by the square root of the key dimension $d_k$ keeps dot-product magnitudes well-scaled as $d_k$ grows, preventing large raw scores from saturating Softmax into near-zero gradients.
+3. **Normalization ($\operatorname{softmax}$):** Applying Softmax row-wise converts each patch's raw scores into non-negative attention weights summing to $1$.
+4. **Weighted Aggregation ($\cdot \mathbf{V}$):** Multiplying the $N \times N$ attention weight matrix by the value matrix $\mathbf{V}$ sums the visual information of all patches weighted by their relevance, outputting an enriched vector for every token.
+
+To make that concrete, imagine a photograph of a bird perched against a blue sky. A patch containing the bird's beak sends out a Query looking for complementary anatomical clues; patches containing feathers, eyes, and wings present matching Keys, earning high Softmax weights, while uniform blue sky patches earn near-zero weights. Multiplying those weights by $\mathbf{V}$ enriches the beak token with wing and body context—even if the wing sits ten patches away on the opposite side of the image.
 
 > [!note] How Self-Attention Handles Localized Blur and Noise
 > Because multi-head self-attention dynamically computes importance weights across patches, ViTs naturally focus on semantically informative regions while down-weighting blank whitespace or localized quality defects (such as a slightly blurred patch). However, this built-in resilience has limits: if an entire image is severely corrupted or unreadable, the classic "garbage in, garbage out" principle still applies to both CNNs and ViTs.
 
 ### The Global Attention Bottleneck: Quadratic Complexity
 
-Global self-attention is wonderfully expressive—every patch can talk directly to every other patch in a single hop. Unfortunately, that expressiveness comes with a steep computational price tag.
+Global self-attention is extraordinarily expressive: every patch communicates directly with every other patch in a single hop, giving ViT a global receptive field from Layer $1$ onward. Unfortunately, that all-to-all conversation comes with a steep computational price tag.
 
-Because every one of the $N$ tokens computes a similarity score with all $N$ tokens, the attention weight matrix has dimensions $N \times N$. Both memory usage and compute cost therefore scale quadratically as $\mathcal{O}(N^2)$. Doubling the token count $N$ quadruples the compute; even more dramatically, doubling an image's height and width quadruples $N$, which increases attention cost by a factor of $16$.
+Because every one of the $N$ tokens computes a similarity score with all $N$ tokens, the attention weight matrix $\mathbf{Q}\mathbf{K}^\top$ has dimensions $N \times N$. Both memory footprint and compute cost therefore scale quadratically as $\mathcal{O}(N^2)$ with the token count $N$. Notice how unforgiving quadratic scaling becomes for 2D images:
+- Doubling the number of tokens $N$ quadruples ($2^2 = 4\times$) the attention cost.
+- Worse still, doubling an image's height $H$ **and** width $W$ (for example, moving from $224 \times 224$ to $448 \times 448$ with the same $16 \times 16$ patch size) quadruples the patch count $N$, which increases the $N \times N$ attention cost by a factor of $4^2 = 16\times$!
 
 > [!warning] The High-Resolution Bottleneck
 > Quadratic $\mathcal{O}(N^2)$ attention complexity severely restricts real-time inference on high-resolution imagery. Domains requiring fine-grained spatial detail—such as **medical imaging** and **satellite analysis**—cannot easily afford full global attention over tens or hundreds of thousands of tokens.
+
+Let us quantify just how dramatically patchification helps—and where even $16 \times 16$ patches start feeling the squeeze—on a high-resolution $512 \times 512$ image.
 
 > [!example] Example: Quantifying the Quadratic Attention Bottleneck at High Resolution
 > Consider a high-resolution $512 \times 512$ image.
@@ -192,26 +236,31 @@ Because every one of the $N$ tokens computes a similarity score with all $N$ tok
    $$
    N_{\text{patch}}^2 = (1{,}024)^2 = 1{,}048{,}576 \approx 1.05 \times 10^{6} \text{ entries}.
    $$
-3. Patchification reduces the attention matrix size by a factor of $256^2 = 65{,}536$, making standard resolutions tractable. Yet even with patches, scaling further to ultra-high-resolution medical scans or satellite tiles still causes $\mathcal{O}(N^2)$ growth to blow up, motivating sub-quadratic local and windowed attention mechanisms. $\blacksquare$
+3. Patchification shrinks the attention matrix by a factor of $256^2 = 65{,}536$, making standard resolutions tractable. Yet notice that just moving from $224 \times 224$ ($38{,}416$ entries) to $512 \times 512$ ($1.05 \times 10^6$ entries) already multiplied the attention matrix by over $27\times$. Scaling further to multi-megapixel medical scans or satellite tiles causes $\mathcal{O}(N^2)$ growth to blow up all over again—directly motivating sub-quadratic local and windowed attention mechanisms. $\blacksquare$
 
 ### Exploiting Spatial Regularity: Foveal Vision and Window-Based Attention
 
-Why waste compute comparing every single patch to every distant corner at every layer when natural images have strong **local spatial structure**? Adjacent pixels and neighboring patches naturally share texture, color, and semantic content—locality is a powerful inductive bias.
+Why spend compute comparing every single patch against every distant corner in every single layer when natural images exhibit strong **local spatial structure**? Adjacent pixels and neighboring patches usually belong to the same surface, texture, or object part—spatial locality is not just an old CNN habit, it is a genuine physical property of the visual world.
 
-A helpful intuition comes from **human foveal vision**. Humans do not process an entire visual scene at full acuity all at once; instead, we assemble scene understanding through directed local glimpses across meaningful regions. **Window-based self-attention** mirrors this strategy mathematically:
+A remarkably intuitive blueprint comes from **human foveal vision**. The *fovea* is the tiny high-acuity center of the human retina: rather than resolving every detail across our entire field of view simultaneously, our eyes assemble a complete understanding of a scene by taking directed, sharp local glimpses across meaningful regions. **Window-based self-attention** translates this biological principle directly into linear algebra:
 
-1. **Partition** the spatial token grid into fixed-size, non-overlapping local windows.
-2. **Compute Window Self-Attention** independently within each window's local patch set.
-3. **Merge Window Outputs** to preserve spatial coherence across the image.
+1. **Partition** the 2D spatial grid of patch tokens into fixed-size, non-overlapping rectangular local windows (for example, $7 \times 7$ patches per window).
+2. **Compute Window Self-Attention** independently among only the patches sitting inside each window, ignoring tokens outside that window during this layer.
+3. **Merge Window Outputs** back into the full 2D spatial grid to preserve spatial layout across the image.
 
-Because each window has a fixed, constant number of tokens, computing attention inside one window costs a constant amount of work. Total cost therefore scales **linearly** with the number of tokens—dropping complexity from $\mathcal{O}(N^2)$ down to $\mathcal{O}(N)$ and making high-resolution imagery computationally tractable.
+Why does this break the quadratic barrier? Because the number of tokens inside each window is held **constant** regardless of how large the full image grows. Computing self-attention inside a single fixed-size window therefore takes a constant amount of work; doubling the total number of tokens $N$ simply doubles the number of windows to process. Total computational cost drops from quadratic $\mathcal{O}(N^2)$ down to **linear $\mathcal{O}(N)$**, making high-resolution imagery tractable once more.
 
 ### Advanced Efficient Attention: Shifted Windows and Neighborhood Attention
 
-Restricting attention to fixed non-overlapping windows solves the quadratic bottleneck, *but introduces a new catch*: tokens in separate windows can never communicate with one another! Two elegant techniques restore cross-region connectivity without surrendering linear efficiency:
+Restricting attention to fixed non-overlapping windows conquers the $\mathcal{O}(N^2)$ wall, *but immediately introduces a glaring flaw*: if window borders never move, tokens living in separate windows can never talk to each other! Even after $20$ layers, the top-left quadrant of an image would remain completely blind to the bottom-right quadrant. Two elegant mechanisms restore cross-region communication while preserving linear $\mathcal{O}(N)$ scaling:
 
-- **Shifted Windows (as in Swin Transformer):** In alternating layers, the window grid undergoes a cyclic boundary shift by half a window stride. Patches that sat in separate windows during layer $\ell$ now share a window in layer $\ell + 1$, forging cross-window connections every other layer so global context accumulates across depth without ever running full $\mathcal{O}(N^2)$ attention.
-- **Neighborhood Attention (as in NAT):** Rather than partitioning the image into fixed box windows, each individual token attends to a fixed-size local neighborhood centered directly around itself. This preserves translation-friendly spatial locality and maintains a constant receptive field size per token while keeping computation linear and scalable for deep visual architectures.
+- **Shifted Windows (as in Swin Transformer):** In Layer $\ell$, attention runs inside a standard non-overlapping grid of windows. In the very next layer $\ell + 1$, the window partition undergoes a **cyclic boundary shift** by half a window stride along both height and width. To see why this works, picture an $8 \times 8$ grid of patch tokens split into four $4 \times 4$ windows in Layer $\ell$: two adjacent patches sitting right on opposite sides of the vertical dividing line cannot attend to each other. In Layer $\ell + 1$, shifting the partition grid by $2$ patches moves the window borders so that both of those patches now sit together inside a single central window! Alternating regular and shifted windows forges cross-window bridges every other layer, allowing information to propagate across the entire image over depth without ever computing full $\mathcal{O}(N^2)$ global attention.
+- **Neighborhood Attention (as in NAT):** Rather than chopping the image into fixed box windows that sit at arbitrary grid lines, each individual token attends directly to a fixed-size local neighborhood centered around itself (such as the $3 \times 3$ or $7 \times 7$ patch ring immediately surrounding that token). Because neighboring tokens have overlapping neighborhoods, information naturally flows across the whole grid as layers stack, preserving translation-friendly spatial locality and a constant receptive field per token while keeping computation linear and scalable for deep vision models.
+
+> [!note] Overloaded Term: "Shifted Window" vs. "Sliding Window"
+> It is easy to blur Swin's **shifted window** with a CNN's **sliding window** (or NAT's token-centered neighborhood), but they work very differently. A CNN *sliding window* steps across every spatial position *within the same layer*, producing overlapping receptive fields around every location. Swin's *shifted window* partitions the grid into **non-overlapping** boxes within a single layer (keeping matrix multiplications fast and hardware-friendly), and shifts the entire box partition *once between consecutive layers* so boundary tokens trade neighbors across depth.
+
+Putting all four visual attention schemes side by side reveals the clean spectrum from full global expressiveness to hardware-efficient linear locality:
 
 | Attention Pattern | Receptive Field (Single Layer) | Complexity w.r.t. $N$ | Cross-Region Communication | Primary Strength |
 | :--- | :--- | :--- | :--- | :--- |
@@ -222,44 +271,46 @@ Restricting attention to fixed non-overlapping windows solves the quadratic bott
 
 ## Training Vision Transformers
 
-Understanding ViT's architecture is only half the story. In practice, training a Vision Transformer from scratch behaves very differently from training a ResNet—if you feed a vanilla ViT a small dataset with basic training settings, it will often underperform a CNN dramatically. Let us unpack *why* ViTs are so data-hungry and which pretraining, augmentation, and regularization recipes unlock their full potential.
+Taming the $\mathcal{O}(N^2)$ compute cost of self-attention solves the *architectural speed* problem, yet understanding ViT's forward pass is still only half the battle. In practice, training a Vision Transformer from scratch behaves completely differently from training a ResNet: feed a vanilla ViT a small dataset using standard CNN hyperparameters, and it will often lag behind a CNN by a wide margin. Let us unpack *why* ViTs are inherently data-hungry and examine the pretraining, augmentation, and regularization recipes that turn them into high-performing visual backbones.
 
 ### The Data-Hungry Reality and Scaling Laws
 
-Because ViTs discard convolutional inductive biases (spatial locality and translation equivariance), they start as a blank slate with respect to 2D image geometry. They have to learn from raw experience what neighboring pixels mean, how shapes compose, and how objects remain invariant to shifts.
+Because ViTs discard convolutional inductive biases—spatial locality and translation equivariance—they begin training as a structural blank slate with respect to 2D image geometry. Before a scratch-trained ViT can even recognize a simple curve, it must infer from raw statistical patterns that adjacent patches belong together, how local strokes compose into shapes, and why an object shifted left or right still belongs to the same class.
 
-As a result, building generic, transferable visual representations from scratch requires massive pretraining datasets—most famously **ImageNet-21K** ($14\text{M}$ images) or **JFT-300M** ($300\text{M}$ images). Happily, ViTs obey a reliable **scaling law**: when model parameters and training data volume grow together, performance improves predictably rather than saturating early.
+Learning those geometric fundamentals directly from experience demands massive pretraining corpora—most famously **ImageNet-21K** ($14\text{M}$ labeled images across roughly $21{,}000$ categories) or Google's proprietary **JFT-300M** ($300\text{M}$ images). The reward for paying that scale-up cost is a clean **scaling law**: unlike CNNs whose accuracy tends to plateau early under fixed local priors, ViT performance rises smoothly and predictably whenever model parameter count and training dataset volume grow together.
 
-Broadly, large-scale pretraining follows two paradigms:
+Broadly, large-scale pretraining follows two paradigms depending on how many labels you can afford:
 
-- **Supervised Pretraining (Large Labels):** Training on massive labeled corpora like ImageNet-21K or JFT-300M yields top-tier accuracy, but collecting millions of human annotations and paying the compute bill is costly.
-- **Self-Supervised Pretraining (Scarce Labels):** When annotations are scarce or expensive, self-supervised objectives such as **masked autoencoding** learn rich, transferable representations directly from unlabeled images by reconstructing missing patches.
+- **Supervised Pretraining (Large Labels):** Training with explicit class annotations on massive datasets like ImageNet-21K or JFT-300M produces top-tier visual representations, but collecting millions of human labels and funding the GPU/TPU compute budget is expensive.
+- **Self-Supervised Pretraining (Scarce Labels):** When manual annotations are scarce or costly (as in medical scans or satellite archives), self-supervised objectives generate their own training signal directly from raw unlabeled images—for example, hiding portions of an image and training the network to predict the missing patches via **masked autoencoding**.
 
 ### Pretraining Strategies for Efficiency
 
-Not every research group or engineering team has JFT-300M and a warehouse of accelerators. Three high-leverage pretraining strategies make ViTs dramatically more efficient:
+Very few teams possess JFT-300M and an industrial cluster of accelerators. Three high-leverage pretraining strategies dramatically lower the data, label, and compute barrier for training effective ViTs:
 
-1. **Masked Autoencoding (MAE):** Randomly mask out a very high fraction—up to $75\%$—of an image's patches, and train the model to reconstruct the missing regions from the visible $25\%$. Because so little of the picture remains visible, the model cannot cheat using superficial local texture interpolation; it is forced to learn holistic, global visual structure without any manual labels.
-2. **Knowledge Distillation:** Compress a high-capacity teacher model (for example, **DeiT-III**) into a compact, fast student model (such as **TinyViT**). The student mimics the teacher's predictive behavior, preserving strong accuracy at a fraction of the computational and memory budget.
-3. **Resolution Curriculum:** Rather than paying full high-resolution compute costs throughout pretraining, pretrain first at a lower resolution (such as $192 \times 192$) and then fine-tune at the target higher resolution (such as $224 \times 224$). This simple curriculum meaningfully cuts memory consumption and accelerates convergence.
+1. **Masked Autoencoding (MAE):** Recall how BERT in Week 6 learned language structure by masking out $15\%$ of words in a sentence and predicting the blanks. **MAE** adapts that idea to images with one crucial twist: instead of masking $15\%$, it randomly masks out up to **$75\%$** of an image's patches and trains the model to reconstruct the missing regions from only the visible $25\%$. Why such an aggressive masking ratio? Unlike words in a sentence, adjacent image patches are highly redundant—masking only $15\%$ would let the network cheat by cheaply copying colors and textures from immediate neighbors. Hiding $75\%$ of the image forces the encoder to learn genuine global object geometry and scene semantics without a single human label.
+2. **Knowledge Distillation:** Rather than forcing a small ViT to discover visual structure alone, **knowledge distillation** trains a compact, fast *student* model (such as **TinyViT**) to mimic the rich output probability distributions—called *soft targets*—of a much stronger, high-capacity *teacher* model (such as **DeiT-III**). Those soft targets carry far more nuance than a one-hot class label (revealing, for instance, that a photograph of a wolf looks slightly like a husky and nothing like a sailboat), allowing the compact student to retain strong accuracy at a fraction of the compute and memory budget.
+3. **Resolution Curriculum:** In machine learning, a *curriculum* starts training on an easier, cheaper version of the problem before stepping up to full difficulty. A **resolution curriculum** pretrains the ViT first at a lower spatial resolution (such as $192 \times 192$) and then fine-tunes at the target higher resolution (such as $224 \times 224$). With $16 \times 16$ patches, $192 \times 192$ yields only $12 \times 12 = 144$ patches compared to $196$ at $224 \times 224$—shrinking the quadratic $N^2$ attention matrix by nearly half ($20{,}736$ vs. $38{,}416$ entries), meaningfully cutting memory consumption and speeding up early convergence.
 
 ### Data Augmentation: Pushing ViTs Toward Shape Over Color
 
-Data augmentation plays a dual role when training ViTs. First, when training data is limited, geometric and photometric transformations (such as rotations and crops) expand the effective dataset size and curb overfitting. Second, ViTs are inherently less sensitive to fine-grained local edges than CNNs, making them susceptible to shortcut learning based on superficial color or texture cues. Strategic augmentation counteracts this tendency and pushes the model toward **global shape reasoning**:
+Data augmentation plays two distinct roles when training Vision Transformers. First, when training data is modest, applying **geometric transformations** (spatial changes such as random crops and rotations) and **photometric transformations** (pixel color and intensity adjustments) multiplies the effective variety of training views and curbs overfitting. Second, because vanilla ViTs lack built-in edge-detecting convolutional kernels, they are more vulnerable to **shortcut learning**—latching onto superficial color or local texture correlations (like predicting "cow" whenever it sees green grass) rather than actual object geometry. Strategic augmentation breaks those color shortcuts and forces the Transformer toward **global shape reasoning**:
 
-- **Color Jittering (Blurring, Grayscaling, and Solarization):** Intentionally distorts or strips away local color correlations so the network cannot take shortcuts based on hue alone.
-- **Random Cropping:** Uses carefully calibrated crop offsets that preserve the integrity of the main subject while exposing the Transformer to diverse scales and viewpoints.
-- **RandAugment and MixUp:** The right augmentation intensity depends directly on dataset scale. On massive datasets, light augmentation suffices; in smaller data regimes, heavier regularization-style augmentations such as **MixUp** become essential to prevent overfitting.
+- **Color Jittering (Blurring, Grayscaling, and Solarization):** Intentionally perturbs or removes local color cues—softening high-frequency textures via blurring, removing hue via grayscaling, or applying **solarization** (inverting pixel intensities above a brightness threshold so surface colors look surreal while object silhouettes stay intact)—preventing the model from relying on hue shortcuts alone.
+- **Random Cropping:** Extracts sub-regions using carefully calibrated crop offsets that keep the primary subject intact while exposing the Transformer to diverse scales, positions, and framing viewpoints.
+- **RandAugment and MixUp:** **RandAugment** applies randomized combinations of image transformations at a tunable strength, while **MixUp** takes two training images and linearly blends both their pixels and their one-hot labels (for instance, overlaying $70\%$ of a cat image with $30\%$ of a dog image and setting the target to $0.7\text{ cat} + 0.3\text{ dog}$), smoothing decision boundaries and discouraging overconfident memorization. Crucially, the right augmentation intensity scales inversely with dataset size: massive datasets need only light augmentation, whereas smaller data regimes depend heavily on aggressive regularization-style augmentations like MixUp to prevent overfitting.
 
 ### Regularization and Training Stability for Deep ViTs
 
-As ViTs grow deeper (for instance, **ViT-H** with $32$ or more Transformer layers), optimization becomes increasingly delicate—gradients can become unstable and over-parameterized blocks can easily overfit. Two targeted regularization and stabilization mechanisms keep deep ViTs well-behaved:
+Scaling ViTs up in depth—for instance, **ViT-H (Huge)** with $32$ or more stacked Transformer encoder blocks—introduces two optimization headaches: deeply over-parameterized blocks tend to **co-adapt** (relying lazily on one another instead of learning robust features independently), and signals accumulating across dozens of residual additions can cause unstable gradients or outright training divergence. Two targeted mechanisms keep deep ViTs well-behaved:
 
 > [!abstract] Definition: Stochastic Depth and LayerScale
 > - **Stochastic Depth:** A regularization technique that randomly drops (skips) entire Transformer encoder layers during each training step, forcing every layer to learn independent, meaningful representations rather than co-adapting lazily.
 > - **LayerScale:** A stabilization mechanism that multiplies each residual sub-layer's output by learnable per-channel scaling weights, smoothing gradient flow and preventing training divergence in very deep ViTs (e.g., $\ge 32$ layers).
 
-Stepping back, the end-to-end ViT training pipeline links every component we have discussed into one coherent flow:
+Think of **Stochastic Depth** as dropout elevated from individual neurons to whole Transformer blocks: because each block might be bypassed on any given forward pass, every surviving block must stand on its own feet. **LayerScale**, meanwhile, inserts a tiny learnable diagonal scaling vector right before each residual addition (e.g., $\mathbf{z}'_\ell = \mathbf{z}_{\ell-1} + \operatorname{diag}(\lambda_1, \dots, \lambda_D)\,\operatorname{MHSA}(\operatorname{LN}(\mathbf{z}_{\ell-1}))$) initialized to very small positive values near zero. Early in training, this keeps deep blocks behaving almost like clean identity mappings so gradients flow effortlessly from top to bottom; as training progresses, each channel's scaling weight $\lambda_j$ grows smoothly to bring deeper representations online without destabilizing optimization.
+
+Stepping back, the full ViT training pipeline links every component from raw pixels to adapted weights into one coherent workflow:
 
 $$
 \text{Dataset} \longrightarrow \text{Augmentation} \longrightarrow \text{Patch Tokenization} \longrightarrow \text{Transformer Encoder (Stochastic Depth + LayerScale)} \longrightarrow \text{Pretraining / Fine-Tuning}.
@@ -271,30 +322,32 @@ $$
 > - **Data Scale & Efficiency:** Lacking CNN priors, ViTs rely on large-scale pretraining (ImageNet-21K, JFT-300M) or efficiency techniques like **Masked Autoencoding** (up to $75\%$ masking), **Knowledge Distillation** (e.g., DeiT-III $\to$ TinyViT), and **Resolution Curricula** ($192^2 \to 224^2$).
 > - **Augmentation & Regularization:** Color jittering, random cropping, RandAugment, and MixUp push ViTs toward shape over color, while **Stochastic Depth** and **LayerScale** stabilize very deep architectures.
 
+Now that we see both the mechanics of visual self-attention and the heavy training machinery required to support a prior-free ViT, a natural engineering question follows: *when should we choose a CNN versus a ViT—and how did the next generation of Vision Transformer variants redesign the architecture itself to solve ViT's data and resolution limits?* Section 7.3 puts CNNs, vanilla ViT, DeiT, Swin, and hybrid models head-to-head.
+
 ---
 
 # 7.3 Vision Transformer Variants and Performance Comparison
 
 ## CNNs vs. Vision Transformers
 
-Whenever a new architecture arrives, the practical question is never *"which model is cooler?"*—it is *"which model should I actually choose for my data, compute budget, and task?"* Comparing CNNs and Vision Transformers reveals a clean, fundamental trade-off governed by **inductive bias** and **data scale**.
+Whenever a new architecture arrives, the real engineering question is never *"which model sounds more modern?"*—it is *"which model should I actually choose given my dataset size, image resolution, compute budget, and target task?"* Comparing CNNs and Vision Transformers reveals a clean, fundamental trade-off driven by the interaction between **inductive bias** and **data scale**.
 
 ### Inductive Bias: Baked-In Spatial Priors vs. Learned Global Correlations
 
-At the heart of the CNN-vs.-ViT debate lies how much geometry we hard-code into the network before it ever sees a single training image:
+At the heart of the CNN-versus-ViT comparison lies a single structural question: *how much 2D geometry should we hard-code into the network before it ever sees a single training image?*
 
-- **CNNs (Strong Spatial Inductive Bias):** Convolutional architectures explicitly encode two major geometric priors:
-  1. **Spatial (Geographical) Locality:** Small local filters inspect compact neighborhoods, building edges, textures, and semantic parts hierarchically.
-  2. **Translation Equivariance:** Shared kernel weights slide identically across the entire image, guaranteeing that a feature—such as a cat's ear—is detected the same way whether it appears in the top-left corner or the center. On tiny datasets, this weight sharing is a huge gift because the network never has to relearn the same visual pattern at every spatial coordinate.
-- **ViTs (Minimal Inductive Bias):** Vision Transformers strip away hand-crafted spatial priors entirely. By slicing the image into fixed-size patches and running global multi-head self-attention, every patch can attend to every other patch from layer $1$ with zero locality assumption. The model must learn spatial correlations purely from data—yet once sufficient data and compute are available, performance scales almost linearly without hitting a rigid architectural ceiling.
+- **CNNs (Strong Spatial Inductive Bias):** Convolutional architectures hard-wire two major geometric priors directly into their layer operations:
+  1. **Spatial (Geographical) Locality:** Small local filters inspect compact pixel neighborhoods, building edges, textures, and semantic parts hierarchically from bottom to top.
+  2. **Translation Equivariance:** The exact same learned kernel weights slide across every $(x, y)$ position in the image, guaranteeing that a visual pattern—such as a cat's ear—triggers the exact same filter response whether it appears in the top-left corner or dead center. On small datasets, this weight sharing acts like a massive free multiplier on training data because the network never has to relearn what a cat's ear looks like at every coordinate on the canvas.
+- **ViTs (Minimal Inductive Bias):** Vision Transformers strip away those hand-crafted spatial priors almost completely. By slicing the image into fixed-size patches and running global multi-head self-attention, every patch can attend directly to every other patch from Layer $1$ onward with zero locality constraint. That freedom comes with a steep startup cost—the model must infer spatial geometry purely from data—yet once sufficient data and compute are available, performance scales almost linearly without hitting the rigid architectural ceiling imposed by small local kernels.
 
 ### Performance Comparison Across Regimes
 
-Because of this inductive bias trade-off, **dataset scale is the decisive variable**:
+Because of this inductive-bias trade-off, **dataset scale is the decisive variable** separating the two families:
 
-- **Small Data Regime:** CNNs clearly dominate. Their strong locality and translation priors compensate for scarce training examples, preventing overfitting where a scratch-trained ViT would struggle.
-- **Large Data Regime:** Once pretrained on massive datasets such as ImageNet-21K or JFT-300M, ViTs surpass CNNs and continue scaling smoothly with additional data and parameters.
-- **Robustness:** ViTs demonstrate stronger generalization under noise, distribution shifts, and image corruptions/perturbations. Because self-attention dynamically aggregates global shape and focuses on semantically meaningful regions (ignoring irrelevant whitespace and localized noise), ViTs tend to be less brittle than purely local convolutional filters.
+- **Small Data Regime:** CNNs clearly dominate. Their built-in spatial locality and translation equivariance compensate for scarce labeled examples, preventing severe overfitting in regimes where a scratch-trained ViT struggles to even learn neighborhood geometry.
+- **Large Data Regime:** Once pretrained on massive datasets such as ImageNet-21K or JFT-300M, ViTs overtake CNNs and continue scaling smoothly as data volume and parameter counts increase.
+- **Robustness:** ViTs demonstrate noticeably stronger generalization under noise, image corruptions/perturbations, and **distribution shifts** (real-world mismatches where test images differ statistically from training images due to lighting changes, weather, camera noise, or stylistic variation). Because self-attention dynamically aggregates global object shape across patches while down-weighting irrelevant whitespace and localized noise, ViTs are less brittle than convolutional filters that can be fooled by small local texture corruptions.
 
 | Dimension | Convolutional Neural Networks (CNNs) | Vision Transformers (ViTs) |
 | :--- | :--- | :--- |
@@ -308,42 +361,49 @@ Because of this inductive bias trade-off, **dataset scale is the decisive variab
 
 ### Hybrid Architectures: Combining Local Textures and Global Context
 
-If CNNs dominate local efficiency on smaller datasets and ViTs dominate global reasoning at scale, why not combine them? That is precisely the motivation behind **hybrid vision architectures**.
+Looking at the comparison table above sparks an immediate idea: *if CNNs excel at extracting local textures efficiently on modest datasets while ViTs excel at global semantic reasoning at scale, why treat them as mutually exclusive?* That question launched the family of **hybrid vision architectures**.
 
-Hybrid models inject convolutional locality into the early stages of a Vision Transformer to build a strong spatial foundation of local feature maps (edges and fine textures), and then hand those representations to Transformer blocks for global contextual reasoning. Architectures such as **CvT**, **CoAtNet**, and **EfficientViT** represent state-of-the-art performance across numerous benchmarks, effectively closing the data-efficiency gap across regimes.
+Hybrid backbones place lightweight convolutional layers in the early stages of the network—often called a *convolutional stem*—to extract sharp local feature maps (edges, corners, and fine textures) with built-in spatial locality and translation equivariance, and then pass those compact feature maps into deeper Transformer encoder blocks for global contextual reasoning. Flagship hybrid architectures such as **CvT** (Convolutional Vision Transformer), **CoAtNet**, and **EfficientViT** achieve state-of-the-art accuracy across numerous benchmarks, effectively bridging the data-efficiency gap across regimes.
 
 > [!note] Practical Complexity of Hybrid Models
 > While hybrid CNN + ViT designs deliver strong benchmark accuracy, combining convolutional stems with heavy Transformer blocks increases architectural complexity and deployment weight. In practice, teams weigh these accuracy gains against engineering simplicity and inference overhead.
 
 ## Vision Transformer Variants
 
-The original ViT proved that pure attention could conquer image classification at massive scale, but it left two glaring practical barriers: **extreme data appetite** and **quadratic $\mathcal{O}(N^2)$ compute** on high-resolution images. Two landmark successors—**DeiT** and the **Swin Transformer**—directly solved those two bottlenecks.
+Hybrid CNN–ViT models are one route to fixing vanilla ViT's weaknesses, but researchers also asked whether pure Vision Transformers themselves could be redesigned to solve the two glaring practical barriers left by the original 2020 paper: **extreme data appetite** and **quadratic $\mathcal{O}(N^2)$ compute** on high-resolution images. Two landmark successors—**DeiT** and the **Swin Transformer**—directly solved those two bottlenecks.
 
 ### Original Vision Transformer (ViT)
 
-The original ViT slices an image into $16 \times 16$ patches, flattens and projects them into tokens, and runs standard global self-attention across every pair of patches. Its simplicity and global representation power are remarkable, but it carries two core constraints:
+The original ViT slices an image into $16 \times 16$ patches, flattens and projects them into tokens, and runs standard global self-attention across every pair of patches at a single constant spatial resolution from Layer $1$ to Layer $L$. Its architectural simplicity and global representation power are remarkable, yet it leaves two core practical constraints:
 
-1. **Massive Pretraining Requirement:** Generalizing well requires huge labeled corpora like JFT-300M.
-2. **Quadratic Complexity:** Its $\mathcal{O}(N^2)$ global attention cost becomes prohibitive for high-resolution imagery and dense prediction tasks (object detection, semantic segmentation), and its single-scale feature grid lacks multi-scale pyramids.
+1. **Massive Pretraining Requirement:** Generalizing well from scratch requires enormous labeled corpora such as JFT-300M.
+2. **Quadratic Complexity and Single-Scale Features:** Its $\mathcal{O}(N^2)$ global attention cost becomes prohibitive on high-resolution imagery. Equally important, vanilla ViT keeps the same coarse $14 \times 14$ patch grid at every layer instead of building multi-scale feature pyramids. That makes it awkward for **dense prediction** tasks—tasks such as object detection (YOLO/Faster R-CNN in Week 3) and semantic segmentation (U-Net in Week 3) that must predict bounding boxes or pixel-level masks across objects of wildly different sizes rather than outputting a single class label per image.
 
 ### DeiT: Data-Efficient Image Transformers
 
-**DeiT** directly attacks ViT's data-hunger bottleneck. Rather than collecting $300\text{M}$ images to teach a Transformer spatial priors from scratch, DeiT borrows those priors from an architecture that already has them: a **pretrained CNN teacher**.
+**DeiT** directly attacks ViT's first bottleneck: extreme data hunger. Rather than spending millions of dollars collecting $300\text{M}$ images so a Transformer can rediscover basic 2D spatial geometry from scratch, DeiT borrows those priors directly from a model that already has them built in: a **pretrained CNN teacher**.
 
 > [!abstract] Definition: DeiT Knowledge Distillation Mechanism
 > **DeiT (Data-Efficient Image Transformer)** augments the standard ViT input sequence with a dedicated learnable **distillation token** (alongside the `[CLS]` token) so the Transformer student learns to match the soft-label predictions of a pretrained **CNN teacher** via knowledge distillation—absorbing convolutional inductive biases without needing JFT-scale pretraining.
 
-Think of it like pairing a brilliant, flexible student (ViT) with an experienced local-geometry tutor (a CNN). By learning from the CNN teacher's soft labels, DeiT achieves state-of-the-art accuracy trained from scratch on **ImageNet-1K** alone—making Vision Transformers practical in moderate-data regimes.
+Look closely at how this works mechanically: DeiT adds one more learnable vector—the **distillation token** (`[DIST]`)—to the input sequence alongside `[CLS]` and the $N$ image patches, making the sequence length $N + 2$. Both `[CLS]` and `[DIST]` interact freely with all image patches (and with each other) inside the Transformer encoder via self-attention. At the output, however, they answer to two different bosses: the `[CLS]` token is trained against the ground-truth hard dataset labels, while the `[DIST]` token is trained to match the pretrained CNN teacher's predicted class probabilities (its soft labels).
+
+> [!note] Overloaded Term: "Knowledge Distillation" (DistilBERT vs. DeiT)
+> In Week 6, we met **knowledge distillation** through DistilBERT, where the goal was pure *model compression*—shrinking a large Transformer teacher into a smaller, faster Transformer student of the same architecture family. In **DeiT**, distillation serves a deeper structural purpose: **cross-architecture inductive bias transfer**. Because the teacher is a CNN, its soft predictions implicitly encode spatial locality and translation equivariance, allowing the Transformer student to absorb convolutional priors through gradients rather than hard-coded convolutions.
+
+Think of it like pairing a brilliant, flexible student (ViT) with an experienced local-geometry tutor (a CNN). Guided by that CNN teacher—alongside strong data augmentation and regularization—DeiT achieves state-of-the-art accuracy trained entirely from scratch on **ImageNet-1K** alone ($1.28\text{M}$ images), making pure Vision Transformers genuinely practical in moderate-data regimes.
 
 ### Swin Transformer: Hierarchical Feature Maps and Shifted Windows
 
-While DeiT solves the *data* bottleneck, the **Swin Transformer** solves the *resolution and multi-scale* bottleneck. Instead of keeping a single uniform patch resolution from start to finish like vanilla ViT, Swin constructs a **hierarchical feature pyramid**—just like a CNN backbone—making it a drop-in powerhouse for dense prediction tasks such as object detection and semantic segmentation.
+While DeiT solves the *data* bottleneck, the **Swin Transformer** (whose name is short for **S**hifted **win**dow Transformer) solves the *resolution and multi-scale* bottleneck. Instead of keeping one fixed, coarse patch grid from Layer $1$ to Layer $L$ like vanilla ViT, Swin constructs a **hierarchical feature pyramid**—just like ResNet or U-Net backbones from Weeks 2 and 3, where shallow high-resolution maps localize tiny edges and small objects while deep low-resolution maps capture coarse, whole-object semantics. That hierarchical design turns Swin into a drop-in general-purpose backbone for dense prediction tasks such as object detection and semantic segmentation.
 
-Three core design innovations define Swin:
+Three core design innovations work together to define Swin:
 
-1. **Hierarchical Feature Maps (4 Stages):** Swin processes the image across four progressive stages, producing multi-scale feature maps from fine-grained spatial detail down to rich, coarse semantic features.
-2. **Patch Merging:** Between consecutive stages, adjacent patches are concatenated and linearly projected—**halving the spatial resolution** while **doubling semantic richness** (channel depth). This serves as Swin's attention-era equivalent of convolutional pooling/downsampling.
-3. **Local Window Attention + Shifted Windows:** Within each layer, self-attention is restricted to non-overlapping local windows, dropping complexity from $\mathcal{O}(N^2)$ to **linear $\mathcal{O}(N)$**. In alternating layers, the window partition is shifted by **half a window stride**, enabling cross-window communication at **zero extra computational cost**. Stacked across multiple layers, every token indirectly achieves a **global receptive field** without ever paying the quadratic cost of global attention.
+1. **Hierarchical Feature Maps (4 Stages):** Swin processes an image across four progressive stages, starting from fine-grained small patches (preserving sharp spatial detail) and progressively coarsening the grid into rich, high-level semantic features.
+2. **Patch Merging:** Between consecutive stages, Swin shrinks spatial dimensions without using hand-crafted max-pooling. Specifically, a **patch merging** layer groups every $2 \times 2$ square of neighboring patch tokens, concatenates their $C$-dimensional feature vectors into a single $4C$-dimensional vector, and applies a learnable linear projection down to $2C$ channels. The net effect **halves both spatial height and width** (reducing token count by $4\times$) while **doubling semantic richness** (channel depth)—acting as Swin's attention-era counterpart to stride-$2$ convolutional downsampling.
+3. **Local Window Attention + Shifted Windows:** Within each stage, self-attention runs strictly inside non-overlapping local windows of fixed size $M \times M$, slashing complexity from $\mathcal{O}(N^2)$ to **linear $\mathcal{O}(N)$**. As we saw in Section 7.2, alternating encoder blocks shift the window grid by **half a window stride** ($\lfloor M/2 \rfloor$ patches), creating cross-window bridges at **zero extra asymptotic computational cost**. Stacked across stages and layers, every token indirectly achieves a **global receptive field** without ever paying the quadratic cost of all-to-all attention.
+
+Let us prove algebraically why fixed-size local windows reduce self-attention from quadratic to linear complexity in $N$.
 
 > [!example] Example: Comparing Attention Complexity — Global ViT vs. Swin Windowed Attention
 > Consider a feature map containing $N = H_f \times W_f$ patch tokens. Compare the asymptotic number of pairwise token interactions computed in a single self-attention layer under:
@@ -353,23 +413,25 @@ Three core design innovations define Swin:
 
 **Solution:**
 
-1. Under **Global Self-Attention**, every one of the $N$ tokens attends to all $N$ tokens, producing an $N \times N$ attention matrix with $N^2$ pairwise interactions. Thus, the complexity scales quadratically with the number of tokens:
+Here $H_f$ and $W_f$ denote the height and width of the current patch feature map, so $N = H_f \times W_f$ is the total number of tokens, while $M$ is the fixed side length of each square attention window in patches (e.g., $M = 7$).
+
+1. Under **Global Self-Attention**, every one of the $N$ tokens computes an attention score with all $N$ tokens, producing an $N \times N$ attention matrix containing $N^2$ pairwise interactions. Thus, complexity scales quadratically with the total token count $N$:
    $$
    \text{Cost}_{\text{global}} = \mathcal{O}(N^2).
    $$
-2. Under **Local Windowed Self-Attention**, each window contains $M^2$ tokens, so computing self-attention inside a single window requires $(M^2)^2 = M^4$ pairwise interactions. Because the $N$ tokens are partitioned into $N / M^2$ non-overlapping windows, the total number of pairwise interactions across the entire feature map is
+2. Under **Local Windowed Self-Attention**, each window contains $M \times M = M^2$ tokens, so running all-to-all self-attention *inside a single window* requires $(M^2)^2 = M^4$ pairwise token interactions. Because the $N$ total tokens tile cleanly into $N / M^2$ non-overlapping windows, summing the work across all windows gives
    $$
-   \text{Cost}_{\text{window}} = \left(\frac{N}{M^2}\right) \cdot (M^2)^2 = M^2 N.
+   \text{Cost}_{\text{window}} = \underbrace{\left(\frac{N}{M^2}\right)}_{\text{number of windows}} \cdot \underbrace{(M^2)^2}_{\text{interactions per window}} = M^2 N.
    $$
-   Since the window size $M$ is fixed (independent of image resolution), $M^2$ is a constant factor, yielding linear complexity in $N$:
+   Since the window side length $M$ is held fixed as image resolution grows, $M^2$ is simply a constant multiplier (for instance, $7^2 = 49$), leaving complexity strictly **linear** in $N$:
    $$
    \text{Cost}_{\text{window}} = \mathcal{O}(M^2 N) = \mathcal{O}(N).
    $$
-   Alternating layers then shift these fixed windows by $\lfloor M/2 \rfloor$ patches to link neighboring windows without increasing the asymptotic $\mathcal{O}(N)$ complexity. $\blacksquare$
+   Alternating layers then shift these fixed $M \times M$ windows by $\lfloor M/2 \rfloor$ patches to link neighboring windows across depth without changing the asymptotic $\mathcal{O}(N)$ complexity. $\blacksquare$
 
 ### Choosing the Right Architecture: Practical Decision Guide
 
-With pure CNNs, ViT, DeiT, Swin, and hybrid backbones all on the table, architecture selection boils down to matching data volume, resolution, and task structure:
+With pure CNNs, vanilla ViT, DeiT, Swin Transformer, and hybrid CNN–ViT backbones all available in modern deep learning toolkits, selecting the right architecture comes down to matching three constraints: dataset volume, image resolution, and task structure (whole-image classification versus dense pixel/box prediction):
 
 | Architecture | Core Mechanism | Attention Complexity | Best Suited For |
 | :--- | :--- | :--- | :--- |
@@ -381,9 +443,11 @@ With pure CNNs, ViT, DeiT, Swin, and hybrid backbones all on the table, architec
 
 > [!summary] Key Takeaways from Section 7.3
 > - **Match Architecture to Data Regime:** CNNs win on small data and edge deployments via strong inductive bias; ViTs win at massive scale and offer superior robustness to noise and distribution shifts.
-> - **DeiT Democratizes ViTs:** Soft-label knowledge distillation from a pretrained CNN teacher transfers spatial priors into a Transformer student, achieving strong ImageNet-1K performance without massive pretraining.
+> - **DeiT Democratizes ViTs:** Soft-label knowledge distillation from a pretrained CNN teacher transfers spatial priors into a Transformer student via a dedicated distillation token, achieving strong ImageNet-1K performance without massive pretraining.
 > - **Swin Unlocks Dense Prediction:** Combining 4-stage hierarchical feature maps, patch merging, and shifted local windows lowers complexity from $\mathcal{O}(N^2)$ to $\mathcal{O}(N)$ while preserving global context across layers.
 > - **Hybrids Close the Gap:** Combining early convolutional locality with Transformer globality (CvT, CoAtNet, EfficientViT) delivers state-of-the-art versatility across regimes, subject to higher model complexity.
+
+Once DeiT solved ViT's data barrier and Swin solved its high-resolution scaling barrier, Vision Transformers quickly moved far beyond academic benchmarks like ImageNet. In Section 7.4, we examine how this single token-and-attention blueprint generalizes across high-stakes visual modalities—from hospital radiology scans and planetary satellite imagery to motion-rich video streams.
 
 ---
 
@@ -391,44 +455,46 @@ With pure CNNs, ViT, DeiT, Swin, and hybrid backbones all on the table, architec
 
 ## From Language to Vision: An Architecture-Agnostic Backbone
 
-One of the most striking lessons of Module 7 is that the Transformer encoder is genuinely **architecture-agnostic across modalities**. By simply converting raw 2D pixels into a sequence of $16 \times 16$ patch tokens with positional embeddings, the same multi-head self-attention backbone borrowed from NLP captures long-range spatial dependencies from the very first layer—something local convolutional filters structurally cannot do in one hop.
+One of the deepest takeaways of Week 7 is that the Transformer encoder is genuinely **architecture-agnostic across modalities**. Once an input signal is sliced into tokens and mapped into a sequence of $D$-dimensional vectors with positional embeddings, the Transformer's multi-head self-attention layers neither know nor care whether those vectors originally came from English words, everyday photographs, medical MRI slices, multi-spectral satellite images, or multi-frame video clips. Simply turning raw 2D pixels into $16 \times 16$ patch tokens lets the same backbone inherited from NLP capture long-range spatial dependencies from the very first layer—something local convolutional filters structurally cannot achieve in a single hop.
 
-Across every real-world deployment, however, practitioners must evaluate a recurring trade-off: **computational cost versus the benefit of global contextual reasoning**. In domains where distant regions of a visual signal are tightly linked semantically, ViTs deliver transformative gains.
+Across every real-world deployment, however, engineers face one recurring design trade-off: **computational cost versus the payoff of global contextual reasoning**. In domains where distant parts of a visual signal carry essential joint meaning, Vision Transformers deliver transformative gains.
 
 ## Medical Imaging: Precision Diagnostics
 
-Medical scans—including **MRI scans** and **X-rays**—are treated directly as images and represent one of the highest-impact domains for Vision Transformers. While CNNs excel at spotting localized textures, subtle pathologies frequently span distant anatomical tissue regions across a scan, creating long-range dependencies that localized convolutional filters struggle to relate.
+Medical scans—including **MRI scans** and **X-rays**—are treated directly as digital images and represent one of the highest-impact arenas for Vision Transformers. While CNNs are strong at spotting sharp local textures, subtle clinical pathologies frequently depend on long-range anatomical relationships spanning distant regions of a scan (for instance, comparing symmetry across the left and right lungs, or tracking how an abnormal mass relates to surrounding organs)—dependencies that small sliding convolutional kernels struggle to link directly.
 
-Vision Transformers address this in three key ways:
+Vision Transformers improve diagnostic precision in three concrete ways:
 
-- **Patch-Level Mapping for Tumor Segmentation & Anomaly Detection:** Each image patch becomes a diagnostic token that supports fine-grained, pixel-level segmentation and anomaly detection.
-- **Global Anatomical Context:** Self-attention links anatomically related regions across the entire scan simultaneously rather than restricting context to small sliding windows.
-- **Organ Boundary Delineation:** By combining global anatomical layout with patch representations, ViTs consistently outperform localized CNNs on organ boundary delineation tasks.
+- **Patch-Level Mapping for Tumor Segmentation & Anomaly Detection:** Each image patch becomes a diagnostic token feeding into dense pixel-level **segmentation** (outlining the exact region belonging to a tumor or lesion) and anomaly detection.
+- **Global Anatomical Context:** Self-attention connects anatomically related structures across the entire scan in parallel rather than locking early layers inside small local windows.
+- **Organ Boundary Delineation:** By pairing fine patch representations with whole-scan anatomical layout, ViTs consistently outperform localized CNNs on organ boundary delineation—precisely tracing where one organ ends and neighboring tissue begins.
 
 ### Real-World Clinical Deployment and Governance
 
-Moving a medical ViT from a research notebook into a real hospital involves three critical practical realities:
+Moving a medical ViT from a research notebook into a working hospital requires navigating three critical production and governance realities:
 
-1. **Domain-Specific Models Over Generic Pretraining:** A general-purpose ViT pretrained on everyday photographs (cats, dogs, buses) cannot simply be deployed directly on clinical MRI or X-ray diagnostics—the visual domain shift is far too large. While open-source medical models hosted on platforms like Hugging Face are valuable for learning and prototyping, large hospitals and healthcare enterprises typically build proprietary flagship models from scratch on internal clinical datasets (starting on smaller curated sets and scaling up over time), then reuse those internal models across downstream clinical workflows.
-2. **Where the Model Sits in Production:** Contrary to a common assumption, ViTs are **not** embedded directly inside the physical MRI or X-ray scanner hardware. Instead, the scanner saves acquired images into hospital storage or a secure cloud system, and the AI model operates inside the downstream clinical software pipeline—sitting cleanly between image storage and diagnostic report generation.
-3. **Human-in-the-Loop Validation and Medical Ethics:** Although ViTs can automate preliminary analysis and substantially assist radiology teams, high-stakes regulated domains such as healthcare and financial services prohibit fully autonomous unverified diagnosis. Ethical standards and clinical governance require a licensed physician or radiologist to cross-validate AI-generated findings before any report is released to a patient.
+1. **Domain-Specific Models Over Generic Pretraining:** A general-purpose ViT pretrained on everyday natural photographs (cats, dogs, buses) cannot simply be dropped onto clinical MRI or X-ray diagnostics—the visual domain shift in texture, contrast, and diagnostic semantics is far too large. While open-source medical models hosted on platforms like Hugging Face are valuable for learning and rapid prototyping, large hospitals and healthcare enterprises typically train proprietary flagship models from scratch on curated internal clinical datasets (starting with smaller verified cohorts and scaling up over time), then reuse those internal models across downstream clinical workflows.
+2. **Where the Model Sits in Production:** Contrary to a common misconception, ViTs are **not** embedded directly inside the physical MRI or X-ray scanner hardware. Instead, the scanner acquires raw imagery and writes it into hospital storage or a secure cloud repository; the AI model runs inside the **downstream clinical software pipeline**, sitting cleanly between image storage and diagnostic report generation.
+3. **Human-in-the-Loop Validation and Medical Ethics:** Although ViTs automate preliminary screening and substantially accelerate radiology teams, high-stakes regulated domains such as healthcare and financial services strictly prohibit fully autonomous, unverified diagnosis. Medical ethics and clinical governance mandate **human-in-the-loop validation**: a licensed physician or radiologist must cross-validate every AI-generated finding before any report is released to a patient.
 
 ## Remote Sensing: Earth Observation at Scale
 
-Satellite imagery poses a very different—yet equally global—set of challenges: enormous spatial extent, multiple spectral bands, and heterogeneous terrain where consistent interpretation across wide geographic areas is essential.
+Satellite imagery presents a very different—yet equally global—set of modeling demands: enormous geographic extent, **multiple spectral bands**, and heterogeneous terrain where consistent interpretation across hundreds of square kilometers is essential. Notice how effortlessly ViT adapts to *multi-spectral* inputs: whereas an ordinary camera captures $C = 3$ visible channels (Red, Green, Blue), Earth-observation satellites capture additional bands of the electromagnetic spectrum (such as near-infrared or thermal channels, giving $C > 3$). Because patch embedding simply flattens all $C$ channels of a patch and projects them via $\mathbf{E} \in \mathbb{R}^{(P^2 \cdot C) \times D}$, incorporating extra spectral bands requires changing only the input channel width $C$.
 
-Vision Transformers shine in Earth observation across three key dimensions:
+Vision Transformers stand out in Earth observation across three key tasks:
 
 - **Land Cover Classification:** Accurately distinguishing forest, urban, water, and agricultural zones across massive geographic spans.
-- **Disaster Assessment:** Rapidly mapping flood damage or wildfire extent immediately after an event to guide emergency response.
-- **High Spatial Consistency:** Global self-attention enforces uniform, coherent classification across vast and varied terrain where purely local classifiers can lose global context.
+- **Disaster Assessment:** Rapidly mapping flood damage or wildfire extent immediately after an event to guide emergency response teams.
+- **High Spatial Consistency:** Global self-attention enforces uniform, coherent predictions across vast and varied terrain where purely local classifiers can misclassify isolated patches once broader geographic context disappears (often paired with linear-complexity backbones like Swin to keep ultra-high-resolution tiles tractable).
 
 ## Video Understanding: Extending ViTs to Space and Time (ViViT)
 
-Standard Vision Transformers operate on single static frames, which misses the defining dimension of video: **motion over time**. **ViViT (Video Vision Transformer)** extends the ViT paradigm into the temporal dimension by treating an entire video clip as a sequence of **spatiotemporal tokens**:
+Standard Vision Transformers process a single static 2D frame, missing the defining dimension of video: **motion and change over time**. A single snapshot of someone holding a basketball cannot tell you whether they are about to shoot, pass, or dribble—you need to observe how pixels evolve across consecutive frames. **ViViT (Video Vision Transformer)** extends the ViT blueprint into the temporal dimension by converting a full 3D video clip (height $H$, width $W$, and $T$ frames over time) into a sequence of **spatiotemporal tokens**:
 
-- **3D Tubelets:** Generalize 2D spatial patches into 3D spatiotemporal blocks that simultaneously encode width, height, and time across consecutive frames.
-- **Temporal Attention Blocks:** Model how visual elements and actions evolve across frames, unlocking **activity recognition** far beyond what static image snapshots can capture.
+- **3D Tubelets:** Generalize 2D spatial patches into 3D spatiotemporal blocks. Instead of slicing one frame into flat $P \times P$ squares, ViViT extracts small $t \times h \times w$ volumetric blocks spanning $t$ consecutive frames—picture a tiny animated flipbook tile—and linearly projects each 3D tubelet into a single $D$-dimensional embedding vector that jointly encodes spatial appearance and short-term motion.
+- **Temporal Attention Blocks:** Model how visual elements and actions unfold across frames, unlocking **activity recognition** far beyond what static frame classifiers can see. Crucially, running full all-to-all attention simultaneously across every spatial patch in every frame would scale quadratically in the product of space and time tokens—quickly exhausting memory on long clips. Separating (**factorizing**) attention across spatial tokens within frames and temporal tokens across frames lets ViViT capture rich space-time dynamics while keeping compute manageable.
+
+Comparing all three domains highlights how one token-and-attention principle adapts cleanly to wildly different visual modalities:
 
 | Application Domain | Representative Tasks | Why Global Self-Attention Wins Over Local CNNs | Key Adaptations & Practical Considerations |
 | :--- | :--- | :--- | :--- |
@@ -437,9 +503,11 @@ Standard Vision Transformers operate on single static frames, which misses the d
 | **Video Understanding** | Activity and action recognition across frames | Links how objects and actions evolve temporally across entire video sequences | **ViViT**: 3D tubelet embeddings + temporal attention blocks |
 
 > [!summary] Key Takeaways from Section 7.4
-> - **Global Context Across Modalities:** Turning visual signals into patch tokens allows the NLP Transformer encoder to capture long-range structure across medicine, geospatial imagery, and video.
-> - **Domain-Specific Precision:** ViTs excel in organ boundary delineation (medical imaging), wide-area land cover and disaster mapping (remote sensing), and spatiotemporal activity recognition (**ViViT** with 3D tubelets).
-> - **Production Reality:** Real-world deployment requires balancing compute cost against global context, building domain-appropriate models, integrating into downstream software systems, and maintaining human-in-the-loop oversight in sensitive industries.
+> - **Global Context Across Modalities:** Turning visual signals into patch or tubelet tokens allows the NLP Transformer encoder to capture long-range structure across medicine, geospatial imagery, and video.
+> - **Domain-Specific Precision:** ViTs excel in organ boundary delineation (medical imaging), wide-area land cover and disaster mapping (remote sensing), and spatiotemporal activity recognition (**ViViT** with 3D tubelets and temporal attention).
+> - **Production Reality:** Real-world deployment requires balancing compute cost against global context, building domain-appropriate models, integrating into downstream software systems, and maintaining human-in-the-loop oversight in regulated industries.
+
+Seeing Vision Transformers generalize across radiology scans, satellite grids, and video streams proves the power of treating visual data as token sequences. To turn all of these diagrams and formulas into solid engineering intuition, let us now open PyTorch in Section 7.5: first building a Vision Transformer from scratch so every single tensor shape is crystal clear, and then fine-tuning an ImageNet-pretrained `vit_b_16` on real CIFAR-10 images.
 
 ---
 
@@ -447,17 +515,17 @@ Standard Vision Transformers operate on single static frames, which misses the d
 
 ## Problem Framing and Setup
 
-To bridge theory with hands-on engineering, the Module 7 Experiential Learning lab (`Module_7_EL_.ipynb`) implements Vision Transformers in PyTorch from two complementary angles:
+To connect every architectural formula from Sections 7.1–7.4 directly to working code, the Module 7 Experiential Learning lab (`Module_7_EL_.ipynb`) builds and runs Vision Transformers in PyTorch from two complementary angles:
 
-1. **From First Principles (`SimpleViT`):** Building a minimal Vision Transformer from scratch—custom patch embedding, learnable `[CLS]` token, learnable positional embeddings, Transformer encoder stack, and MLP classification head—and verifying tensor shapes on a dummy batch.
-2. **Transfer Learning (`vit_b_16`):** Loading an ImageNet-pretrained Vision Transformer via `torchvision`, freezing its feature-extraction backbone, replacing its classification head for a target task, fine-tuning on CIFAR-10 pixel data read from CSV, and visualizing predictions.
+1. **From First Principles (`SimpleViT`):** Constructing a minimal Vision Transformer from scratch—custom patch embedding, learnable `[CLS]` token, learnable positional embeddings, Transformer encoder stack, and MLP classification head—and verifying every tensor shape on a dummy image batch.
+2. **Transfer Learning (`vit_b_16`):** Loading an ImageNet-pretrained Vision Transformer via `torchvision`, freezing its feature-extraction backbone, replacing its classification head for a target task, fine-tuning on real CIFAR-10 pixel data read from CSV, and visualizing predictions.
 
 > [!note] From-Scratch vs. Pretrained in Industry
 > In production industry settings, teams overwhelmingly favor **pretrained ViT backbones** (from `torchvision` or Hugging Face) for cost, data, and compute efficiency. Still, implementing a minimal ViT from scratch is essential for truly understanding tensor flows, positional embedding constraints, and architectural debugging.
 
 ### Environment Setup
 
-We start by importing PyTorch and `torchvision`, fixing the random seed (`42`) for reproducibility, and selecting GPU acceleration if available (falling back to CPU otherwise).
+We begin by importing PyTorch and `torchvision`, fixing the random seed (`42`) for reproducible parameter initialization and shuffling, and automatically selecting a CUDA GPU when available (falling back gracefully to CPU otherwise).
 
 ```python
 import math
@@ -482,9 +550,15 @@ PyTorch: 2.11.0+cpu | device: cpu
 
 ### Convolutional Patch Embedding (`PatchEmbedding`)
 
-At first glance, slicing an image into non-overlapping $P \times P$ patches, flattening each patch, and multiplying by a linear projection matrix sounds like it requires manual tensor slicing and reshaping. In PyTorch, however, there is a remarkably clean trick: a single `nn.Conv2d` layer with `kernel_size=patch_size` and `stride=patch_size` performs **non-overlapping patch extraction, flattening, and linear projection into `embed_dim` channels in one fused operation**.
+At first glance, implementing Section 7.1's patch embedding definition—chopping a $(B, C, H, W)$ tensor into disjoint $P \times P$ tiles, flattening each tile into a vector of length $P^2 C$, and multiplying by $\mathbf{E} \in \mathbb{R}^{(P^2 C) \times D}$—sounds like it calls for awkward slicing loops. In PyTorch, however, there is a remarkably elegant mathematical equivalence: a single `nn.Conv2d` layer with `kernel_size=patch_size` and `stride=patch_size` executes **non-overlapping patch extraction, flattening, and linear projection into `embed_dim` channels in one fused, hardware-accelerated operation**.
 
-After the convolution maps $(B, C, H, W) \to (B, D, H/P, W/P)$, calling `.flatten(2)` collapses the 2D patch grid into a single sequence dimension of length $N = (H/P)(W/P)$, and `.transpose(1, 2)` swaps the channel and sequence axes to produce the Transformer-ready tensor $(B, N, D)$.
+Why are they mathematically identical? Consider what `nn.Conv2d(in_channels=C, out_channels=D, kernel_size=P, stride=P)` actually stores and computes:
+- It learns $D$ separate convolutional filters, each of shape $(C, P, P)$—holding $P^2 \cdot C$ scalar weights, which corresponds one-to-one with one column of our projection matrix $\mathbf{E} \in \mathbb{R}^{(P^2 C) \times D}$ (plus an optional bias per output dimension).
+- Because `stride` equals `kernel_size` ($P$), the filters never overlap: they jump cleanly from one $P \times P$ tile directly to the next, computing the exact dot product $\mathbf{x}_p^i \mathbf{E} + \mathbf{b}$ for every patch $i = 1, \dots, N$ simultaneously!
+
+That convolution transforms the batch tensor from `(B, C, H, W)` to `(B, D, H/P, W/P)`, where axes `2` and `3` still hold the 2D patch grid. Two one-line PyTorch tensor operations then reformat it into a Transformer sequence:
+- **`.flatten(2)`** collapses all axes from index `2` onward (`H/P` and `W/P`) into a single sequence axis of length $N = (H/P)(W/P)$, producing shape `(B, D, N)`.
+- **`.transpose(1, 2)`** swaps axis `1` (`D`) and axis `2` (`N`), producing `(B, N, D)`—the exact `(batch_size, seq_len, embed_dim)` layout expected by PyTorch's `batch_first=True` Transformer blocks.
 
 ```python
 # Custom Patch Embedding Module
@@ -506,12 +580,12 @@ class PatchEmbedding(nn.Module):
 
 ### Minimal ViT Architecture (`SimpleViT`) and Shape Verification
 
-Next, we assemble `SimpleViT` around `PatchEmbedding`. Notice four careful architectural details in the implementation:
+With `PatchEmbedding` ready, we assemble the complete `SimpleViT` pipeline around it. Pay close attention to four PyTorch idioms that implement the theory of Section 7.1 cleanly:
 
-- **Divisibility Check:** `assert img_size % patch_size == 0` enforces that the image splits evenly into $N = (\text{img\_size} // \text{patch\_size})^2$ patches ($14^2 = 196$ for $224 \times 224$ with $P = 16$).
-- **Learnable `[CLS]` and Position Embeddings:** `cls_token` has shape $(1, 1, D)$ and is broadcast across batch size $B$ via `.expand(B, -1, -1)` before concatenating along `dim=1`. `pos_embed` has shape $(1, N + 1, D)$ and adds element-wise to the full sequence.
-- **Transformer Encoder Stack:** Uses `nn.TransformerEncoderLayer` with `d_model=256`, `nhead=8`, `dim_feedforward=512` (`embed_dim * 2`), `batch_first=True`, stacked to `depth=4` layers via `nn.TransformerEncoder`.
-- **Classification Head:** Extracts index `0` (`x[:, 0]`), corresponding to the `[CLS]` token representation, and passes it through `nn.LayerNorm(embed_dim)` and `nn.Linear(embed_dim, num_classes)`.
+- **Divisibility Guard:** `assert img_size % patch_size == 0` enforces at construction time that the image splits evenly into $N = (\text{img\_size} // \text{patch\_size})^2$ non-overlapping patches ($14^2 = 196$ patches for $224 \times 224$ with $P = 16$).
+- **Learnable Parameters (`nn.Parameter`) and Batch Broadcasting (`.expand`):** Wrapping raw tensors in `nn.Parameter(...)` registers `cls_token` and `pos_embed` inside `model.parameters()` so the optimizer updates them via backpropagation. Because `cls_token` is stored once with shape `(1, 1, embed_dim)`, calling `self.cls_token.expand(B, -1, -1)` creates a zero-copy broadcast view of shape `(B, 1, embed_dim)` across all $B$ images in the batch (where `-1` tells PyTorch to leave those axis lengths unchanged). Concatenating along the token-sequence axis (`dim=1`) yields `(B, N + 1, embed_dim)`, after which `+ self.pos_embed` broadcasts `(1, N + 1, embed_dim)` element-wise across the entire batch.
+- **Transformer Encoder Stack (`nn.TransformerEncoderLayer`):** Configures one encoder block with `d_model=256`, `nhead=8`, `dim_feedforward=512` (`embed_dim * 2`), and crucially **`batch_first=True`** (avoiding PyTorch's legacy `(seq_len, batch, dim)` axis order), then replicates it `depth=4` times using `nn.TransformerEncoder`.
+- **`[CLS]` Extraction and Classification Head:** After the encoder stack outputs `(B, 197, 256)`, slicing `x[:, 0]` grabs index `0` along the sequence axis (the updated `[CLS]` vector for every image in the batch), producing `(B, 256)`, which passes through `nn.LayerNorm(embed_dim)` and `nn.Linear(embed_dim, num_classes)` to output raw class logits.
 
 ```python
 # Simple Vision Transformer (From Scratch)
@@ -573,7 +647,7 @@ Input Shape : (2, 3, 224, 224)
 Output Shape: (2, 10) (batch_size, num_classes)
 ```
 
-Tracing the exact tensor shape at every stage confirms that the architectural plumbing matches our theory one-to-one:
+Tracing the exact tensor shape at every stage verifies that our PyTorch plumbing matches the mathematical pipeline of Section 7.1 one-to-one:
 
 | Pipeline Stage | Operation | Tensor Shape (for $B = 2$) |
 | :--- | :--- | :--- |
@@ -587,9 +661,13 @@ Tracing the exact tensor shape at every stage confirms that the architectural pl
 
 ## Part 2: Transfer Learning with Pretrained `vit_b_16`
 
+Building `SimpleViT` from scratch makes every tensor dimension transparent, yet as we established in Section 7.2, training millions of ViT parameters from random initialization on a small dataset leads straight to overfitting. In everyday engineering, we therefore lean on **transfer learning**: start from a Vision Transformer already pretrained on millions of images and adapt only its final decision layer to our target task.
+
 ### Freezing the Backbone and Adapting the Classification Head
 
-Rather than training millions of ViT parameters from scratch on a small dataset, we load `torchvision`'s ImageNet-pretrained **ViT-Base/16** (`vit_b_16`) with `ViT_B_16_Weights.DEFAULT`, freeze every parameter in the pretrained backbone (`param.requires_grad = False`), and replace the final classification layer (`vit.heads.head`) with a freshly initialized `nn.Linear(in_features, num_classes)` tailored to our downstream label space.
+Here we load `torchvision`'s ImageNet-pretrained **ViT-Base/16** (`vit_b_16`—the **B**ase capacity model using **$16 \times 16$** patches and $D = 768$) using `ViT_B_16_Weights.DEFAULT`, which fetches the recommended pretrained weights alongside `weights.transforms()` (the exact resize and normalization recipe used during pretraining).
+
+We then perform **backbone freezing** (often called **linear probing**): looping through every parameter in `vit.parameters()` and setting `param.requires_grad = False` instructs PyTorch's autograd engine not to compute gradients or update any weights inside the patch embedder or Transformer encoder stack. Next, we inspect the final classifier's input width (`in_features = vit.heads.head.in_features`, which is $768$ for ViT-Base) and swap `vit.heads.head` with a freshly initialized `nn.Linear(in_features, num_classes)`. Because new `nn.Linear` layers default to `requires_grad = True`, **only this lightweight linear head trains**, while the rich pretrained visual backbone stays locked intact.
 
 ```python
 # Fine-Tuning a Pretrained ViT
@@ -624,12 +702,15 @@ Pretrained ViT loaded and linear head adapted for 5 classes.
 
 ### Loading Flattened CIFAR-10 Pixel Data and Fine-Tuning
 
-Next, we apply this transfer-learning pattern to real image data stored in a tabular pixel CSV (`train.csv` hosted on S3, containing CIFAR-10 images across $10$ classes). Each row stores a `label` plus $3{,}072$ raw pixel columns (`pixel_0` through `pixel_3071`), corresponding to $3 \times 32 \times 32 = 3{,}072$ values per CIFAR-10 image.
+Next, we put this transfer-learning pattern to work on real images stored inside a tabular pixel CSV (`train.csv` hosted on S3, containing CIFAR-10 images across $10$ object classes). Each CSV row holds a `label` plus $3{,}072$ raw pixel columns (`pixel_0` through `pixel_3071`), corresponding to $3 \times 32 \times 32 = 3{,}072$ intensity values in $[0, 255]$ per CIFAR-10 image.
 
 > [!warning] Mandatory Input Resolution Matching for Pretrained ViTs
-> Pretrained `vit_b_16` has fixed learnable position embeddings for a $14 \times 14$ patch grid derived from $224 \times 224$ inputs. Because CIFAR-10 images are only $32 \times 32$, feeding them directly into `vit_b_16` causes a shape mismatch and fails. We **must** resize every tensor to $(224, 224)$ and apply standard ImageNet channel normalization (`mean=[0.485, 0.456, 0.406]`, `std=[0.229, 0.224, 0.225]`).
+> Pretrained `vit_b_16` has fixed learnable position embeddings for a $14 \times 14$ patch grid derived from $224 \times 224$ inputs ($196$ patches plus $1$ `[CLS]` token $= 197$ slots). Because CIFAR-10 images are only $32 \times 32$, feeding them directly into `vit_b_16` produces only $2 \times 2 = 4$ patches, causing an immediate shape mismatch when adding $\mathbf{E}_{\text{pos}}$. We **must** resize every tensor to $(224, 224)$ and apply standard ImageNet channel normalization (`mean=[0.485, 0.456, 0.406]`, `std=[0.229, 0.224, 0.225]`) so the input distribution matches what the frozen backbone expects.
 
-To keep CPU execution fast during the walkthrough, the script subsamples the first `max_samples=20` rows, uses `batch_size=4` ($5$ batches per epoch), optimizes strictly the unfrozen head (`model.heads.head.parameters()`) with `AdamW` at learning rate $\eta = 10^{-3}$ and `CrossEntropyLoss`, and trains for $2$ epochs.
+Before reading the full training script, notice three clean PyTorch engineering patterns at work inside it:
+- **Custom `Dataset` (`PixelCSVDataset`):** Subclassing `torch.utils.data.Dataset` requires just two methods—`__len__` (telling `DataLoader` how many samples exist) and `__getitem__(idx)` (reconstructing a single sample on demand). Inside `__getitem__`, `.view(3, 32, 32) / 255.0` reshapes the flat $3{,}072$-number row into a 3D `(C, H, W)` image tensor and rescales pixel intensities from $[0, 255]$ into $[0.0, 1.0]$ before resizing and normalizing.
+- **Targeted Optimizer (`AdamW`):** Passing strictly `model.heads.head.parameters()` to `optim.AdamW` at learning rate $\eta = 10^{-3}$ updates only the unfrozen classification head (using AdamW's decoupled weight decay, the standard optimizer for Transformers).
+- **Loss and CPU Subsampling:** We minimize `nn.CrossEntropyLoss()` (which internally applies Softmax and negative log-likelihood directly to raw logits). To keep CPU execution snappy during the walkthrough, the script subsamples the first `max_samples=20` rows, groups them into `batch_size=4` ($5$ mini-batches per epoch), and runs $2$ training epochs.
 
 ```python
 import pandas as pd
@@ -756,14 +837,18 @@ Executing the training loop on CPU over the $20$ subsampled CIFAR-10 rows ($3{,}
 | **Epoch $1/2$** | $1.9917$ | $2.4520$ | $1.9911$ | $2.8309$ | $2.0250$ | $2.2581$ |
 | **Epoch $2/2$** | $1.7692$ | $1.5984$ | $1.4494$ | $1.1455$ | $1.2655$ | $1.4456$ |
 
-Look closely at the trajectory across both epochs:
+Look closely at the loss trajectory across both epochs:
 
-- **Epoch 1:** The loss oscillates unevenly between $1.9911$ and $2.8309$ (starting near the random $10$-class cross-entropy baseline of $\ln 10 \approx 2.3026$). Because the newly initialized linear head is taking its very first gradient steps over tiny shuffled $4$-sample batches, a single epoch is clearly insufficient and unreliable.
-- **Epoch 2:** The average loss drops substantially from $2.2581$ down to $1.4456$, declining monotonically across batches $1$ through $4$ ($1.7692 \to 1.5984 \to 1.4494 \to 1.1455$) before a small uptick to $1.2655$ on batch $5$. This shows that the frozen ImageNet-pretrained `vit_b_16` representations transfer rapidly even on a tiny sample, while also illustrating why practitioners monitor loss trajectories closely (adjusting epoch counts, dataset size, or stopping criteria rather than blindly running extra steps).
+- **Epoch 1:** The loss oscillates unevenly between $1.9911$ and $2.8309$, hovering near the uniform $10$-class random-guess cross-entropy baseline of $\ln 10 \approx 2.3026$. Because the freshly initialized linear head is taking its very first gradient updates over tiny shuffled $4$-sample batches, a single epoch is clearly insufficient and noisy.
+- **Epoch 2:** The epoch mean loss drops markedly from $2.2581$ down to $1.4456$, falling monotonically across batches $1$ through $4$ ($1.7692 \to 1.5984 \to 1.4494 \to 1.1455$) before a small uptick to $1.2655$ on batch $5$. That rapid drop confirms how well the frozen ImageNet-pretrained `vit_b_16` representations transfer even on a tiny sample, while reminding practitioners to monitor loss curves actively—tuning epoch counts, dataset size, and stopping criteria rather than running fixed epochs blindly.
 
 ### Inference and Prediction Visualization
 
-Finally, we evaluate the adapted model on individual samples in `model.eval()` mode inside `torch.no_grad()`, convert logits to class probabilities via Softmax, extract the top prediction and confidence score, and **invert the ImageNet normalization** (`unnormalized_img = torch.clamp(image_tensor * std + mean, 0, 1)`) before permuting $(C, H, W) \to (H, W, C)$ so `matplotlib` displays natural RGB colors with green (correct) or red (incorrect) prediction labels.
+Finally, we inspect qualitative predictions on individual images. Notice the standard PyTorch inference safeguards in `test_and_visualize_predictions`:
+- Calling **`model.eval()`** puts layers such as Dropout into deterministic evaluation mode, while wrapping the loop in **`with torch.no_grad():`** disables gradient tracking to save memory and speed up forward passes.
+- Because `dataset[i]` returns a single 3D image tensor of shape `(3, 224, 224)` whereas ViT expects a 4D batch `(B, 3, 224, 224)`, calling **`.unsqueeze(0)`** prepends a batch axis of size $1$.
+- Applying **`F.softmax(outputs, dim=1)`** converts raw logits into class probabilities summing to $1$, and **`torch.topk(probabilities, 1)`** extracts the winning class index and its confidence percentage.
+- Before plotting with `matplotlib`, we **invert the ImageNet normalization** (`unnormalized_img = image_tensor * std + mean`), clamp tiny floating-point or resize overshoots back into $[0, 1]$ (`torch.clamp(unnormalized_img, 0, 1)`), and reorder axes from PyTorch's channel-first `(C, H, W)` to `matplotlib`'s channel-last `(H, W, C)` via **`.permute(1, 2, 0)`**, tinting each panel title green (correct) or red (incorrect).
 
 ```python
 import matplotlib.pyplot as plt
@@ -835,11 +920,11 @@ test_and_visualize_predictions(model, dataset, num_samples=5)
 
 ## Key Engineering Takeaways and Exercises
 
-Three practical lessons tie the notebook together:
+Three practical engineering lessons tie the entire PyTorch lab back to the theory of Week 7:
 
-1. **Convolutional Patch Projections:** Using `nn.Conv2d` with `kernel_size = stride = patch_size` achieves exact non-overlapping linear patch projection in one vectorized layer without explicit image-slicing loops.
-2. **`[CLS]` Token Pooling:** Prepending a dedicated learnable token allows global spatial pooling purely through self-attention, eliminating the need for spatial average pooling.
-3. **Feature Extractor Freezing (Linear Probing):** Freezing the `vit_b_16` backbone and optimizing only the replaced `vit.heads.head` restricts gradient updates to the final linear classifier, yielding faster convergence and dramatically lower overfitting risk on small custom datasets.
+1. **Convolutional Patch Projections:** Using `nn.Conv2d` with `kernel_size = stride = patch_size` achieves exact non-overlapping linear patch projection in a single hardware-vectorized layer without explicit image-slicing loops.
+2. **`[CLS]` Token Pooling:** Prepending a dedicated learnable token enables global spatial aggregation purely through self-attention, eliminating the need for CNN-style spatial average pooling.
+3. **Feature Extractor Freezing (Linear Probing):** Freezing the `vit_b_16` backbone and optimizing only the replaced `vit.heads.head` restricts gradient updates to the final linear classifier, delivering fast convergence and drastically lower overfitting risk on small custom datasets.
 
 ### Exercises
 
@@ -907,6 +992,8 @@ Three practical lessons tie the notebook together:
    - **(ii) DeiT:** Uses soft-label knowledge distillation from a pretrained CNN teacher via a distillation token to inject spatial priors without requiring JFT-scale pretraining.
    - **(iii) CNN:** Leverages baked-in spatial locality and translation equivariance to generalize effectively on small datasets with low compute overhead. $\blacksquare$
 
+Stepping back across Weeks 1 through 7, notice a unifying pattern: almost every architecture we built—from MLPs and CNNs to BERT and Vision Transformers—solved **discriminative** tasks, compressing high-dimensional inputs into class labels, bounding boxes, or segmentation masks (with Week 6's autoregressive LLMs offering our first glimpse of generation). In **Week 8**, we cross into the **Generative AI** chapter of the course and flip the question completely: instead of only predicting labels from data, how can a neural network learn the underlying probability distribution of the data itself so it can reconstruct and synthesize brand-new samples? That journey begins next with **Autoencoders** and **Variational Autoencoders (VAEs)**.
+
 ---
 
 # Skeleton Index
@@ -917,35 +1004,37 @@ Three practical lessons tie the notebook together:
 
 **The CNN Era: Localized Feature Extraction**
 - Explain the three defining architectural properties of CNNs and how they construct feature hierarchies.
+- Distinguish translation equivariance from translation invariance, and disambiguate architectural inductive bias from neuron bias and statistical estimator bias.
 - Analyze why CNNs are efficient on small and mid-sized datasets.
 
 **Three Motivations for Moving Beyond CNNs**
 - Identify the three primary motivations that drove the transition from CNNs to Vision Transformers.
-- Explain why CNNs struggle with long-range dependencies and why Transformers offer an advantage in settings combining vision and text.
-- Analyze how dataset scale affects the relative performance of CNNs versus Vision Transformers.
+- Define receptive field and explain why CNNs struggle with long-range dependencies compared to global self-attention.
+- Explain why extending Transformers from language to vision enables multimodal unification, and analyze how dataset scale changes the relative performance of CNNs versus Vision Transformers.
 
 **The Patch-Based Revolution and the Hybrid Horizon**
-- Outline the four conceptual steps that convert a 2D image into tokens for global self-attention.
+- Explain why treating individual pixels directly as Transformer tokens is computationally intractable, and outline the four conceptual steps that convert a 2D image into tokens for global self-attention.
 - Explain why the vision field is moving toward hybrid architectures and adaptive receptive fields, citing a flagship example.
 
 ### ViT Architecture: From Pixels to Class Predictions
 
 **Patch Embedding: Bridging 2D Images and 1D Sequences**
-- Define patch embedding mathematically for an input image $\mathbf{X} \in \mathbb{R}^{C \times H \times W}$ with patch size $P$ and embedding dimension $D$.
-- State the divisibility constraint between image dimensions and patch size, and clarify the difference between pixel-level tokens and patch-level tokens.
+- Define patch embedding mathematically for an input image $\mathbf{X} \in \mathbb{R}^{C \times H \times W}$ with patch size $P$ and embedding dimension $D$, interpreting every symbol, numerator, and denominator.
+- State the divisibility constraint between image dimensions and patch size, and contrast the vision meanings of "token", "embedding", and "image resolution vs. patch grid size" against their NLP or general usage.
 - **Worked Example (Computing Patch Count and Sequence Dimensions for ViT-Base):** Consider a standard RGB image of resolution $224 \times 224$ ($H = 224$, $W = 224$, $C = 3$) fed into a Vision Transformer with patch size $P = 16$ and embedding dimension $D = 768$. (1) Verify that the image can be partitioned cleanly into $16 \times 16$ patches, and compute the total number of patches $N$. (2) Determine the dimension of each flattened raw patch vector before linear projection. (3) Determine the shape of the token sequence matrix immediately after linear projection, and again after prepending the `[CLS]` token.
 
 **The Learnable `[CLS]` Token: Global Image Representation**
-- Explain why standard Transformers lack an inherent image-level summary mechanism.
-- Define the `[CLS]` token, state how it modifies sequence length, and describe how it aggregates global context for classification.
+- Explain why standard Transformers lack an inherent image-level summary mechanism compared to CNNs.
+- Define the `[CLS]` token, state how it modifies sequence length, and describe how it aggregates global context for classification across encoder layers.
 
 **Position Embeddings: Injecting Spatial Structure**
-- Explain why self-attention is permutation-invariant and what breaks if positional information is omitted.
-- Define learnable 1D position embeddings, write the input sequence equation $\mathbf{z}_0$, and explain why ViT learns position embeddings rather than hand-crafting them.
+- Explain why self-attention is permutation-invariant and what fails if positional information is omitted.
+- Define learnable 1D position embeddings, write the input sequence equation $\mathbf{z}_0$ (interpreting every matrix and dimension), and contrast ViT's learnable embeddings against fixed sinusoidal encodings.
+- Clarify the distinction between pixel-level tokenization, axis-separate scanning, and flattened patch tokenization.
 
 **The Complete ViT Technical Pipeline**
 - Trace the complete end-to-end ViT pipeline from raw pixel input to final class probabilities.
-- Write the layer update equations for a Transformer encoder block incorporating LayerNorm, Multi-Head Self-Attention, MLP, and residual connections.
+- Write the layer update equations for a Transformer encoder block incorporating LayerNorm, Multi-Head Self-Attention, MLP, and residual connections, and contrast Pre-Norm versus Post-Norm LayerNorm placement.
 - Identify which parts of a ViT differ from an NLP Transformer and which components (activations, losses, backpropagation) remain unchanged.
 
 ## 7.2 Self-Attention and Training Vision Transformers
@@ -953,23 +1042,24 @@ Three practical lessons tie the notebook together:
 ### Self-Attention for Images
 
 **The Query–Key–Value ($\mathbf{Q}, \mathbf{K}, \mathbf{V}$) Mechanism for Visual Tokens**
-- Define the roles of Query ($\mathbf{Q}$), Key ($\mathbf{K}$), and Value ($\mathbf{V}$) for visual patch tokens and write the scaled dot-product self-attention equation.
+- Define the roles of Query ($\mathbf{Q}$), Key ($\mathbf{K}$), and Value ($\mathbf{V}$) for visual patch tokens and write the scaled dot-product self-attention equation, explaining the role of the scaling denominator.
 - Trace the four-step attention computation flow from similarity scores to context-aware output tokens.
 - Analyze how multi-head self-attention responds to localized blur or image noise versus severe whole-image degradation.
 
 **The Global Attention Bottleneck: Quadratic Complexity**
-- Derive the asymptotic complexity of global self-attention in terms of token count $N$ and explain its scaling behavior as image resolution grows.
+- Derive the asymptotic complexity of global self-attention in terms of token count $N$ and analyze how memory and compute scale when image height and width double.
 - Identify practical application domains adversely affected by the global attention bottleneck.
 - **Worked Example (Quantifying the Quadratic Attention Bottleneck at High Resolution):** Consider a high-resolution $512 \times 512$ image. (1) If every individual pixel were treated directly as a token, how many tokens $N_{\text{pix}}$ would be created, and how many entries would the resulting global attention matrix contain? (2) If the same $512 \times 512$ image is instead tokenized into non-overlapping $16 \times 16$ patches, how many patch tokens $N_{\text{patch}}$ are created, and how many entries are in its global attention matrix? (3) Compare the two scales and explain the practical consequence for high-resolution deployment.
 
 **Exploiting Spatial Regularity: Foveal Vision and Window-Based Attention**
 - Explain the human foveal vision analogy and how local spatial structure motivates window-based self-attention.
-- Trace the workflow of window-based self-attention and state its effect on asymptotic computational complexity.
+- Trace the workflow of window-based self-attention and justify its asymptotic computational complexity in $N$.
 
 **Advanced Efficient Attention: Shifted Windows and Neighborhood Attention**
-- Explain how shifted windows (as in Swin) establish cross-window communication across layers without resorting to full global attention.
+- Explain the cross-boundary limitation of fixed non-overlapping windows and how shifted windows (as in Swin) establish cross-region communication across alternating layers without resorting to full global attention.
+- Contrast Swin's shifted window partition against a CNN's sliding window mechanism.
 - Explain how neighborhood attention (as in NAT) defines each token's receptive field and preserves spatial locality.
-- Compare global self-attention, local window attention, shifted window attention, and neighborhood attention in terms of receptive field, complexity, and cross-region communication.
+- Compare global self-attention, local window attention, shifted window attention, and neighborhood attention in terms of receptive field, complexity, cross-region communication, and primary strength.
 
 ### Training Vision Transformers
 
@@ -978,44 +1068,45 @@ Three practical lessons tie the notebook together:
 - State the ViT scaling law and compare supervised versus self-supervised pretraining trade-offs.
 
 **Pretraining Strategies for Efficiency**
-- Explain the mechanism and objective of Masked Autoencoding (MAE) in self-supervised ViT pretraining.
-- Explain how knowledge distillation improves ViT efficiency, naming representative teacher and student models.
-- Explain the resolution curriculum strategy and how it impacts memory usage and convergence.
+- Explain the mechanism and objective of Masked Autoencoding (MAE) in self-supervised ViT pretraining, and justify why its masking ratio differs from masked language modeling in BERT.
+- Explain how knowledge distillation improves ViT efficiency via soft targets, naming representative teacher and student models.
+- Explain the resolution curriculum strategy and analyze how it impacts memory usage, attention cost, and convergence.
 
 **Data Augmentation: Pushing ViTs Toward Shape Over Color**
-- Explain why data augmentation is essential for ViTs both for dataset expansion and for overcoming edge/texture bias.
-- Describe the roles of color jittering (including blurring, grayscaling, and solarization), random cropping, RandAugment, and MixUp, and explain how augmentation strength should vary with dataset size.
+- Distinguish geometric from photometric augmentations and explain why data augmentation is essential for ViTs both for dataset expansion and for preventing shortcut learning.
+- Describe the mechanisms and roles of color jittering (including blurring, grayscaling, and solarization), random cropping, RandAugment, and MixUp, and explain how augmentation strength should vary with dataset size.
 
 **Regularization and Training Stability for Deep ViTs**
-- Define Stochastic Depth and explain how it regularizes Transformer layers during training.
-- Define LayerScale and explain why it is necessary for stabilizing very deep ViT architectures.
-- Trace the complete ViT training flow from raw dataset to pretraining/fine-tuning.
+- Define Stochastic Depth and explain how it combats layer co-adaptation during training.
+- Define LayerScale and explain mechanically how it stabilizes gradient flow in very deep ViT architectures.
+- Trace the complete end-to-end ViT training pipeline from raw dataset to pretraining/fine-tuning.
 
 ## 7.3 Vision Transformer Variants and Performance Comparison
 
 ### CNNs vs. Vision Transformers
 
 **Inductive Bias: Baked-In Spatial Priors vs. Learned Global Correlations**
-- Define the two core spatial inductive biases built into CNNs and explain why they aid learning on tiny datasets.
+- Define the two core spatial inductive biases built into CNNs and explain why weight sharing aids learning on small datasets.
 - Contrast CNN inductive biases against the minimal-bias paradigm of Vision Transformers.
 
 **Performance Comparison Across Regimes**
-- Compare CNNs and ViTs across small data regimes, large data regimes, data efficiency, long-range dependency modeling, and robustness to noise, corruptions, and distribution shifts.
+- Compare CNNs and ViTs across small data regimes, large data regimes, data efficiency, long-range dependency modeling, robustness to noise, corruptions, and distribution shifts, and ideal deployment settings.
 
 **Hybrid Architectures: Combining Local Textures and Global Context**
-- Explain how hybrid architectures combine CNN layers and Transformer blocks, name three representative hybrid models, and discuss the practical trade-off in architectural complexity.
+- Explain how hybrid architectures combine early convolutional stems with deep Transformer blocks, name three representative hybrid models, and analyze the practical trade-off in architectural complexity and deployment weight.
 
 ### Vision Transformer Variants
 
 **Original Vision Transformer (ViT)**
-- Summarize the core mechanics and the two primary limitations of the original Vision Transformer.
+- Summarize the core mechanics and the two primary limitations of the original Vision Transformer, including why single-scale patch grids challenge dense prediction tasks.
 
 **DeiT: Data-Efficient Image Transformers**
-- Explain the problem DeiT solves, the architectural role of the distillation token, how a CNN teacher guides the Transformer student, and the resulting benchmark capability.
+- Explain the problem DeiT solves, the architectural role of the distillation token alongside `[CLS]`, how a pretrained CNN teacher guides the Transformer student, and the resulting benchmark capability.
+- Contrast the structural goal of knowledge distillation in DeiT against knowledge distillation in DistilBERT.
 
 **Swin Transformer: Hierarchical Feature Maps and Shifted Windows**
-- Explain the three core mechanisms of the Swin Transformer: hierarchical feature maps, patch merging, and shifted local window attention.
-- Analyze how patch merging modifies spatial resolution and semantic richness across stages.
+- Explain the three core mechanisms of the Swin Transformer: four-stage hierarchical feature maps, patch merging, and shifted local window attention.
+- Describe mechanically how patch merging transforms spatial resolution and channel depth between consecutive stages, and state its CNN analogue.
 - **Worked Example (Comparing Attention Complexity — Global ViT vs. Swin Windowed Attention):** Consider a feature map containing $N = H_f \times W_f$ patch tokens. Compare the asymptotic number of pairwise token interactions computed in a single self-attention layer under: (1) Standard ViT Global Self-Attention across all $N$ tokens. (2) Swin Local Windowed Self-Attention, where the feature map is partitioned into non-overlapping square windows of fixed size $M \times M$ (so each window contains $M^2$ tokens, with $M$ held constant as image resolution grows).
 
 **Choosing the Right Architecture: Practical Decision Guide**
@@ -1024,17 +1115,17 @@ Three practical lessons tie the notebook together:
 ## 7.4 Applications of Vision Transformers
 
 ### From Language to Vision: An Architecture-Agnostic Backbone
-- Explain why the NLP Transformer encoder transfers effectively across visual domains and state the core deployment trade-off practitioners must evaluate.
+- Explain why the NLP Transformer encoder transfers cleanly across visual modalities and state the core deployment trade-off practitioners must evaluate.
 
 ### Medical Imaging: Precision Diagnostics
 - Compare ViTs against localized CNNs on medical imaging tasks such as tumor segmentation, anomaly detection, and organ boundary delineation.
-- Analyze three real-world clinical deployment considerations: domain-specific training vs. generic natural-image pretraining, where the model resides in hospital radiology infrastructure, and human-in-the-loop physician validation.
+- Analyze three real-world clinical deployment and governance considerations: domain-specific training vs. generic natural-image pretraining, where the model resides in hospital radiology infrastructure, and human-in-the-loop physician validation.
 
 ### Remote Sensing: Earth Observation at Scale
-- Identify the distinctive challenges of satellite imagery and explain how ViTs support land cover classification, disaster assessment, and spatial consistency across wide terrain.
+- Identify the distinctive challenges of satellite imagery (including multi-spectral bands) and explain how ViTs adapt to extra spectral channels while supporting land cover classification, disaster assessment, and spatial consistency across wide terrain.
 
 ### Video Understanding: Extending ViTs to Space and Time (ViViT)
-- Explain how ViViT extends single-frame ViTs to video understanding using 3D tubelets and temporal attention blocks for activity recognition.
+- Explain how ViViT extends single-frame ViTs to video understanding using 3D tubelets and temporal attention blocks for activity recognition, and explain why space–time attention factorization is necessary.
 
 ## 7.5 Experiential Learning: Building and Fine-Tuning Vision Transformers in PyTorch
 
@@ -1042,13 +1133,14 @@ Three practical lessons tie the notebook together:
 - State the two workflows implemented in `Module_7_EL_.ipynb` and explain why both from-scratch implementation and pretrained transfer learning are valuable.
 
 ### Part 1: Building a Vision Transformer from Scratch
-- Explain how `nn.Conv2d` implements non-overlapping linear patch projection in `PatchEmbedding`, and trace the tensor reshape operations required to obtain $(B, N, D)$.
-- Trace the complete forward pass and intermediate tensor shapes of `SimpleViT` from input batch $(B, C, H, W)$ to output logits $(B, \text{num\_classes})$.
+- Explain mathematically why `nn.Conv2d` with `kernel_size = stride = patch_size` implements exact non-overlapping linear patch projection in `PatchEmbedding`, and trace the tensor reshape operations (`.flatten(2)` and `.transpose(1, 2)`) required to obtain $(B, N, D)$.
+- Explain the roles of `nn.Parameter`, `.expand(B, -1, -1)`, and `batch_first=True` in `SimpleViT`, and trace the complete forward pass and intermediate tensor shapes from input batch $(B, C, H, W)$ to output logits $(B, \text{num\_classes})$.
 
 ### Part 2: Transfer Learning with Pretrained `vit_b_16`
-- Explain the steps to adapt `torchvision`'s pretrained `vit_b_16` for a custom number of classes via backbone freezing and head replacement.
-- Describe how `PixelCSVDataset` reconstructs 3D image tensors from flattened CIFAR-10 pixel CSV rows, and explain why resizing and ImageNet normalization are required before passing images to `vit_b_16`.
-- Explain how inference and visualization revert ImageNet normalization and adjust tensor axis ordering for display.
+- Explain the naming convention of `vit_b_16` and the steps to adapt `torchvision`'s pretrained backbone for a custom number of classes via parameter freezing (`requires_grad = False`) and classification head replacement.
+- Describe how `PixelCSVDataset` implements PyTorch's `Dataset` interface to reconstruct 3D image tensors from flattened CIFAR-10 pixel CSV rows, explain why resizing and ImageNet normalization are required before passing images to `vit_b_16`, and analyze the role of `AdamW` on head-only parameters.
+- Interpret the observed Epoch 1 vs. Epoch 2 batch loss dynamics relative to a uniform random-guess baseline.
+- Explain the roles of `model.eval()`, `torch.no_grad()`, `.unsqueeze(0)`, Softmax, normalization inversion, `.clamp(0, 1)`, and `.permute(1, 2, 0)` during inference and prediction visualization.
 
 ### Key Engineering Takeaways and Exercises
 - Summarize the three core engineering takeaways from the experiential learning lab (convolutional patch projection, `[CLS]` token pooling, and feature extractor freezing).
