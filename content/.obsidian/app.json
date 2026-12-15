@@ -6,5 +6,11 @@
   "useMarkdownLinks": true,
   "newLinkFormat": "relative",
   "settingsPopoutWindow": false,
-  "readableLineLength": true
+  "readableLineLength": true,
+  "pdfExportSettings": {
+    "pageSize": "A4",
+    "landscape": false,
+    "margin": "0",
+    "downscalePercent": 90
+  }
 }
