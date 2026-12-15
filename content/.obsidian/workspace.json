@@ -27,12 +27,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Mathematics/Foundations of Mathematics/00 - Table of Contents.md",
+                "file": "MSC DSAI/Trimester 4/Applied Financial Analytics/Week 1 - Financial Ratio Analysis, Trend Analysis, and Peer Benchmarking.md",
                 "mode": "preview",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "00 - Table of Contents"
+              "title": "Week 1 - Financial Ratio Analysis, Trend Analysis, and Peer Benchmarking"
             }
           }
         ],
@@ -199,19 +199,23 @@
   },
   "active": "a771ab4616e0ef32",
   "lastOpenFiles": [
-    "Mathematics/Foundations of Mathematics/09 - The Rational Numbers.md",
+    "Mathematics/Foundations of Mathematics/15 - Godel's Incompleteness Theorems.md",
+    "Mathematics/Foundations of Mathematics/14 - Coding, Representability, and Arithmetization of Syntax.md",
+    "Mathematics/Foundations of Mathematics/12 - Formal Arithmetic and Non-Standard Models.md",
+    "Mathematics/Foundations of Mathematics/13 - Turing Machines, Recursive Functions, and Computability.md",
     "Mathematics/Foundations of Mathematics/11 - The Complex Numbers.md",
+    "Mathematics/Foundations of Mathematics/01 - Propositional Logic.md",
+    "Mathematics/Foundations of Mathematics/00 - Table of Contents.md",
+    "Mathematics/Foundations of Mathematics/09 - The Rational Numbers.md",
     "Mathematics/Foundations of Mathematics/10 - The Real Numbers.md",
     "Mathematics/Foundations of Mathematics/07 - Ordinal and Cardinal Arithmetic.md",
     "Mathematics/Foundations of Mathematics/06 - Orders, Cardinality, and the Axiom of Choice.md",
     "Mathematics/Foundations of Mathematics/08 - The Integers.md",
     "Mathematics/Foundations of Mathematics/05 - Arithmetic and Order on the Natural Numbers.md",
     "Mathematics/Foundations of Mathematics/02 - First-Order Logic.md",
-    "Mathematics/Foundations of Mathematics/01 - Propositional Logic.md",
     "Mathematics/Foundations of Mathematics/04 - Constructing the Natural Numbers.md",
     "Mathematics/Foundations of Mathematics/03 - Axiomatic Set Theory (ZFC).md",
     "MSC DSAI/Trimester 4/Applied Financial Analytics/Week 1 - Financial Ratio Analysis, Trend Analysis, and Peer Benchmarking.md",
-    "Mathematics/Foundations of Mathematics/00 - Table of Contents.md",
     "Mathematics/Foundations of Mathematics",
     "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 1 - Digital Economy, Digital Identity, and KYC Infrastructure.md",
     "MSC DSAI/Trimester 4/Financial Risk Analytics/Week 2 - Regulatory Framework for Credit Risk.md",
@@ -230,10 +234,6 @@
     "Philosophy/Charles Bukowski",
     "Philosophy",
     "MSC DSAI/Trimester 4/Deep Learning/Week 11 - Reinforcement Learning.md",
-    "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 7 - Credit Risk Modelling and Scorecard Development.md",
-    "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 6 - Supervised Learning, Model Evaluation, and Imbalanced Data in Finance.md",
-    "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 5 - Financial Data Sources, Governance, Pipelines, and Feature Engineering.md",
-    "MSC DSAI/Trimester 4/AI ML Applications In Finance/Week 4 - Investment Management and Insurance.md",
     "MSC DSAI/Trimester 4/AI ML Applications In Finance",
     "MSC DSAI/Trimester 4/Applied Financial Analytics",
     "Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series-1795934858695.webp",
