@@ -199,14 +199,14 @@ Regulators enforce KYC via heavy monetary fines and license sanctions because it
 
 **Electronic KYC (eKYC)** digitizes identity verification directly against authoritative government databases—predominantly via **Aadhaar-based eKYC**, which confirms identity electronically using biometrics or OTPs without physical paper.
 
-| Dimension | Traditional Branch KYC | Electronic KYC (eKYC) |
-| :--- | :--- | :--- |
-| **Verification Artifacts** | Printed physical ID/address documents and photocopies | Electronic verification against government digital ID (e.g., Aadhaar database) |
-| **Verification Mode** | Manual In-Person Verification (IPV) at branch or via agent | Biometric scan or OTP-based digital verification within a mobile app |
-| **Turnaround Time** | Days, often requiring multiple physical visits | Minutes, completed end-to-end remotely |
-| **Unit Onboarding Cost** | High (manual staff time and physical storage/handling) | Dramatically lower (automated digital workflow) |
-| **Inclusion Impact** | High cost and friction exclude remote/low-balance segments | Economically viable to serve remote and unbanked populations |
-| **Primary Risk Profile** | Localized human error, document forgery, operational friction | Concentrated data privacy/security at scale and remote social-engineering fraud |
+| Dimension                  | Traditional Branch KYC                                        | Electronic KYC (eKYC)                                                           |
+| :------------------------- | :------------------------------------------------------------ | :------------------------------------------------------------------------------ |
+| **Verification Artifacts** | Printed physical ID/address documents and photocopies         | Electronic verification against government digital ID (e.g., Aadhaar database)  |
+| **Verification Mode**      | Manual In-Person Verification (IPV) at branch or via agent    | Biometric scan or OTP-based digital verification within a mobile app            |
+| **Turnaround Time**        | Days, often requiring multiple physical visits                | Minutes, completed end-to-end remotely                                          |
+| **Unit Onboarding Cost**   | High (manual staff time and physical storage/handling)        | Dramatically lower (automated digital workflow)                                 |
+| **Inclusion Impact**       | High cost and friction exclude remote/low-balance segments    | Economically viable to serve remote and unbanked populations                    |
+| **Primary Risk Profile**   | Localized human error, document forgery, operational friction | Concentrated data privacy/security at scale and remote social-engineering fraud |
 
 ### The Risk-Shift Principle and Recent Regulatory Tightening
 
