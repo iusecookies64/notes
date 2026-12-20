@@ -93,6 +93,10 @@ This leads naturally to a vital conceptual distinction that you will encounter t
 >
 > For example, the universe $\mathbf{V} = \{x \mid x = x\}$ and the Russell class $\mathbf{R} = \{x \mid x \notin x\}$ are proper classes. In pure $\mathsf{ZF}$, proper classes are *not* objects in the domain of discourse; writing "$x \in \mathbf{C}$" is purely a convenient metalinguistic abbreviation for "$\varphi(x)$." Because a proper class is not a set, it can never appear on the left-hand side of $\in$ (we never form $\{\mathbf{V}\}$ or ask whether $\mathbf{R} \in \mathbf{R}$), which permanently blocks Russell's Paradox.
 
+> [!figure] Figure Placeholder: Figure 3.1 - The Cumulative Hierarchy and Proper Classes
+> *Visualizes the open-topped cumulative hierarchy forming sets strictly upward by stages, showing bounded Separation inside a set, blocked self-membership ($x \in x$), and proper classes $\mathbf{V}$ and $\mathbf{R}$ outgrowing every stage.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch03 - Axiomatic Set Theory (ZFC)/fig_3_1_cumulative_hierarchy_and_classes/fig_3_1_cumulative_hierarchy_and_classes.webp`
+
 ## Framing ZFC as a First-Order Theory in $\mathcal{L}_{\in}$
 
 Let us pause to connect Chapter 3 explicitly to the logical architecture of Chapter 2. **Zermelo–Fraenkel Set Theory** ($\mathsf{ZF}$) is a formal first-order theory in the language $\mathcal{L}_{\in} = \{\in\}$ with equality. Its axioms are a specific collection of $\mathcal{L}_{\in}$-sentences (including two infinite *axiom schemas*, one formula for each $\mathcal{L}_{\in}$-formula $\varphi$, just like the propositional axiom schemas (L1)–(L3) in Chapter 1). A theorem of $\mathsf{ZF}$ is simply an $\mathcal{L}_{\in}$-sentence $\sigma$ such that $\mathsf{ZF} \vdash \sigma$ in the Hilbert proof system of Chapter 2.
@@ -436,6 +440,10 @@ We argue by cases according to whether any element of $A$ satisfies $\psi(x, \ve
 In both cases, $\forall y \, (y \in B \leftrightarrow (y \in A \land \psi(y, \vec{p})))$ holds (and renaming the bound variable $y$ to $x$ yields the desired Separation instance). $\blacksquare$
 
 Although Theorem 3.2.4 shows that Separation is logically redundant once Empty Set and Replacement are present (and in Problem 3.2.1 you will uncover even more redundancies!), we keep all nine standard axioms explicitly in our list of $\mathsf{ZF}$ both for historical clarity and because it is often illuminating to track *which* constructions require only Separation and which genuinely require the stronger engine of Replacement.
+
+> [!figure] Figure Placeholder: Figure 3.2 - Separation vs. Replacement and Why Replacement Implies Separation
+> *Compares bounded carving by Separation, cross-stage image collection by Replacement, and the witness-redirect construction proving Theorem 3.2.4 (Replacement $\Rightarrow$ Separation).*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch03 - Axiomatic Set Theory (ZFC)/fig_3_2_separation_vs_replacement/fig_3_2_separation_vs_replacement.webp`
 
 ## Axioms 8–9: Infinity and Foundation
 
@@ -920,6 +928,10 @@ To keep nested braces readable, let us temporarily denote $u := \emptyset$ and $
 
    Thus $A \times B \subseteq \mathcal{P}(\mathcal{P}(A \cup B))$ holds concretely, exhibiting how just two layers of braces above $A \cup B$ suffice to capture every Kuratowski pair! $\blacksquare$
 
+> [!figure] Figure Placeholder: Figure 3.3 - Kuratowski Ordered Pair Encoding and Nesting in $\mathcal{P}(\mathcal{P}(A \cup B))$
+> *Animates why unordered pairs forget order, how the Kuratowski singleton tag distinguishes $(u, v)$ from $(v, u)$ and collapses $(u, u)$ to $\{\{u\}\}$, and how $A \times B$ sits inside $\mathcal{P}(\mathcal{P}(A \cup B))$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch03 - Axiomatic Set Theory (ZFC)/fig_3_3_kuratowski_pair_unfolding/fig_3_3_kuratowski_pair_unfolding.webm`
+
 > [!example] Example: Reversal Law for the Inverse of a Relation Composition
 > Let $R$ and $S$ be arbitrary binary relations. Prove in $\mathsf{ZF}$ that
 > $$
@@ -1232,6 +1244,10 @@ Let us put all of Section 3.4 into action through two pure-$\mathsf{ZF}$ worked 
    A/\!\sim_h \, = \Big\{\big\{\{u\}, \{u, v\}\big\},\, \big\{\emptyset, \{v\}\big\}\Big\}.
    $$
    Notice that the two blocks are nonempty, disjoint, and their union recovers all four subsets in $A = \mathcal{P}(\{u, v\})$, matching Theorem 3.4.2! $\blacksquare$
+
+> [!figure] Figure Placeholder: Figure 3.4 - Equivalence Relation Collapse to Quotient Partition and Universal Factorization
+> *Animates partitioning $A = \mathcal{P}(\{u, v\})$ into equivalence blocks under $\sim_h$, collapsing each block into a quotient element via Theorem 3.4.2, and inducing the unique map $\bar{h}: A/{\sim_h} \to B$ satisfying $\bar{h} \circ \pi = h$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch03 - Axiomatic Set Theory (ZFC)/fig_3_4_equivalence_to_quotient/fig_3_4_equivalence_to_quotient.webm`
 
 > [!example] Example: Testing Well-Definedness versus Ill-Definedness on a Quotient Set
 > Fix a set $X$ and a proper subset $S \subsetneq X$. Define a relation $\sim$ on $\mathcal{P}(X)$ by
@@ -1604,6 +1620,10 @@ $$
 g = g \circ \mathrm{id}_B = g \circ (f \circ h) = (g \circ f) \circ h = \mathrm{id}_A \circ h = h.
 $$
 In particular, any two-sided inverse $g$ of $f$ must equal $f^{-1}$. $\blacksquare$
+
+> [!figure] Figure Placeholder: Figure 3.5 - Fibers, One-Sided Inverses, and Where Choice Enters
+> *Contrasts fiber sizes and inverse existence for injective ($\mathsf{ZF}$ left inverse with default $a_0$), surjective (right inverse converse equivalent to AC), and bijective maps (unique two-sided inverse $f^{-1}$ in $\mathsf{ZF}$).*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch03 - Axiomatic Set Theory (ZFC)/fig_3_5_function_fibers_and_inverses/fig_3_5_function_fibers_and_inverses.webp`
 
 Notice that if $f: A \to B$ is a bijection, then $f^{-1}: B \to A$ is also a bijection (since $f$ is its two-sided inverse!), and $(f^{-1})^{-1} = f$. Let us close the theory of Section 3.5 by recording how injectivity, surjectivity, and bijectivity behave under composition.
 

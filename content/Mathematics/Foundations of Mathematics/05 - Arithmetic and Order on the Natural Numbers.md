@@ -220,6 +220,10 @@ $$
 $$
 This illustrates a general rule of thumb in recursive arithmetic: **always induct first on the variable in the recursive slot** (here, the rightmost argument), because that is the slot where the defining equations immediately unpack $0$ and $S$. $\blacksquare$
 
+> [!figure] Figure Placeholder: Figure 5.1 - Recursive Unpacking of $2 + 2 = 4$ and Left-Slot Stall
+> *Animates the right-slot recursive peeling of $2 + 2$ via (A2) and (A1) synchronized with $+1$ number-line hops to $4$, then contrasts the left-slot stall on $(S(m)+n)+k$ with how Lemma 5.1.3 unblocks it.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch05 - Arithmetic and Order on the Natural Numbers/fig_5_1_recursive_addition_peeling/fig_5_1_recursive_addition_peeling.webm`
+
 ## 5.1 Exercises
 
 ### Problem 5.1.1: Direct Proof of Uniqueness of Addition
@@ -448,6 +452,10 @@ $$
   By the Additive Cancellation Law (Theorem 5.1.5), this gives $a \cdot c = b' \cdot c$. Now invoke the inductive hypothesis ($a \in A$) at the value $b'$—notice that this is precisely why $b$ had to be universally quantified inside $A$!—to deduce $a = b'$. Therefore $S(a) = S(b') = b$, proving $S(a) \in A$.
 
 By induction, $A = \mathbb{N}$. Left cancellation follows immediately by Commutativity of Multiplication (Theorem 5.2.4). $\blacksquare$
+
+> [!figure] Figure Placeholder: Figure 5.2 - Proof-Dependency Architecture of Addition and Multiplication on $\mathbb{N}$
+> *Maps the two-tier theorem DAG across Sections 5.1 and 5.2, separating results needing only recursion and (P5) from those requiring [P3]/[P4], highlighting cross-tier dependencies and the critical ordering constraint requiring Left Distributivity before Associativity of Multiplication.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch05 - Arithmetic and Order on the Natural Numbers/fig_5_2_semiring_proof_dag/fig_5_2_semiring_proof_dag.webp`
 
 ## Exponentiation on $\mathbb{N}$ and the Laws of Exponents
 
@@ -746,6 +754,10 @@ Before proving the second equivalence, recall from Chapter 4 that $\omega$ is a 
 
 This theorem is a preview of a grand theme we will encounter in Chapter 10: every von Neumann ordinal is strictly well-ordered by the membership relation $\in$ itself!
 
+> [!figure] Figure Placeholder: Figure 5.3 - The Bridge Theorem: Algebraic Order, Subset Inclusion, and Membership
+> *Aligns algebraic order ($m < n$), the directed membership graph ($m \in n$) spotlighting $S(2) = 2 \cup \{2\} = 3$, and nested von Neumann containment ($m \subseteq n$) across the shared columns $0, 1, 2, 3, 4$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch05 - Arithmetic and Order on the Natural Numbers/fig_5_3_bridge_theorem_von_neumann/fig_5_3_bridge_theorem_von_neumann.webp`
+
 ## Strong Induction, the Well-Ordering Principle, and Infinite Descent
 
 In Ordinary Induction, to prove a property at $S(n)$ you are allowed to assume it only at the immediately preceding number $n$. Yet in number theory—such as factoring a composite number $n = a \cdot b$, where $a$ and $b$ are smaller than $n$ but rarely equal to $n - 1$—you need the property to hold for *all* numbers strictly less than $n$. Alternatively, you might prefer to argue by contradiction by picking the *smallest* counterexample.
@@ -791,6 +803,10 @@ An immediately celebrated reformulation of the Well-Ordering Principle—pioneer
 > Let $P(n)$ be a property of natural numbers such that whenever $P(n)$ holds for some $n \in \mathbb{N}$, there exists $m \in \mathbb{N}$ with $m < n$ such that $P(m)$ holds. Then there is no $n \in \mathbb{N}$ for which $P(n)$ holds.
 
 **Proof:** Let $B = \{n \in \mathbb{N} \mid P(n)\}$. If $B \neq \emptyset$, then by the Well-Ordering Principle, $B$ has a least element $n_0 = \min(B)$. Since $P(n_0)$ holds, the hypothesis yields $m \in \mathbb{N}$ with $m < n_0$ and $P(m)$. Then $m \in B$ and $m < n_0$, contradicting the minimality of $n_0$. Therefore $B = \emptyset$. $\blacksquare$
+
+> [!figure] Figure Placeholder: Figure 5.4 - Logical Equivalence Cycle: (IND), (SIND), (WOP), and Infinite Descent
+> *Displays the clockwise equivalence cycle connecting Ordinary Induction, Strong Induction, and the Well-Ordering Principle via their exact proof sets, together with Corollary 5.3.6 (Fermat's Method of Infinite Descent) branching from (WOP).*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch05 - Arithmetic and Order on the Natural Numbers/fig_5_4_induction_wop_equivalence/fig_5_4_induction_wop_equivalence.webp`
 
 ## Worked Examples
 
@@ -916,6 +932,10 @@ Even though exact division is only occasionally possible in $\mathbb{N}$, divisi
   a = b \cdot q_1 + r_1 < b \cdot q_1 + b = b \cdot S(q_1) \le b \cdot q_2 \le b \cdot q_2 + r_2 = a,
   $$
   giving $a < a$, which violates Trichotomy! Hence $q_1 = q_2$. Then $b \cdot q_1 + r_1 = b \cdot q_1 + r_2$, and Additive Cancellation (Theorem 5.1.5) forces $r_1 = r_2$. $\blacksquare$
+
+> [!figure] Figure Placeholder: Figure 5.5 - Euclidean Division via Well-Ordering of Remainders ($a = 42, b = 5$)
+> *Animates the eight jumps of width $5$ shrinking the remainder set $R$ down to $r = \min(R) = 2 \in [0, 5)$ while ruling out the $q = 9$ overshoot, then visualizes the Trichotomy contradiction $a < a$ proving uniqueness of $(q, r)$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch05 - Arithmetic and Order on the Natural Numbers/fig_5_5_euclidean_division_wop/fig_5_5_euclidean_division_wop.webm`
 
 When the remainder $r$ is zero, $b$ divides $a$ evenly. Let us formalize divisibility on $\mathbb{N}$ and gather its essential laws.
 

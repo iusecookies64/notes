@@ -257,6 +257,10 @@ Let us check all three remainders for $(c, d) = (1510, 6)$ directly:
 
 Thus $(c, d) = (1510, 6)$ encodes $(5, 2, 9)$ (and if we wish to compress the pair into a single $\beta$-sequence number via Cantor pairing, we get $u = \pi(1510, 6) = \frac{1516 \cdot 1517}{2} + 1510 = 1{,}151{,}396$). Theorem 14.1.3 uses $d = s!$ simply to provide a one-size-fits-all guarantee that avoids optimizing $d$ for each individual sequence. $\blacksquare$
 
+> [!figure] Figure Placeholder: Figure 14.1 - Decoding a Sequence with Gödel's $\beta$-Function
+> *Three residue wheels show how the same number $c = 1510$ yields $5$, $2$, and $9$ when the step $d = 6$ sets their moduli to $7$, $13$, and $19$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch14 - Coding, Representability, and Arithmetization of Syntax/fig_14_1_beta_wheels/fig_14_1_beta_wheels.webp`
+
 > [!example] Example: Breaking the Circle — A $\Sigma_1$ Formula for Exponentiation
 > Construct an explicit $\Sigma_1$ formula $\mathrm{Exp}(x, z, y)$ in $\mathcal{L}_A$ that defines the graph of exponentiation $y = x^z$ in $\mathfrak{N}$ (with the standard convention $0^0 = 1$), and prove its correctness.
 
@@ -512,6 +516,10 @@ Why does this defeat nonstandard witnesses $w$ in $\mathsf{Q}$? Fix $\vec{n}$ an
 - If $w < \overline{w_0}$, then $w$ violates the true $\Delta_0$ fact (provable in $\mathsf{Q}$!) that *nothing* below $\overline{w_0}$ works!
 - If $\overline{w_0} < w$, then $w$'s own minimality clause $\forall w' < w \, \forall y' \le w' \, \neg\theta(\overline{\vec{n}}, y', w')$ gets instantiated at $w' := \overline{w_0}$ and $y' := \overline{m}$, contradicting the true $\Delta_0$ fact $\theta(\overline{\vec{n}}, \overline{m}, \overline{w_0})$!
 - Thus $w$ is pinned down to $w = \overline{w_0}$! And because $\theta$ has the bounded-output conjunct $y \le w$, we get $y \le \overline{w_0}$, trapping $y$ inside the finite standard list $\{\overline{0}, \overline{1}, \dots, \overline{w_0}\}$, where $\Delta_0$-Completeness eliminates every wrong value $j \neq m$!
+
+> [!figure] Figure Placeholder: Figure 14.2 - The Least Witness in Robinson Arithmetic
+> *A grid of candidate pairs $(w,y)$ with $y \le w$ separates the failed checks below $w_0$, the unique output $m$ at $w_0$, and the later witnesses excluded by minimality.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch14 - Coding, Representability, and Arithmetization of Syntax/fig_14_2_least_witness/fig_14_2_least_witness.webp`
 
 Let us write this down as a theorem and check every single deduction step with complete rigor.
 
@@ -1047,6 +1055,10 @@ To make Gödel numbering feel completely concrete—rather than an abstract blac
    $$
    which takes the open formula $\varphi(v_0) \equiv (v_0 = 0)$ and plugs the *numeral of its own Gödel number* into its free variable slot! That single mechanical operation—feeding a formula its own name—is the exact seed of self-reference in Chapter 15. $\blacksquare$
 
+> [!figure] Figure Placeholder: Figure 14.3 - From a Formation Tree to Its Gödel Number
+> *Two equality trees show how changing the left term from $0$ to $v_0$ changes the tuple $\langle 11,4,4\rangle$ to $\langle 11,6,4\rangle$ and the exponent of $3$ from $5$ to $7$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch14 - Coding, Representability, and Arithmetization of Syntax/fig_14_3_equality_trees/fig_14_3_equality_trees.webp`
+
 > [!example] Example: Arithmetizing a 5-Line Hilbert Derivation of $(0 = 0) \to (0 = 0)$
 > Let $\alpha :\equiv (0 = 0)$ and $a := \ulcorner \alpha \urcorner = 3{,}110{,}400{,}000$. Write down a 5-line formal derivation of $\alpha \to \alpha$ in the Hilbert system $\mathcal{H}_1$, encode it as a sequence number $p = \langle c_0, c_1, c_2, c_3, c_4 \rangle$, and verify explicitly that each line satisfies the primitive recursive checks $\mathrm{LogAx}$ or $\mathrm{MP}$ from Theorem 14.3.2.
 
@@ -1066,6 +1078,10 @@ Now translate every line into its Gödel number using $a = \ulcorner 0 = 0 \urco
 - **Line 4:** $c_4 := \mathrm{Imp}(a, a)$. Comparing against earlier lines $i = 3 < 4$ and $j = 2 < 4$ (notice the order $j < i$ is completely allowed!), we check directly that $c_2 = \mathrm{Imp}(c_3, c_4)$, so $\mathrm{MP}(c_3, c_2, c_4)$ holds!
 
 Packaging the five codes into $p := \langle c_0, c_1, c_2, c_3, c_4 \rangle$ produces a single natural number $p$ whose coordinate checks verify mechanically that $(p)_4 = \ulcorner (0 = 0) \to (0 = 0) \urcorner$ is a theorem of $\mathcal{H}_1$. $\blacksquare$
+
+> [!figure] Figure Placeholder: Figure 14.4 - Checking a Five-Line Hilbert Proof
+> *An animation checks the entries of $p = \langle c_0,c_1,c_2,c_3,c_4\rangle$ in order. Arrows trace how Modus Ponens uses $c_0$ and $c_1$ to obtain $c_2$, then $c_3$ and $c_2$ to obtain the code of $\alpha \to \alpha$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch14 - Coding, Representability, and Arithmetization of Syntax/fig_14_4_hilbert_check/fig_14_4_hilbert_check.webm`
 
 ## 14.3 Exercises
 
@@ -1321,6 +1337,10 @@ We verify the two required properties:
    z \in \mathrm{Ax}_{T^*} \iff \exists x \le z \, \exists y \le z \, \Bigl(\mathrm{Sent}(x) \land R(x, y) \land z = \mathrm{Conj}(x, y)\Bigr).
    $$
    Since $\mathrm{Sent}$, $R$, and $\mathrm{Conj}$ are all primitive recursive and both quantifiers are bounded by $z$, the set $\mathrm{Ax}_{T^*}$ is **primitive recursive**! $\blacksquare$
+
+> [!figure] Figure Placeholder: Figure 14.5 - Craig's Trick and the Search for a Witness
+> *A chain of $y+1$ copies of $\varphi$ encodes the witness $y$. The padded code $z = \mathrm{Conj}(x,y)$ bounds both coordinates of the search for a valid pair $(x,y)$, while the original search for $y$ has no such bound.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch14 - Coding, Representability, and Arithmetization of Syntax/fig_14_5_craig_padding/fig_14_5_craig_padding.webp`
 
 What a wonderfully crisp theorem! Together, Theorem 14.4.3(4) and Theorem 14.4.4 establish a fundamental equivalence: a deductively closed $\mathcal{L}_A$-theory is effectively axiomatizable **if and only if** its set of theorem Gödel numbers is recursively enumerable!
 

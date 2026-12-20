@@ -221,6 +221,10 @@ $$
 
 When $M_{\mathrm{add}}$ enters $q_{\mathrm{halt}}$ at step 10, the tape contains the single contiguous block $1111 = 1^{3+1}$ in cells $2, 3, 4, 5$, all other cells are blank, and the head sits on cell $2$ (the leftmost `1`). Thus $M_{\mathrm{add}}$ halts cleanly with output $3 = 2 + 1$. $\blacksquare$
 
+> [!figure] Figure Placeholder: Figure 13.1 - Ten Steps of the Unary Addition Machine
+> *Follow the head and state of $M_{\mathrm{add}}$ on $(2,1)$ as it fills the separator in $111\sqcup 11$, returns left, and erases two strokes. The animation ends with the head on cell $2$ and four strokes encoding $3$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch13 - Turing Machines, Recursive Functions, and Computability/fig_13_1_unary_addition/fig_13_1_unary_addition.webm`
+
 Now let us build and verify a clean machine whose behavior splits into two cases depending on whether its input is $0$ or positive.
 
 > [!example] Example: A Clean Turing Machine for Truncated Predecessor
@@ -450,6 +454,10 @@ an outright contradiction! Therefore $\chi_K$ cannot be Turing-computable, so $K
 Finally, the diagonal map $e \mapsto (e, e)$ is total computable (realized by our copier $M_{\mathrm{copy}}$ in Section 13.1!) and satisfies $e \in K \iff (e, e) \in H$. Thus $K \le_m H$, and by Proposition 13.2.0(3), $H$ is undecidable as well. $\blacksquare$
 
 Pause and savor the structural unity with Chapter 6.4! Imagine an infinite two-dimensional table whose $(e, x)$ entry records the behavior of $\varphi_e(x)$ (either a natural number or $\uparrow$). Just as Cantor negated the diagonal of a putative enumeration of $\mathcal{P}(\mathbb{N})$ to construct a set missing from the list, Turing inverted the halting behavior along the diagonal $(e, e)$ to construct $d$. Even deeper, recall **Lawvere's Fixed-Point Theorem** (Chapter 6.4): whenever a map $\Phi: A \to B^A$ is point-surjective, *every* endomorphism $\alpha: B \to B$ must possess a fixed point! Here the indexing $e \mapsto \varphi_e$ surjects $\mathbb{N}$ onto the space of computable partial functions $\mathbb{N} \to \mathbb{N}_\uparrow$ (where $\mathbb{N}_\uparrow := \mathbb{N} \cup \{\uparrow\}$). If $\chi_K$ were computable, then the "flip halt and loop" map $\alpha: \mathbb{N}_\uparrow \to \mathbb{N}_\uparrow$ sending every $y \in \mathbb{N}$ to $\uparrow$ and $\uparrow$ to $0$ could be applied effectively along the diagonal to yield a computable function $d \in \mathrm{im}(\Phi)$—forcing $\alpha$ to have a fixed point, which $\alpha$ plainly does *not* have! In Section 13.4, we will see the *positive* side of Lawvere's theorem in computability: because total computable index transformations *are* representable, every computable transformation of programs *must* have a fixed point (Kleene's Recursion Theorem).
+
+> [!figure] Figure Placeholder: Figure 13.2 - Turning the Halting Diagonal Against Itself
+> *The diagonal of the machine–input table pairs each machine with its own index. Trace both predictions of a hypothetical decider for $K$ at $e_0$, the index of $D$, and compare each with what $D$ does on that very input.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch13 - Turing Machines, Recursive Functions, and Computability/fig_13_2_halting_diagonal/fig_13_2_halting_diagonal.webp`
 
 ## Post's Theorem and Non-r.e. Sets
 
@@ -1019,6 +1027,10 @@ Each individual level is primitive recursive, because it performs one more neste
 
 Let us inspect its first few rows: $A(0, y) = y + 1$, $A(1, y) = y + 2$, $A(2, y) = 2y + 3$, $A(3, y) = 2^{y+3} - 3$, and $A(4, y) = \underbrace{2^{2^{\cdot^{\cdot^{2}}}}}_{y+3} - 3$ (a tower of $y + 3$ twos, minus $3$!). We now prove rigorously that $A$ is a well-defined, total, mechanically computable function that *strictly outgrows* every primitive recursive function.
 
+> [!figure] Figure Placeholder: Figure 13.3 - Fixed Rows and the Ackermann Diagonal
+> *Compare the growth of $A(x,y)$ along the first four fixed rows with the path of $A(n,n)$ through the table. Each diagonal step changes the recursion level as well as the argument.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch13 - Turing Machines, Recursive Functions, and Computability/fig_13_3_ackermann_rows/fig_13_3_ackermann_rows.webp`
+
 > [!theorem] Theorem 13.3.3 (Ackermann's Function Is Total Computable Yet Not Primitive Recursive)
 > 1. The defining equations determine a unique total function $A: \mathbb{N}^2 \to \mathbb{N}$, which is mechanically computable.
 > 2. **(Majorization Theorem):** For every $k$-ary primitive recursive function $f: \mathbb{N}^k \to \mathbb{N}$, there exists a constant $c \in \mathbb{N}$ such that for all $x_1, \dots, x_k \in \mathbb{N}$,
@@ -1126,6 +1138,10 @@ Of course, the moment you allow unbounded searches, you pay an unavoidable price
 > Read the definition of $\mu y \, [g(\vec{x}, y) = 0]$ with eagle eyes! Why does it require $g(\vec{x}, j)$ to be *defined* and nonzero for every $j < y$, rather than merely saying "the least $y$ such that $g(\vec{x}, y)\downarrow = 0$"?
 >
 > Imagine how a machine evaluates $\mu y \, [g(\vec{x}, y) = 0]$: it tests $g(\vec{x}, 0)$, then $g(\vec{x}, 1)$, then $g(\vec{x}, 2)$, and so on sequentially. If $g(\vec{x}, 0)\uparrow$, the machine gets stuck forever testing $y = 0$—it can **never** move on to discover that $g(\vec{x}, 1) = 0$! Indeed, if we dropped the requirement $g(\vec{x}, j)\downarrow$, we could solve the Halting Problem: define the partial computable function $g(e, 0) \simeq 0 \cdot \varphi_e(e)$ (which equals $0$ iff $e \in K$, and diverges if $e \notin K$) and $g(e, y) := 0$ for all $y \ge 1$. Under a non-strict "least $y$ with $g(e, y)\downarrow = 0$", the search would return $0$ if $e \in K$ and $1$ if $e \notin K$—deciding $K$! Requiring $g(\vec{x}, j)\downarrow$ for all $j < y$ keeps $\mu$ faithfully mechanical.
+
+> [!figure] Figure Placeholder: Figure 13.4 - When $\mu$ Cannot Reach a Zero
+> *Compare two sequential searches with $g(\vec{x},1)=0$. A defined nonzero value at $y=0$ lets the search advance and return $1$. If the first test diverges, the second test never starts.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch13 - Turing Machines, Recursive Functions, and Computability/fig_13_4_strict_search/fig_13_4_strict_search.webp`
 
 Notice also a shorthand we will frequently use: when $R(\vec{x}, y)$ is a primitive recursive (or recursive) relation, its negated characteristic function $1 \dot{-} \chi_R(\vec{x}, y)$ is *total*, so we abbreviate
 $$
@@ -1506,6 +1522,10 @@ Our fourth landmark corollary characterizes every recursively enumerable relatio
   f(\vec{x}) \simeq \mu y \, \bigl[g(\vec{x}, y) = 0\bigr].
   $$
   Because $g$ is total, $f(\vec{x})\downarrow$ if and only if there exists $y \in \mathbb{N}$ with $g(\vec{x}, y) = 0$ (i.e., $\chi_Q(\vec{x}, y) = 1$, meaning $Q(\vec{x}, y)$ holds). Hence $\mathrm{dom}(f) = \{\vec{x} \in \mathbb{N}^k \mid \exists y \, Q(\vec{x}, y)\} = R$, proving $R$ is r.e. $\blacksquare$
+
+> [!figure] Figure Placeholder: Figure 13.5 - Projecting Witnesses onto the Input Axis
+> *For $k=1$, each marked pair $(x,y)$ satisfying $P$ projects onto an input $x$ in $R$. Several witnesses can certify the same input, while an empty column in the visible window leaves membership unresolved.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch13 - Turing Machines, Recursive Functions, and Computability/fig_13_5_witness_projection/fig_13_5_witness_projection.webp`
 
 > [!note] The Bridge to Chapter 14: From r.e. Sets to $\Sigma_1$-Definability
 > Pause and appreciate the logical shape of Theorem 13.4.5! Geometrically, it says that the r.e. subsets of $\mathbb{N}^k$ are *precisely* the **projections** (existential shadows $\exists y \, P(\vec{x}, y)$) of primitive recursive relations in one higher dimension. In Chapter 14 (Arithmetization of Syntax & Representability), we will prove via Gödel's $\beta$-function that every primitive recursive relation is definable by a $\Sigma_1$-formula of $\mathcal{L}_A = \{0, S, +, \cdot, <\}$ (and numeralwise representable in Robinson Arithmetic $\mathsf{Q}$). Adding one existential quantifier $\exists y$ keeps a formula $\Sigma_1$—so Theorem 13.4.5 immediately yields the profound equivalence: **a relation on $\mathbb{N}^k$ is recursively enumerable if and only if it is $\Sigma_1$-definable in the standard model $\mathfrak{N}$!**

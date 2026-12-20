@@ -290,6 +290,10 @@ Notice the dramatic power of first-order syntax: moving the single quantifier $\
      $$
    Notice how the recursive definition handles the dual free/bound role of $y$ effortlessly without false alarms. $\blacksquare$
 
+> [!figure] Figure Placeholder: Figure 2.1 - Variable Capture vs. Safe Substitution
+> *Animation contrasting illegal variable capture when substituting $t = y$ into $\exists y\,(x < y)$ and $t_1 = y + z$ for free $x$ against safe substitution of $t_1$ for free $y$ skipping the outer scope dome.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch02 - First-Order Logic/fig_2_1_variable_capture/fig_2_1_variable_capture.webm`
+
 ## 2.1 Exercises
 
 ### Problem 2.1.1: Unique Readability for $\mathcal{L}$-Terms
@@ -668,6 +672,10 @@ Pause and ask the natural converse question: **Does $\mathcal{M} \equiv \mathcal
    (\mathbb{Q}, <) \equiv (\mathbb{R}, <), \quad \text{even though} \quad (\mathbb{Q}, <) \not\cong (\mathbb{R}, <).
    $$
    You might pause and ask: *"Wait—doesn't $\mathbb{R}$ satisfy the Completeness Axiom (every nonempty bounded-above subset has a least upper bound), whereas $\mathbb{Q}$ does not?"* Precisely! And the fact that $(\mathbb{Q}, <) \equiv (\mathbb{R}, <)$ will prove that **Dedekind completeness cannot be expressed by any set of first-order sentences** in $\mathcal{L}_{<}$, because quantifying over "every nonempty subset" is *second-order*! Thus $\mathcal{M} \cong \mathcal{N}$ is strictly stronger than $\mathcal{M} \equiv \mathcal{N}$ in the infinite realm. $\blacksquare$
+
+> [!figure] Figure Placeholder: Figure 2.2 - Embeddings, Isomorphisms, and Elementary Equivalence on $(\mathbb{Z}, <)$, $(\mathbb{Q}, <)$, and $(\mathbb{R}, <)$
+> *Comparison of discrete $(\mathbb{Z}, <)$, dense countable $(\mathbb{Q}, <)$, and continuous $(\mathbb{R}, <)$ showing the non-surjective embedding $\iota : \mathbb{Z} \hookrightarrow \mathbb{Q}$, density status, immediate-successor definability, and pairwise $\equiv$ vs. $\cong$ relations.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch02 - First-Order Logic/fig_2_2_embedding_vs_isomorphism/fig_2_2_embedding_vs_isomorphism.webp`
 
 ## 2.2 Exercises
 
@@ -1127,6 +1135,10 @@ Part 1 is the special case $\Gamma = \emptyset$. For part 2, suppose $\Gamma$ is
 
    The open variable $x$ stayed untouched throughout, acting as a fixed parameter, while the bound variable $y$ was safely instantiated and re-generalized. $\blacksquare$
 
+> [!figure] Figure Placeholder: Figure 2.3 - Premise-Dependency Guard on Generalization in $\mathcal{H}_1$
+> *Side-by-side derivation DAGs contrasting the blocked generalization on $x$ with its two-element countermodel against a valid six-step derivation generalizing over $y \notin \mathrm{FV}(\Gamma)$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch02 - First-Order Logic/fig_2_3_gen_dependency_guard/fig_2_3_gen_dependency_guard.webp`
+
 ## 2.3 Exercises
 
 ### Problem 2.3.1: The Quantifier-Switch Theorem in $\mathcal{H}_1$
@@ -1495,6 +1507,10 @@ $$
 $$
 This example reveals why a *single* round of adding Henkin constants is never enough: each witness $d_k$ triggers a new existential demand $\exists y \, (d_k < y)$ that must be witnessed at stage $k+1$! $\blacksquare$
 
+> [!figure] Figure Placeholder: Figure 2.4 - Henkin Witness Construction Generating an Infinite Chain
+> *Animation illustrating iterative Henkin constant expansion across $\mathcal{L}_0 \subseteq \mathcal{L}_1 \subseteq \mathcal{L}_2 \subseteq \cdots \subseteq \mathcal{L}^+$ and the resulting infinite ascending chain $[d_0] < [d_1] < [d_2] < \cdots$ in the canonical quotient model $\mathcal{M}_\Delta$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch02 - First-Order Logic/fig_2_4_henkin_witness_chain/fig_2_4_henkin_witness_chain.webm`
+
 > [!example] Example: Tracing a Canonical Term-Quotient Model $\mathcal{M}_\Delta$
 > Consider $\mathcal{L} = \{0, S\}$ (a constant $0$ and a unary function symbol $S$) and the consistent theory
 > $$
@@ -1650,6 +1666,10 @@ $$
 is an **injection** from $I$ into $M'$, which forces $|M'| \ge |I| = \kappa$! Combining $\kappa \le |M'| \le \kappa$ (via the Cantor–Schröder–Bernstein Theorem, proved in Chapter 5) yields $|M'| = \kappa$. Taking the $\mathcal{L}$-reduct $\mathcal{M} := \mathcal{M}' \upharpoonright \mathcal{L}$ preserves the domain $M = M'$, giving a model $\mathcal{M} \models \Gamma$ of cardinality exactly $\kappa$. $\blacksquare$
 
 Pause and let the immediate corollary of Upward and Downward Löwenheim–Skolem sink in: **NO infinite mathematical structure—not $(\mathbb{N}, 0, S, +, \cdot, <)$, not $(\mathbb{R}, 0, 1, +, -, \cdot, <)$, not any infinite group or field—can EVER be characterized up to isomorphism by any set of first-order sentences!** Even if you write down *all* true first-order sentences $\mathrm{Th}(\mathcal{M})$ of an infinite structure $\mathcal{M}$, that theory still has models of every infinite cardinality $\kappa \ge \max(\aleph_0, |\mathcal{L}|)$, which cannot possibly be isomorphic to $\mathcal{M}$!
+
+> [!figure] Figure Placeholder: Figure 2.5 - Finite Control vs. Infinite Cardinality Blindness (Löwenheim–Skolem Spectrum)
+> *Cardinality spectrum separating exact first-order finite size expressibility from the infinite realm, where Downward and Upward Löwenheim–Skolem produce models at every $\kappa \ge \max(\aleph_0, |\mathcal{L}|)$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch02 - First-Order Logic/fig_2_5_lowenheim_skolem_spectrum/fig_2_5_lowenheim_skolem_spectrum.webp`
 
 ## Expressive Limits of First-Order Logic
 

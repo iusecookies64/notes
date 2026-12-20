@@ -16,4 +16,4 @@ quartz/cli/tui/dist/
 tempp
 __pycache__/
 *.py[cod]
-
+AGENTS.md

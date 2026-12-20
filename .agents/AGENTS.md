@@ -197,9 +197,7 @@ All visualization scripts must run inside the dedicated **`visuals`** Conda envi
 - **Clutter-Free Visuals:**
   - Prioritize visual geometry, intuitive arrows, and concise mathematical notations over large blocks of text.
   - Avoid lengthy paragraphs, explanations, or cards inside the diagram itself unless explicitly requested.
-- **No Self-Verification via Image/Video Inspection:**
-  - **Do NOT visually verify the output yourself** (do not extract frames, read image files, or inspect generated videos/images). It is unreliable and wastes tokens.
-  - Rely on execution exit codes and terminal logs to ensure successful rendering, then invite the user to review the final output.
+- **Visually inspect every exported figure and animation before delivery.** Fix, re-render, and recheck until the result is accurate, readable, and free of visible defects.
 - **Subagents for Multiple Visuals:**
   - When generating multiple diagrams or complex visual suites, delegate separate visuals to subagents where each subagent strictly adheres to these guidelines.
 
@@ -222,7 +220,6 @@ All visualization scripts must run inside the dedicated **`visuals`** Conda envi
   1. Write the figure generation script inside `tempp/Visualization/<task_name>/`.
   2. Execute the script in the `visuals` environment and resolve any runtime/LaTeX errors.
   3. Ensure the final image is saved as `.webp` inside the dedicated folder.
-  4. Ask the user to review the generated figure.
 
 ### 4.2 Animations (Manim Community / Video)
 - **Format:** Export or convert the final animation into a storage-efficient **`.webm`** file (VP9 codec).
@@ -235,4 +232,3 @@ All visualization scripts must run inside the dedicated **`visuals`** Conda envi
   1. Write the Manim script inside `tempp/Visualization/<task_name>/`.
   2. Compile the script to video with `--media_dir ./media` (to ensure intermediate files stay local) and resolve any syntax or runtime errors.
   3. Convert the rendered `.mp4` into a `.webm` file inside the dedicated folder.
-  4. Ask the user to review the rendered video.

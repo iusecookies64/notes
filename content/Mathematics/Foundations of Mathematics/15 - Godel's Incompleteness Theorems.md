@@ -151,6 +151,10 @@ Finally, what if $v_0$ happens to be one of the variables $z_i$ (or $y$)? If $v_
 > [!note] What Does $\sigma \leftrightarrow \psi(\overline{\ulcorner \sigma \urcorner})$ Really Mean?
 > Notice that the Diagonal Lemma does **not** say $\sigma$ is syntactically identical to $\psi(\overline{\ulcorner \sigma \urcorner})$. Rather, it says $\mathsf{Q}$ **proves** the biconditional $\sigma \leftrightarrow \psi(\overline{\ulcorner \sigma \urcorner})$. In every model $\mathcal{M}$ of $\mathsf{Q}$—and in particular in the standard model $\mathfrak{N}$ and inside every theory $T \supseteq \mathsf{Q}$—the sentence $\sigma$ holds if and only if its own Gödel number $\ulcorner \sigma \urcorner$ satisfies the predicate $\psi$. Loosely speaking, $\sigma$ "asserts of itself that it has property $\psi$."
 
+> [!figure] Figure Placeholder: Figure 15.1 - The Diagonal Lemma on Formulas and Codes
+> *Two parallel paths track the substitution of $\overline{m}$ into $\theta(v_0)$ and the calculation of $d(m)$ from $m = \ulcorner\theta\urcorner$. The resulting sentence $\sigma$ and its code $\ulcorner\sigma\urcorner$ meet in the biconditional proved by $\mathsf{Q}$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch15 - Godel's Incompleteness Theorems/fig_15_1_diagonal_lemma/fig_15_1_diagonal_lemma.webp`
+
 ## One Engine, Many Theorems: The Lawvere Synthesis
 
 Before we even apply the Diagonal Lemma to truth or provability, step back and look at the pattern we have seen echoing across the entire textbook. Why did Cantor's proof of $|X| < |\mathcal{P}(X)|$ (Chapter 6.4), Russell's Paradox (Chapter 3.1), the undecidability of the Halting Problem (Chapter 13.2), Kleene's Recursion Theorem (Chapter 13.4), and now the Diagonal Lemma all look uncannily alike?
@@ -504,6 +508,10 @@ By ($\dagger$), it follows that $\mathsf{Q} \vdash R_T$, and hence $T \vdash R_T
 
 **Proof of (3) ($\mathfrak{N} \models R_T$):** By Part (1), $T \nvdash R_T$, so no $p \in \mathbb{N}$ satisfies $\mathrm{Proof}_T(p, \overline{\ulcorner R_T \urcorner})$ in $\mathfrak{N}$. Thus the universally quantified implication on the right-hand side of ($\dagger$) holds vacuously in $\mathfrak{N}$. Since $\mathfrak{N} \models \mathsf{Q}$, ($\dagger$) immediately yields $\mathfrak{N} \models R_T$. $\blacksquare$
 
+> [!figure] Figure Placeholder: Figure 15.2 - The Two Finite Checks in Rosser's Argument
+> *Two number lines mark the proof codes examined under opposite assumptions. A proof of $R_T$ with code $m$ calls for checking $q < m$. A proof of $\neg R_T$ with code $n$ calls for checking $p \le n$, leaving $n$ as a smaller witness for every $p > n$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch15 - Godel's Incompleteness Theorems/fig_15_2_rosser_bounds/fig_15_2_rosser_bounds.webp`
+
 ## Alternative Proofs via Computability: Incompleteness Without Self-Reference
 
 Gödel's and Rosser's proofs are constructive masterpieces: they hand us explicit independent sentences $G_T$ and $R_T$. Yet one might wonder: is incompleteness somehow an artifact of quirky self-referential sentences, or is it an inescapable consequence of the **theory of computation** from Chapter 13?
@@ -784,6 +792,10 @@ $$
 n \in \ulcorner \mathrm{Thm}(\mathsf{Q}) \urcorner \iff g(n) \in \ulcorner \mathrm{Val}_{\mathcal{L}_A} \urcorner.
 $$
 Thus $\ulcorner \mathrm{Thm}(\mathsf{Q}) \urcorner$ is many-one reducible to $\ulcorner \mathrm{Val}_{\mathcal{L}_A} \urcorner$! If $\ulcorner \mathrm{Val}_{\mathcal{L}_A} \urcorner$ were recursive, then $\chi_{\ulcorner \mathrm{Thm}(\mathsf{Q}) \urcorner} = \chi_{\ulcorner \mathrm{Val}_{\mathcal{L}_A} \urcorner} \circ g$ would be recursive, making $\mathsf{Q}$ decidable—directly contradicting **Theorem 15.3.1**! Therefore $\ulcorner \mathrm{Val}_{\mathcal{L}_A} \urcorner$ is **not** recursive. $\blacksquare$
+
+> [!figure] Figure Placeholder: Figure 15.3 - Reducing Theoremhood in $\mathsf{Q}$ to First-Order Validity
+> *The ten axioms combine into $\mathsf{Q}^*$. The reduction $g$ sends a sentence code $\ulcorner\varphi\urcorner$ to $\ulcorner\mathsf{Q}^* \to \varphi\urcorner$ and every input outside the sentence codes to $\ulcorner\bot\urcorner$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch15 - Godel's Incompleteness Theorems/fig_15_3_church_reduction/fig_15_3_church_reduction.webp`
 
 > [!note] How Little Language Does Undecidability Require—and Which Famous Theories *Are* Decidable?
 > Church's Theorem holds far more generally than just for the arithmetic language $\mathcal{L}_A = \{0, S, +, \cdot, <\}$:
@@ -1138,6 +1150,10 @@ contradicting the consistency of $T$! Therefore $T \nvdash \mathrm{Con}(T)$. $\b
   4. Since $T \vdash G_T \to \neg\Box G_T$, we conclude $T \vdash G_T \to \mathrm{Con}(T)$.
 
 Combining both directions establishes $T \vdash G_T \leftrightarrow \mathrm{Con}(T)$! Now, because $T$ is consistent and effectively axiomatized (and $T \supseteq \mathsf{PA} \supseteq \mathsf{Q}$), Gödel's First Incompleteness Theorem (Theorem 15.2.1(1)) guarantees $T \nvdash G_T$. Since $T \vdash G_T \leftrightarrow \mathrm{Con}(T)$, it follows immediately that $T \nvdash \mathrm{Con}(T)$! $\blacksquare$
+
+> [!figure] Figure Placeholder: Figure 15.4 - Two Proofs of Gödel's Second Incompleteness Theorem
+> *One path applies Löb's theorem to $\Box\bot \to \bot$. The other uses the derivability conditions to prove $T \vdash G_T \leftrightarrow \mathrm{Con}(T)$ and then invokes the first incompleteness theorem. Both paths give $T \nvdash \mathrm{Con}(T)$ for a consistent, effectively axiomatized extension of $\mathsf{PA}$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch15 - Godel's Incompleteness Theorems/fig_15_4_second_incompleteness/fig_15_4_second_incompleteness.webp`
 
 ## Profound Consequences and a Crucial Warning
 
@@ -1533,6 +1549,10 @@ Mathematics is not a static, closed machine whose theorems can all be cranked ou
      b_{\mathrm{end}} = 3 \cdot 2^{402{,}653{,}211} - 1
      $$
      —a number with over $121$ million decimal digits! (You will derive this exact closed-form exponent in Problem 15.5.1!) And yet for $m = 4$, the starting ordinal was only $\omega^\omega$, barely the second rung of the $\varepsilon_0$ ladder! $\blacksquare$
+
+> [!figure] Figure Placeholder: Figure 15.5 - Goodstein's Sequence and Its Descending Ordinals
+> *An animation follows $G_b(4)$ from base $2$ through base $6$. Each base change preserves the associated ordinal, then subtracting $1$ lowers it even as the successive terms grow from $4$ to $83$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch15 - Godel's Incompleteness Theorems/fig_15_5_goodstein_descent/fig_15_5_goodstein_descent.webm`
 
 > [!example] Example: Inside a Non-Standard Model $\mathcal{M} \models \mathsf{PA} + \neg\mathrm{Con}(\mathsf{PA})$
 > Assuming $\mathfrak{N} \models \mathsf{PA}$, Gödel's Second Incompleteness Theorem and Completeness guarantee the existence of a model $\mathcal{M} \models \mathsf{PA} + \neg\mathrm{Con}(\mathsf{PA})$.

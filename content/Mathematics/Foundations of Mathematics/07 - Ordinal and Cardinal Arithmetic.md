@@ -191,6 +191,10 @@ Let us work through two concrete examples to sharpen our intuition for both the 
 3. For $C = \{1\}$, the membership relation $\in_C$ is empty on a one-element set, so $(C, \in)$ is vacuously a strict well-order! Nevertheless, $C$ is **not** an ordinal, because $C$ fails to be transitive: $0 \in 1 \in C$, yet $0 \notin C$.
 4. Finally, $D = \{0, 1, 2\} = 3$ is transitive ($0 \subseteq D$, $1 = \{0\} \subseteq D$, $2 = \{0, 1\} \subseteq D$) and strictly well-ordered by $\in$ ($0 \in 1 \in 2$ and $0 \in 2$). Hence $D$ **is** an ordinal. $\blacksquare$
 
+> [!figure] Figure Placeholder: Figure 7.1 - Membership Graphs of Ordinal Candidates
+> *2×2 diagnostic comparison of membership graphs for $A = \{0, 1, \{1\}\}$, $B = \mathcal{P}(2)$, $C = \{1\}$, and $D = \{0, 1, 2\} = 3$, testing transitivity and $\in$-well-ordering.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch07 - Ordinal and Cardinal Arithmetic/fig_7_1_ordinal_tests/fig_7_1_ordinal_tests.webp`
+
 > [!example] Example: Computing Order Types of Explicit Well-Orders
 > Identify the unique von Neumann ordinal order-isomorphic to each of the following well-ordered sets (denoting the $n$-fold iterate of the successor operation $S$ starting at $\omega$ by $\omega + n$ for each $n \in \omega$):
 > 1. $(\omega, \prec_1)$, where $0$ is relocated above all positive natural numbers: $m \prec_1 n$ iff ($m, n > 0$ and $m < n$) or ($m > 0$ and $n = 0$).
@@ -472,6 +476,10 @@ Now the two deductions follow immediately:
 
 In other words, the ordinals form the exact central spine of von Neumann's cumulative hierarchy: the ordinal $\alpha$ itself consists precisely of all ordinals constructed strictly prior to stage $\alpha$! $\blacksquare$
 
+> [!figure] Figure Placeholder: Figure 7.2 - Von Neumann's Cumulative Hierarchy $V_\alpha$ and the Ordinal Spine
+> *Animated V-cone construction of stages $V_0$ through $V_5$, limit stage $V_\omega$, and general stage $V_\alpha$ with cardinalities $|V_{n+1}| = 2^{|V_n|}$, highlighting the first non-ordinal $\{1\} \in V_3$ and the central spine $\mathbf{Ord} \cap V_\alpha = \alpha$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch07 - Ordinal and Cardinal Arithmetic/fig_7_2_cumulative_hierarchy/fig_7_2_cumulative_hierarchy.webm`
+
 ## 7.2 Exercises
 
 ### Problem 7.2.1: Recursive Formula for Rank
@@ -592,6 +600,10 @@ Before we prove algebraic identities, let us give $\alpha + \beta$ and $\alpha \
 Pause right here to appreciate what this proposition already tells us!
 - $1 + \omega$ places a single element *before* $\omega$: $\bullet, 0, 1, 2, \dots$, which is simply isomorphic to $\omega$! Meanwhile, $\omega + 1$ places a single element *after* $\omega$: $0, 1, 2, \dots, \bullet$, which has a greatest element and is strictly larger than $\omega$!
 - $2 \cdot \omega$ consists of $\omega$ copies of $2$: $(0, 0), (1, 0), (0, 1), (1, 1), \dots$, which is simply isomorphic to $\omega$! Meanwhile, $\omega \cdot 2$ consists of $2$ copies of $\omega$: $\omega$ followed by $\omega$, i.e., $\omega + \omega > \omega$!
+
+> [!figure] Figure Placeholder: Figure 7.3 - Visualizing $1 + \omega = \omega \neq \omega + 1$ and $2 \cdot \omega = \omega \neq \omega \cdot 2$
+> *Two-act animation contrasting left-absorption ($1 + \omega \cong \omega$ via $n \mapsto n+1$ and $2 \cdot \omega \cong \omega$ by unrolling revlex pairs) against right-extension ($\omega + 1 > \omega$ with a greatest element and $\omega \cdot 2 = \omega + \omega > \omega$ across a divider bar at $\omega$).*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch07 - Ordinal and Cardinal Arithmetic/fig_7_3_noncommutativity/fig_7_3_noncommutativity.webm`
 
 ## Algebraic Laws, Monotonicity, and Dramatic Failures
 
@@ -1128,6 +1140,10 @@ Because $\gamma < \kappa$ and $\kappa$ is a cardinal, we have $|\gamma| < \kappa
 
 Both cases produce a contradiction! Therefore $\kappa \cdot \kappa = \kappa$ holds for every infinite cardinal $\kappa$. $\blacksquare$
 
+> [!figure] Figure Placeholder: Figure 7.4 - Hessenberg's Canonical Well-Order $\triangleleft$ on $\kappa \times \kappa$
+> *Side-by-side view of finite shells $m = \max(\alpha, \beta) \in \{0, 1, 2\}$ ordered lexicographically by $(\max(\alpha, \beta), \alpha, \beta)$ alongside the transfinite initial segment $I_{(\alpha, \beta)} \subseteq \gamma \times \gamma$ yielding the minimal-counterexample contradiction $\kappa \le |\gamma| \cdot |\gamma| < \kappa$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch07 - Ordinal and Cardinal Arithmetic/fig_7_4_hessenberg_order/fig_7_4_hessenberg_order.webp`
+
 Hessenberg's Theorem collapses *all* infinite cardinal addition and multiplication into a single one-line formula!
 
 > [!theorem] Corollary: Absorption Laws and the Cardinal Union Bound
@@ -1297,6 +1313,10 @@ Let us close Section 7.4 with two illuminating worked examples applying Hessenbe
    \aleph_{\omega + \omega} = \sup_{\beta < \omega + \omega} \aleph_\beta = \sup_{n < \omega} \aleph_{\omega + n},
    $$
    where the second equality holds because every $\beta < \omega + \omega$ lies below $\omega + n$ for some $n < \omega$, and $\beta \mapsto \aleph_\beta$ is increasing. Thus the map $n \mapsto \aleph_{\omega + n}$ from $\omega$ to $\aleph_{\omega + \omega}$ is cofinal, giving $\omega \le \mathrm{cf}(\aleph_{\omega + \omega}) \le \omega$, i.e., $\mathrm{cf}(\aleph_{\omega \cdot 2}) = \omega$. By König's Bound once again, $2^{\aleph_0} \neq \aleph_{\omega \cdot 2}$! $\blacksquare$
+
+> [!figure] Figure Placeholder: Figure 7.5 - The Aleph Line: Regular vs. Singular Cardinals and Constraints on $2^{\aleph_0}$
+> *Transfinite diagram distinguishing regular cardinals, singular cardinals of cofinality $\omega$ ($\aleph_\omega, \aleph_{\omega \cdot 2}$ ruled out by König's Bound), and $\aleph_{\omega_1}$ ($\mathrm{cf} = \omega_1 > \aleph_0$), alongside Cantor's lower bound, $\mathsf{CH}$, and consistent $\neg\mathsf{CH}$ values of $2^{\aleph_0}$.*
+> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch07 - Ordinal and Cardinal Arithmetic/fig_7_5_aleph_cofinality_konig/fig_7_5_aleph_cofinality_konig.webp`
 
 ## 7.4 Exercises
 
