@@ -241,9 +241,10 @@ Thus the two families $\{ [(n, 0)] : n \in \mathbb{N} \}$ and $\{ [(0, n)] : n \
 
 Notice how clearly Proposition 8.1.4 foreshadows the integer number line: the classes $[(n, 0)]$ ($n \in \mathbb{N}$) will become the nonnegative integers $0, 1, 2, \dots$, while the classes $[(0, n)] = -[(n, 0)]$ ($n \in \mathbb{N}^+$) will become the negative integers $-1, -2, -3, \dots$.
 
-> [!figure] Figure Placeholder: Figure 8.1 - Diagonal Equivalence Classes on $\mathbb{N} \times \mathbb{N}$ Collapsing to $\mathbb{Z}$
+> [!figure] Figure 8.1 - Diagonal Equivalence Classes on $\mathbb{N} \times \mathbb{N}$ Collapsing to $\mathbb{Z}$
 > *Animation showing parallel slope-1 equivalence diagonals collapsing along $(a, b) \mapsto (a - m, b - m)$ onto the canonical boundary axes and rotating the $b$-axis counterclockwise $90^\circ$ to form the integer line partitioned into $-\mathbb{Z}^+$, $\{0_{\mathbb{Z}}\}$, and $\mathbb{Z}^+$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch08 - The Integers/fig_8_1_difference_classes_to_z/fig_8_1_difference_classes_to_z.webm`
+
+<video src="fig_8_1_difference_classes_to_z.webm" autoplay loop muted playsinline></video>
 
 ## 8.1 Exercises
 
@@ -606,9 +607,10 @@ On the other hand, by hypothesis $|f(m) - f(m - 1)| \le 1$, so Proposition 8.2.5
 
 Notice why this proof works without a trace of real-number completeness: the "no-skipping" hypothesis $|f(n + 1) - f(n)| \le 1$ combined with the discreteness of $\mathbb{Z}$ forces the first crossing point $m$ to land *dead on* $c$.
 
-> [!figure] Figure Placeholder: Figure 8.2 - Discrete Intermediate Value Theorem on $\mathbb{Z}$
+> [!figure] Figure 8.2 - Discrete Intermediate Value Theorem on $\mathbb{Z}$
 > *Plot of an illustrative integer-valued sequence with step bound $|f(n + 1) - f(n)| \le 1$, illustrating how the first index $m = \min S$ entering $y \ge c$ is pinched between the threshold $c$ and $f(m - 1) + 1$ so that $f(m) = c$ exactly.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch08 - The Integers/fig_8_2_discrete_ivt/fig_8_2_discrete_ivt.webp`
+
+![[fig_8_2_discrete_ivt.webp]]
 
 ## 8.2 Exercises
 
@@ -696,9 +698,10 @@ Since $0 \le r_1 < |b|$ and $0 \le r_2 < |b|$, we have $-|b| < -r_1 \le r_2 - r_
 > [!warning] Sign Caution for Negative Dividends
 > The requirement $0 \le r < |b|$ means the remainder is *never* negative! For example, dividing $a = -7$ by $b = 3$ gives $-7 = 3(-3) + 2$ (quotient $q = -3$, remainder $r = 2$), **not** $-7 = 3(-2) + (-1)$. Similarly, dividing $a = -7$ by $b = -3$ gives $-7 = (-3)(3) + 2$ (quotient $q = 3$, remainder $r = 2$, since $0 \le 2 < |-3| = 3$).
 
-> [!figure] Figure Placeholder: Figure 8.3 - Valid vs. Invalid Remainders in Euclidean Division ($a = -7$)
+> [!figure] Figure 8.3 - Valid vs. Invalid Remainders in Euclidean Division ($a = -7$)
 > *Stacked number lines comparing $b = 3$ and $b = -3$ for $a = -7$, showing why $0 \le r < |b|$ forces the valid jump rightward from $-9$ ($r = +2$) inside the half-open interval $[-9, -6)$ rather than leftward from $-6$ ($r = -1$).*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch08 - The Integers/fig_8_3_negative_euclidean_division/fig_8_3_negative_euclidean_division.webp`
+
+![[fig_8_3_negative_euclidean_division.webp]]
 
 ## Divisibility, Greatest Common Divisors, and Bézout's Identity
 
@@ -928,9 +931,10 @@ $$
 $$
 Therefore, the complete set of integer solutions is $\{ (12 + 11t,\; -15 - 14t) : t \in \mathbb{Z} \}$ (note that $t = -1$ recovers $(1, -1)$). $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 8.4 - Euclidean Algorithm & Extended Coefficients for $\gcd(252, 198)$
+> [!figure] Figure 8.4 - Euclidean Algorithm & Extended Coefficients for $\gcd(252, 198)$
 > *Proportional bar animation stepping through repeated division of $252$ and $198$ down to $\gcd(252, 198) = 18$, subdividing both bars into $14 \times 18$ and $11 \times 18$, and tracking the extended Bézout coefficients to $252(4) + 198(-5) = 18$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch08 - The Integers/fig_8_4_euclidean_algorithm_252_198/fig_8_4_euclidean_algorithm_252_198.webm`
+
+<video src="fig_8_4_euclidean_algorithm_252_198.webm" autoplay loop muted playsinline></video>
 
 Our second worked example classifies every additive subgroup of $\mathbb{Z}$, demonstrating the full power of Well-Ordering plus Euclidean division.
 
@@ -1321,9 +1325,10 @@ Let us verify $x = 67$ directly against all three congruences:
 
 By Theorem 8.4.5(1), the set of all integer solutions is $\{ 67 + 140k : k \in \mathbb{Z} \}$. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 8.5 - Modular Indicator-Switch Synthesis for the CRT ($M = 4 \cdot 5 \cdot 7 = 140$)
+> [!figure] Figure 8.5 - Modular Indicator-Switch Synthesis for the CRT ($M = 4 \cdot 5 \cdot 7 = 140$)
 > *Two-panel diagram pairing the orthogonal idempotent synthesis table ($3 \cdot 105 + 2 \cdot 56 + 4 \cdot (-20) = 347 \equiv 67 \pmod{140}$) with the ring isomorphism $\Psi : \mathbb{Z}/140\mathbb{Z} \to \mathbb{Z}/4\mathbb{Z} \times \mathbb{Z}/5\mathbb{Z} \times \mathbb{Z}/7\mathbb{Z}$ mapped onto three modular clock dials.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch08 - The Integers/fig_8_5_crt_indicator_switches/fig_8_5_crt_indicator_switches.webp`
+
+![[fig_8_5_crt_indicator_switches.webp]]
 
 Our final worked example showcases how the ring-isomorphism form of CRT proves a classic number-theoretic identity almost effortlessly—without a single messy inclusion-exclusion count!
 

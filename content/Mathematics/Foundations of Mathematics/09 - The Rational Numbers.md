@@ -90,9 +90,10 @@ An immediate and extraordinarily useful consequence of this criterion is that we
 **Proof:**
 Because $q \neq 0$ and $k \neq 0$ in the integral domain $\mathbb{Z}$, their product satisfies $qk \neq 0$, so $(pk, qk) \in \mathbb{Z} \times \mathbb{Z}^*$. By associativity and commutativity of integer multiplication, $(pk)q = (qk)p$, hence $(pk, qk) \sim (p, q)$ and therefore $\frac{pk}{qk} = \frac{p}{q}$. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 9.1 - Equivalence Rays Through the Punctured Origin Constructing $\mathbb{Q}$
+> [!figure] Figure 9.1 - Equivalence Rays Through the Punctured Origin Constructing $\mathbb{Q}$
 > *Animation illustrating formal fractions on the punctured lattice $(\mathbb{Z} \times \mathbb{Z}^*)$ grouped into equivalence rays through the excluded origin and vertical line $q = 0$, with each rational class intersecting $q = 1$ uniquely.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch09 - The Rational Numbers/fig_9_1_equivalence_rays/fig_9_1_equivalence_rays.webm`
+
+<video src="fig_9_1_equivalence_rays.webm" autoplay loop muted playsinline></video>
 
 Next, how should we add and multiply two rational numbers $\frac{p}{q}$ and $\frac{r}{s}$? Guided by elementary arithmetic over a common denominator $qs$, we want
 
@@ -189,9 +190,10 @@ $$
 
 Checking equivalence gives $2 \cdot 13 = 26 \neq 25 = 5 \cdot 5$, so $(2, 5) \not\sim (5, 13)$ and hence $\frac{2}{5} \neq \frac{5}{13}$. Because equivalent inputs produce inequivalent outputs, the map $((p, q), (r, s)) \mapsto [(p + r, q + s)]_{\sim}$ fails the compatibility hypothesis of Theorem 3.4.3 and does **not** descend to a well-defined binary operation on $\mathbb{Q}$. (Interestingly, as we will see in Section 9.2 Exercises, the mediant *does* carry deep order-theoretic meaning when restricted to *reduced* fractions—just not as an operation on equivalence classes!) $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 9.2 - Well-Defined Fraction Addition vs. Naive Mediant Failure
+> [!figure] Figure 9.2 - Well-Defined Fraction Addition vs. Naive Mediant Failure
 > *Side-by-side comparison showing standard addition mapping equivalent representatives of $\frac{1}{2}$ and $\frac{1}{3}$ onto the single ray $p = \frac{5}{6}q$, whereas the naive mediant sends them to distinct rays $\frac{2}{5}$ and $\frac{5}{13}$ separated at $q = 13$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch09 - The Rational Numbers/fig_9_2_mediant_failure/fig_9_2_mediant_failure.webp`
+
+![[fig_9_2_mediant_failure.webp]]
 
 ## Field Axioms and Elementary Field Laws
 
@@ -753,9 +755,10 @@ By the Cantor–Schröder–Bernstein Theorem, $\mathbb{N} \preceq \mathbb{Q}$ a
 
 Pause and reflect on the profound tension between Theorems 9.2.7 and 9.2.8. As a *linear order*, $(\mathbb{Q}, <)$ could hardly look more different from $(\mathbb{N}, <)$: $\mathbb{N}$ is well-ordered and discrete, while $\mathbb{Q}$ has no endpoints and is infinitely dense between any two points. Yet as bare *sets*, forgetting the order, $\mathbb{Q}$ and $\mathbb{N}$ can be paired off one-to-one without a single element left over! Notice also how Theorem 9.1.8 allowed us to define the injection $g: \mathbb{Q} \hookrightarrow \mathbb{Z} \times \mathbb{Z}^+$ constructively without appealing to the Axiom of Choice to pick representatives out of equivalence classes.
 
-> [!figure] Figure Placeholder: Figure 9.3 - Constructive Injection $\Phi \circ g: \mathbb{Q} \hookrightarrow \mathbb{N}$
+> [!figure] Figure 9.3 - Constructive Injection $\Phi \circ g: \mathbb{Q} \hookrightarrow \mathbb{N}$
 > *Antidiagonal Cantor enumeration of $\mathbb{Z} \times \mathbb{Z}^+$ via $\Phi(p, q) = \pi(\tau(p), \sigma(q))$, distinguishing canonical lowest-terms fractions (colored by sign) from skipped reducible pairs without invoking the Axiom of Choice.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch09 - The Rational Numbers/fig_9_3_countability_grid/fig_9_3_countability_grid.webp`
+
+![[fig_9_3_countability_grid.webp]]
 
 Cantor–Schröder–Bernstein guarantees that a bijection $\mathbb{Q} \leftrightarrow \mathbb{N}$ exists, and even produces one algorithmically, though its formula is somewhat indirect. Can we write down a clean, closed-form bijection between $\mathbb{Q}^+$ and $\mathbb{N}^+$ directly? Using the Fundamental Theorem of Arithmetic from Chapter 8, the answer is a resounding yes!
 
@@ -1032,9 +1035,10 @@ We have proved that for *every* upper bound $q \in \mathbb{Q}$ of $S$, there exi
 
 What a revelation! Every rational number lies either strictly in the lower class $A := \{q \in \mathbb{Q} \mid q \le 0 \text{ or } q^2 < 2\}$ (which has no greatest element) or strictly in the upper class $B := \{q \in \mathbb{Q} \mid q > 0 \text{ and } q^2 > 2\}$ (which has no least element). Despite $\mathbb{Q}$ being dense everywhere, a razor-thin chasm separates $A$ from $B$—an **order hole** with no rational number standing inside it.
 
-> [!figure] Figure Placeholder: Figure 9.4 - Order Incompleteness of $\mathbb{Q}$: Rational Hops Around the $x^2 = 2$ Gap
+> [!figure] Figure 9.4 - Order Incompleteness of $\mathbb{Q}$: Rational Hops Around the $x^2 = 2$ Gap
 > *Animation applying the sign-preserving rational map $r(q) = \frac{2q + 2}{q + 2}$ to hop inward from both $S = \{q > 0 : q^2 < 2\}$ and $B = \{q > 0 : q^2 > 2\}$, zooming into $[1.39, 1.44]$ to show the empty gap where no rational supremum exists.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch09 - The Rational Numbers/fig_9_4_order_incompleteness/fig_9_4_order_incompleteness.webm`
+
+<video src="fig_9_4_order_incompleteness.webm" autoplay loop muted playsinline></video>
 
 ## Sequences, Cauchy Sequences, and Metric Incompleteness
 
@@ -1160,9 +1164,10 @@ $$
 
 Watch how fast Heron's rational sequence homes in on the missing hole: $a_0 = 2$, $a_1 = \frac{3}{2} = 1.5$, $a_2 = \frac{17}{12} \approx 1.4167$, $a_3 = \frac{577}{408} \approx 1.414216$—its terms collapse together exponentially fast, yet the exact point they converge toward simply does not exist in $\mathbb{Q}$!
 
-> [!figure] Figure Placeholder: Figure 9.5 - Heron's Rational Sequence and Exponential Error Decay in $\mathbb{Q}$
+> [!figure] Figure 9.5 - Heron's Rational Sequence and Exponential Error Decay in $\mathbb{Q}$
 > *Dual plot tracking the first four rational iterates $a_0, \dots, a_3$ approaching the missing $x^2 = 2$ limit (no $L \in \mathbb{Q}$) alongside a log-scale comparison of the exact squared error $a_n^2 - 2$ against the exponential bound $\frac{2}{4^n}$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch09 - The Rational Numbers/fig_9_5_heron_metric_gap/fig_9_5_heron_metric_gap.webp`
+
+![[fig_9_5_heron_metric_gap.webp]]
 
 And the holes in $\mathbb{Q}$ are not confined to algebraic roots of polynomials like $x^2 = 2$. Even the most famous analytic series in mathematics—the factorial series defining Euler's number $e$—produces a rational Cauchy sequence whose missing limit cannot be rational, and we can prove this classical theorem of Fourier *entirely inside $\mathbb{Q}$*!
 

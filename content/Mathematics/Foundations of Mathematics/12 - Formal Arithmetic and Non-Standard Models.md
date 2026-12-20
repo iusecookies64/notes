@@ -270,9 +270,10 @@ Thus $\mathfrak{M} \models \mathsf{Q}$. Yet inside $\mathfrak{M}$, we observe:
 
 By the Soundness Theorem of first-order logic, none of these four sentences is derivable from $\mathsf{Q}$. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 12.1 - Two Fixed Points in a Model of $\mathsf{Q}$
+> [!figure] Figure 12.1 - Two Fixed Points in a Model of $\mathsf{Q}$
 > *Follow the successor arrows from $0$ and compare them with the loops at $a$ and $b$. On these two points, $x \mapsto x + 0$ fixes each point while $x \mapsto 0 + x$ swaps them.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch12 - Formal Arithmetic and Non-Standard Models/fig_12_1_fixed_points/fig_12_1_fixed_points.webp`
+
+![[fig_12_1_fixed_points.webp]]
 
 Notice why we needed *two* non-standard elements $a$ and $b$ in $\mathfrak{M}$: if you tried to add only a single element $\infty$ with $S(\infty) = \infty$, then (Q5) would force $x + \infty = \infty$ for all $x$, and (Q4)–(Q5) would force $\infty + n = \infty$ for all $n \in \mathbb{N}$, making addition *commutative*! Having two fixed points $a$ and $b$ gave us the elbow room to flip $x + a = b$ and $x + b = a$, shattering commutativity and $0 + x = x$ in a single stroke.
 
@@ -555,9 +556,10 @@ and analogously $\forall z \le t \, \varphi :\equiv \forall z \, (z \le t \to \v
    $$
    Applying part (1) ($\mathrm{SInd}_{\neg\varphi}$) to the formula $\neg\varphi(x, \vec{y})$ yields $\forall x \, \neg\varphi(x, \vec{y})$, which is logically equivalent to $\neg \exists x \, \varphi(x, \vec{y})$. Contraposing proves $\mathrm{LNP}_\varphi$. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 12.2 - Strong Induction One Initial Segment at a Time
+> [!figure] Figure 12.2 - Strong Induction One Initial Segment at a Time
 > *With the parameters fixed, $\psi(x)$ covers every $z < x$. The strong induction hypothesis supplies $\varphi(x)$, extending the covered segment by exactly one point to give $\psi(S(x))$. At $x = 0$ the starting segment is empty.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch12 - Formal Arithmetic and Non-Standard Models/fig_12_2_induction_segments/fig_12_2_induction_segments.webp`
+
+![[fig_12_2_induction_segments.webp]]
 
 > [!warning] The Subtlety of $\mathrm{LNP}_\varphi$ in Non-Standard Models
 > Pause and savor a crucial nuance that will return with explosive force in Section 12.4: Theorem 12.2.3 does **not** say that every nonempty subset of a model $\mathcal{M} \models \mathsf{PA}$ has a least element! It says only that every nonempty **$\mathcal{L}_A$-definable** subset $\{x \in M \mid \mathcal{M} \models \varphi[x, \vec{a}]\}$ has a least element. In a non-standard model $\mathcal{M}$, the nonempty set $M \setminus \mathbb{N}$ of non-standard elements will turn out to have *no* least element—precisely because it is *not* definable by any $\mathcal{L}_A$-formula!
@@ -766,9 +768,10 @@ Notice how classical statements of number theory slot naturally into this hierar
   Every quantifier inside the parentheses is bounded, leaving a single unbounded $\forall n$ out front: Goldbach's Conjecture is a $\Pi_1$-sentence!
 - **Infinitude of Primes and Twin Prime Conjecture ($\Pi_2$):** The sentences $\forall n \exists p \, (n < p \land \mathrm{Prime}(p))$ and $\forall n \exists p \, (n < p \land \mathrm{Prime}(p) \land \mathrm{Prime}(S(S(p))))$ each begin with an unbounded $\forall$ followed by an unbounded $\exists$ over a $\Delta_0$ matrix; both are $\Pi_2$-sentences!
 
-> [!figure] Figure Placeholder: Figure 12.3 - Reading the Arithmetical Hierarchy
+> [!figure] Figure 12.3 - Reading the Arithmetical Hierarchy
 > *Trace the inclusions from $\Delta_0$ through both branches of the first two levels. Compare the unbounded quantifier blocks in primality, Goldbach's conjecture, and the infinitude of primes, keeping bounded searches inside the matrix.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch12 - Formal Arithmetic and Non-Standard Models/fig_12_3_quantifier_blocks/fig_12_3_quantifier_blocks.webp`
+
+![[fig_12_3_quantifier_blocks.webp]]
 
 > [!note] Strict Syntactic Classes vs. Equivalence over a Theory $T$
 > Notice that we defined $\Sigma_n$ and $\Pi_n$ *syntactically* (in strict prenex-like form over $\Delta_0$). In practice, one often also says that an $\mathcal{L}_A$-formula $\varphi$ is **$\Sigma_n$ over a theory $T$** (or **$T$-provably $\Sigma_n$**) if there exists a strict $\Sigma_n$-formula $\psi$ such that $T \vdash \varphi \leftrightarrow \psi$, and **$\Delta_n$ over $T$** if $\varphi$ is $T$-provably equivalent to both a $\Sigma_n$-formula and a $\Pi_n$-formula. For instance, by Proposition 12.2.5(4), our original unbounded divisibility formula $\exists q \, (d \cdot q = a)$ is strictly $\Sigma_1$, yet it is $\Delta_0$ over $\mathsf{PA}$! Keeping the distinction between *strict syntactic* $\Sigma_1$ and *$T$-provably $\Sigma_1$* crisp will prevent subtle errors throughout this chapter.
@@ -1056,9 +1059,10 @@ Since $f$ is surjective onto $M_\kappa$, there exists some $m \in \mathbb{N}$ su
 
 Stop and appreciate how devastatingly clean that proof is! Notice why we could *not* have gotten a **countable** non-standard model from the Upward Löwenheim–Skolem Theorem alone (Upward LS only gives uncountable models). It was the combination of Compactness with the infinite list of sentences $\{\overline{n} < c \mid n \in \mathbb{N}\}$—creating an element larger than every standard numeral—together with Downward LS that produced a *countable* non-standard model elementarily equivalent to $\mathfrak{N}$.
 
-> [!figure] Figure Placeholder: Figure 12.4 - A Constant Above Every Standard Numeral
+> [!figure] Figure 12.4 - A Constant Above Every Standard Numeral
 > *As the largest finite bound $N$ changes, the animation moves the interpretation of $c$ to $N+1$ in the standard model. A separate scene shows how compactness gives one model of $\Gamma$ in which the same element satisfies every bound $\overline{n}<c$ at once.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch12 - Formal Arithmetic and Non-Standard Models/fig_12_4_compactness/fig_12_4_compactness.webm`
+
+<video src="fig_12_4_compactness.webm" autoplay loop muted playsinline></video>
 
 ## The Standard Initial Segment and the End-Extension Property
 
@@ -1258,9 +1262,10 @@ Therefore $\Psi : (M, <^{\mathcal{M}}) \xrightarrow{\sim} \mathbb{N} \sqcup (\ma
 
 Take a moment to step back and marvel at Theorem 12.4.4. Every single countable non-standard model of $\mathsf{PA}$—whether it satisfies $\mathrm{Th}(\mathfrak{N})$ or violates Goldbach's Conjecture or believes $\mathsf{PA}$ is inconsistent—has the **exact same** linear order type $\omega + \mathbb{Z} \cdot \mathbb{Q}$: an ordinary copy of $\mathbb{N}$ followed by a densely ordered rational sky of $\mathbb{Z}$-galaxies!
 
-> [!figure] Figure Placeholder: Figure 12.5 - Two Scales of Order in a Countable Non-Standard Model of $\mathsf{PA}$
+> [!figure] Figure 12.5 - Two Scales of Order in a Countable Non-Standard Model of $\mathsf{PA}$
 > *Beyond the standard initial segment of type $\omega$, the galaxies form a dense order of type $\mathbb{Q}$ without endpoints. Zoom into $[a]$ to see the discrete chain $\dots < a-1 < a < a+1 < \dots$ of type $\mathbb{Z}$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch12 - Formal Arithmetic and Non-Standard Models/fig_12_5_galaxies/fig_12_5_galaxies.webp`
+
+![[fig_12_5_galaxies.webp]]
 
 > [!note] Three Big-Picture Reflections: Categoricity, Consistency, and Tennenbaum's Theorem
 > 1. **Reconciling with Dedekind's Categoricity Theorem (Chapter 4):** Why did Chapter 4 prove that Peano's axioms have only *one* model up to isomorphism, while Theorem 12.4.1 just constructed non-standard models of every infinite cardinality? Because Dedekind's proof used **second-order induction** on the subset $\mathbb{N} \subseteq M$ itself (showing $0 \in \mathbb{N}$ and $\mathbb{N}$ is closed under $S$, hence $\mathbb{N} = M$). In first-order $\mathsf{PA}$, Theorem 12.4.3(3) shows that $\mathbb{N}$ is *not definable* inside any non-standard model $\mathcal{M}$, so the Induction Schema simply cannot be applied to $\mathbb{N}$!

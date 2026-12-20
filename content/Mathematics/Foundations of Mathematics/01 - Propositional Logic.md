@@ -332,9 +332,10 @@ Now apply this diagnostic to $s_1$ and $s_2$:
 
   Since every leaf is an atom in $\mathrm{Prop}$ and every internal step obeys a formation clause, $s_1 \in \mathrm{Form}_{\mathrm{prop}}$, and by Unique Readability this parse tree is the *only* decomposition of $s_1$. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 1.1 - Parenthesis-Balance Walks for Valid vs. Invalid Strings
+> [!figure] Figure 1.1 - Parenthesis-Balance Walks for Valid vs. Invalid Strings
 > *Step plots of the prefix parenthesis balance $b(u_k)$ contrast the valid formula $s_1$, which has a unique main implication arrow at balance $1$ splitting it into $\psi$ and $\chi$, with the invalid string $s_2$, which contains two arrows on a flat $b=1$ plateau.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch01 - Propositional Logic/fig_1_1_parenthesis_balance/fig_1_1_parenthesis_balance.webp`
+
+![[fig_1_1_parenthesis_balance.webp]]
 
 ## 1.1 Exercises
 
@@ -424,9 +425,10 @@ Once $v$ fixes the truth value of every atom $P_n$, does it determine a unique t
 
 **Proof:** Apply the Structural Recursion Theorem (Theorem 1.1.7) with $A = \{0, 1\}$, $g_0 = v$, $g_{\neg}(x) = 1 - x$, and $g_{\to}(x, y) = \max(1 - x, y)$. Existence and uniqueness of $\bar{v}$ follow immediately. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 1.2 - Bottom-Up Truth-Valuation Propagation on the Parse Tree of $s_1$
+> [!figure] Figure 1.2 - Bottom-Up Truth-Valuation Propagation on the Parse Tree of $s_1$
 > *Animation propagating the atomic assignment $v(P_0) = 0, v(P_1) = 0, v(P_2) = 1$ upward through the 5-level parse tree of $s_1$ via $g_{\neg}(x) = 1 - x$ and $g_{\to}(x, y) = \max(1 - x, y)$ to evaluate $\bar{v}(s_1) = 0$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch01 - Propositional Logic/fig_1_2_parse_tree_eval/fig_1_2_parse_tree_eval.webm`
+
+<video src="fig_1_2_parse_tree_eval.webm" autoplay loop muted playsinline></video>
 
 Pause to appreciate the architecture here: without Unique Readability, Theorem 1.2.1 would fail, and the truth value of a formula could depend on how you happened to read it! Let us now verify that our metalinguistic abbreviations $\lor$, $\land$, and $\leftrightarrow$ reproduce the classical truth tables we expect.
 
@@ -721,9 +723,10 @@ $$
 $$
 Let us check $\psi^*$ directly: if $x_1 = 0$, the antecedent $(0 \to \dots)$ is $1$, so $\psi^*$ evaluates to $\neg(x_2 \to \neg x_3) = x_2 \land x_3$, matching $M(0, x_2, x_3)$. If $x_1 = 1$, the antecedent simplifies to $\neg(\neg x_2 \to x_3) = \neg(x_2 \lor x_3)$, which is $0$ whenever $x_2 \lor x_3 = 1$ (making $\psi^*$ evaluate to $1$) and $1$ when $x_2 = x_3 = 0$ (making $\psi^*$ evaluate to $\neg(0 \to 1) = 0$), matching $M(1, x_2, x_3)$! $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 1.3 - The 3-Cube of the Majority Function $M(x_1, x_2, x_3)$
+> [!figure] Figure 1.3 - The 3-Cube of the Majority Function $M(x_1, x_2, x_3)$
 > *Oblique projection of $\{0,1\}^3$ separating the four $M=1$ vertices (with three highlighted prime-implicant edges meeting at $(1,1,1)$ giving the simplified DNF) from the four $M=0$ vertices (giving the four CNF maxterms).*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch01 - Propositional Logic/fig_1_3_majority_hypercube_dnf_cnf/fig_1_3_majority_hypercube_dnf_cnf.webp`
+
+![[fig_1_3_majority_hypercube_dnf_cnf.webp]]
 
 > [!example] Example: Semantic Deduction, Peirce's Law, and Non-Associativity of $\to$
 > 1. Prove that $\models ((P_0 \to P_1) \to P_0) \to P_0$ (**Peirce's Law**) using the Semantic Deduction Theorem and a brief case analysis, without constructing a full truth table.
@@ -1048,9 +1051,10 @@ Now let us see what happens under the hood when we compile just the *first* Dedu
 
 Notice how already discharging a single variable stretched a 5-line argument to 7 lines—and discharging $\psi$ and $\varphi \to (\psi \to \chi)$ by the same compilation algorithm expands the raw proof into several dozen nested instances of (L1) and (L2)! The Deduction Theorem lets us think cleanly at the conceptual level while guaranteeing mechanically that an exact raw proof in $\mathcal{H}_0$ exists. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 1.4 - Unwinding the Deduction Theorem: Exchange of Antecedents
+> [!figure] Figure 1.4 - Unwinding the Deduction Theorem: Exchange of Antecedents
 > *Animation compiling the 5-line proof of $\Gamma \cup \{\varphi\} \vdash \chi$ into the 7-line raw Hilbert proof of $\Gamma \vdash \varphi \to \chi$ via (L1), (L2), and Modus Ponens, above the 3-rung discharge ladder to $\vdash (\varphi \to (\psi \to \chi)) \to (\psi \to (\varphi \to \chi))$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch01 - Propositional Logic/fig_1_4_deduction_theorem_compile/fig_1_4_deduction_theorem_compile.webm`
+
+<video src="fig_1_4_deduction_theorem_compile.webm" autoplay loop muted playsinline></video>
 
 > [!example] Example: Syntactic Equivalences for Implication and Negated Implication
 > Using only $\mathcal{H}_0$ and the derived rules of Section 1.3 (never appealing to truth tables!), prove that for all formulas $\varphi, \psi \in \mathrm{Form}_{\mathrm{prop}}$:
@@ -1400,9 +1404,10 @@ Let us close Chapter 1 with two worked examples: the first demystifies maximal c
    $$
    Look at how Lindenbaum's enumeration picks among them: if the enumeration lists $P_6$ before $\neg P_6$, then $\Gamma \cup \{P_6\}$ is consistent, so $P_6$ enters $\Delta$, immediately locking in $P_7, P_8, \dots$ and forcing $\Delta = \Delta_6$. If instead $\neg P_6, \neg P_7, \dots$ appear before $P_6, P_7, \dots$, Lindenbaum can steer the construction into $\Delta_m$ (for any $m \ge 6$) or into $\Delta_{\infty}$ (for example, if $\neg P_n$ always precedes $P_n$ and every $P_k \to \dots$ formula that would force some $P_m$ true)! $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 1.5 - Classification of Maximal Consistent Extensions of $\Gamma = \{P_n \to P_{n+1}\} \cup \{\neg P_5\}$
+> [!figure] Figure 1.5 - Classification of Maximal Consistent Extensions of $\Gamma = \{P_n \to P_{n+1}\} \cup \{\neg P_5\}$
 > *Schematic implication chain and truth-value matrix showing contraposition forcing $P_0, \dots, P_5$ to $0$, the stepped $0\mid 1$ boundary across $\Delta_6, \Delta_7, \dots$, and the all-zero limit extension $\Delta_{\infty}$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch01 - Propositional Logic/fig_1_5_implication_chain_mcs/fig_1_5_implication_chain_mcs.webp`
+
+![[fig_1_5_implication_chain_mcs.webp]]
 
 > [!example] Example: The De Bruijn–Erdős Theorem for Countable Infinite Graphs
 > Recall that a (simple, undirected) **graph** $G = (V, E)$ consists of a vertex set $V$ and a set $E$ of unordered pairs $\{u, w\}$ of distinct vertices (edges). Given $k \in \mathbb{N}^+$, a **proper $k$-coloring** of $G$ is a function $c: V \to \{1, \dots, k\}$ such that $c(u) \neq c(w)$ whenever $\{u, w\} \in E$. A graph is **$k$-colorable** if it admits a proper $k$-coloring.

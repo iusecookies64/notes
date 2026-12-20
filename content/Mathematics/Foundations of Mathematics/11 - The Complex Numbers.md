@@ -274,9 +274,10 @@ $$
 $$
 Since $|zw| \ge 0$ and $|z|\,|w| \ge 0$, taking the unique non-negative real square root gives $|zw| = |z|\,|w|$. If $w \neq 0$, then $|z| = |(z/w)w| = |z/w|\,|w|$, so $|z/w| = |z|/|w|$. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 11.1 - Conjugation and Reciprocals in the Complex Plane
+> [!figure] Figure 11.1 - Conjugation and Reciprocals in the Complex Plane
 > *For $z=a+bi\ne 0$, reflection across the real axis gives $\bar z$ at the same distance from the origin. Scaling $\bar z$ by $1/|z|^2$ places $z^{-1}$ on the same ray as $\bar z$, at distance $1/|z|$ from the origin.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch11 - The Complex Numbers/fig_11_1_conjugate_inverse/fig_11_1_conjugate_inverse.webp`
+
+![[fig_11_1_conjugate_inverse.webp]]
 
 Look at the number-theoretic bonus hiding inside part (6): substituting $z = a + bi$ and $w = c + di$ into $|zw|^2 = |z|^2 |w|^2$ instantly yields the **Brahmagupta–Fibonacci (Lagrange) Two-Square Identity**:
 $$
@@ -532,9 +533,10 @@ $$
 $$
 Thus the formula holds for every $n \in \mathbb{Z}$. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 11.2 - De Moivre's Theorem in Motion
+> [!figure] Figure 11.2 - De Moivre's Theorem in Motion
 > *The animation follows $z=e^{i\theta}$ and $z^3=e^{3i\theta}$ on paired unit circles. As $\theta$ increases from $0$ to $2\pi$, the image completes three turns, returning to $1$ at each multiple of $2\pi/3$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch11 - The Complex Numbers/fig_11_2_de_moivre/fig_11_2_de_moivre.webm`
+
+<video src="fig_11_2_de_moivre.webm" autoplay loop muted playsinline></video>
 
 ## $n$-th Roots and Roots of Unity
 
@@ -598,9 +600,10 @@ $$
 $$
 Because $\mathbb{C}$ is a field (hence has no zero divisors) and $1 - \zeta_n \neq 0$, we conclude $\sum_{k=0}^{n-1} \zeta_n^k = 0$. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 11.3 - Why the Roots of Unity Sum to Zero
+> [!figure] Figure 11.3 - Why the Roots of Unity Sum to Zero
 > *The five vectors $1,\zeta_5,\ldots,\zeta_5^4$ point to the vertices of a regular pentagon. Moving those same vectors head to tail in order of increasing exponent closes a second pentagon and makes their sum visible.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch11 - The Complex Numbers/fig_11_3_root_cancellation/fig_11_3_root_cancellation.webp`
+
+![[fig_11_3_root_cancellation.webp]]
 
 ## Metric Completeness of $\mathbb{C}$ and Continuity of Polynomials
 
@@ -887,9 +890,10 @@ $$
 |p(z)| = |p(z_0 + tu)| = |p(z_0)|\,|q(tu)| < |p(z_0)|. \qquad \blacksquare
 $$
 
-> [!figure] Figure Placeholder: Figure 11.4 - A Direction of Descent in d'Alembert's Lemma
+> [!figure] Figure 11.4 - A Direction of Descent in d'Alembert's Lemma
 > *Along $w=tu$ with $c_k u^k=-1$, the leading change takes $1$ to $1-t^k$. For sufficiently small $t>0$, the disk centered there with radius $Bt^{k+1}$ contains $q(tu)$ and lies strictly inside the unit circle.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch11 - The Complex Numbers/fig_11_4_descent_disk/fig_11_4_descent_disk.webp`
+
+![[fig_11_4_descent_disk.webp]]
 
 Everything is now in place. Watch how the proof of the Fundamental Theorem of Algebra snaps shut in six lines!
 
@@ -1259,9 +1263,10 @@ a contradiction! Therefore $L$ cannot be algebraic of any degree $n \ge 1$; $L$ 
 
 Liouville's constant $L$ was the very first number ever proved transcendental. Proving that naturally occurring constants of analysis are transcendental required vastly deeper techniques: **Charles Hermite** proved $e$ is transcendental in 1873, and **Ferdinand von Lindemann** proved $\pi$ is transcendental in 1882—immediately settling the 2,000-year-old Greek problem of *squaring the circle* with straightedge and compass (since every compass-and-straightedge constructible length is algebraic of degree a power of $2$). Amazingly, even today some simple combinations such as $e + \pi$ and $e\pi$ remain open problems, though at least one of the two must be transcendental because they are the coefficients of $(x - e)(x - \pi) = x^2 - (e + \pi)x + e\pi$!
 
-> [!figure] Figure Placeholder: Figure 11.5 - Factorial Gaps in Liouville's Constant
+> [!figure] Figure 11.5 - Factorial Gaps in Liouville's Constant
 > *A strip of decimal digits marks the first four nonzero places of $L$. Truncating after position $m!$ gives a denominator $q_m=10^{m!}$, while the next nonzero digit at $(m+1)!$ explains the bound $0<L-S_m<2/q_m^{m+1}$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch11 - The Complex Numbers/fig_11_5_factorial_gaps/fig_11_5_factorial_gaps.webp`
+
+![[fig_11_5_factorial_gaps.webp]]
 
 ## Structural Epilogue: Beyond $\mathbb{C}$ and the Cayley–Dickson Ladder
 

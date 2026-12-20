@@ -64,9 +64,10 @@ Is $\alpha$ a Dedekind cut?
    $$
    so $r^2 < 2$ and therefore $r \in \alpha$! Thus $\alpha$ has no greatest element, confirming $\alpha \in \mathbb{R}_D$. Furthermore, $\alpha$ cannot equal $q^*$ for any $q \in \mathbb{Q}$: if $\alpha = q^*$, then $q$ would be the least element of $\mathbb{Q} \setminus \alpha = \{s \in \mathbb{Q} \mid s > 0 \land s^2 \ge 2\}$; because no rational satisfies $q^2 = 2$ (Chapter 9), we would have $q^2 > 2$, and the *exact same formula* $r = \frac{2q + 2}{q + 2}$ yields $0 < r < q$ with $r^2 - 2 = \frac{2(q^2 - 2)}{(q+2)^2} > 0$, contradicting the minimality of $q$ in $\mathbb{Q} \setminus \alpha$!
 
-> [!figure] Figure Placeholder: Figure 10.1 - The Boundary of a Dedekind Cut
+> [!figure] Figure 10.1 - The Boundary of a Dedekind Cut
 > *Two rational number lines compare the cut $q^*$ with the cut $\alpha$ for $\sqrt{2}$. The complement of $q^*$ begins at $q$, while rational points on either side of the gap at $\sqrt{2}$ can move closer to it without crossing it.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch10 - The Real Numbers/fig_10_1_cut_boundaries/fig_10_1_cut_boundaries.webp`
+
+![[fig_10_1_cut_boundaries.webp]]
 
 Now look at how effortlessly order and completeness emerge on $\mathbb{R}_D$. Since a larger real number has a larger left ray of rationals, the order relation on Dedekind cuts is nothing more than set inclusion.
 
@@ -705,9 +706,10 @@ $$
 $$
 Given any $\varepsilon \in \mathbb{Q}^+$, picking $N \ge 1$ with $\frac{3}{4^N} < \varepsilon$ yields $|a_n - b_n| < \varepsilon$ for all $n \ge N$. Thus $(a_n - b_n) \in \mathcal{N}$, so $[(a_n)] = [(b_n)]$ in $\mathbb{R}_C$! Notice that $(a_n)$ approaches from *above* at quadratic speed while $(b_n)$ creeps up from *below* one decimal digit at a time, yet in the quotient $\mathbb{R}_C$ they represent the exact same positive square root of $2$. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 10.2 - Two Rational Approximations to the Same Real Number
+> [!figure] Figure 10.2 - Two Rational Approximations to the Same Real Number
 > *Heron's iterates $a_n$ and the decimal truncations $b_n$ bracket $\sqrt{2}$. A logarithmic plot compares their separation $|a_n-b_n|$ with the bound $3/4^n$ for $n\ge 1$, showing why their difference belongs to $\mathcal{N}$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch10 - The Real Numbers/fig_10_2_cauchy_gap/fig_10_2_cauchy_gap.webp`
+
+![[fig_10_2_cauchy_gap.webp]]
 
 ## 10.2 Exercises
 
@@ -1035,9 +1037,10 @@ a_n \le a_m < b_m \le b_k.
 $$
 In particular, $A$ is bounded above (by $b_0$), so by the Least Upper Bound Property, $c := \sup A \in \mathbb{R}$ exists. For every $k \in \mathbb{N}$, we have $a_k \le c$ (because $c$ is an upper bound of $A$) and $c \le b_k$ (because $b_k$ is an upper bound of $A$ while $c$ is the *least* upper bound). Thus $c \in [a_k, b_k]$ for every $k \in \mathbb{N}$. Since $x_k \notin [a_k, b_k]$, we obtain $c \neq x_k$ for every $k \in \mathbb{N}$, contradicting that $(x_n)$ enumerates $\mathbb{R}$. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 10.3 - Escaping a Proposed Enumeration by Nested Intervals
+> [!figure] Figure 10.3 - Escaping a Proposed Enumeration by Nested Intervals
 > *The animation divides $[a_n,b_n]$ into thirds and keeps the left closed third unless it contains $x_{n+1}$, in which case it keeps the right one. Each zoom shows how the next interval excludes one more listed point while retaining $c=\sup\{a_n\mid n\in\mathbb{N}\}$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch10 - The Real Numbers/fig_10_3_nested_thirds/fig_10_3_nested_thirds.webm`
+
+<video src="fig_10_3_nested_thirds.webm" autoplay loop muted playsinline></video>
 
 Both proofs are masterpieces: Proof 1 reveals the deep combinatorial kinship between $\mathbb{R}$ and infinite digit sequences, while Proof 2 shows that uncountability flows straight from the Least Upper Bound Property with zero base-$b$ machinery!
 
@@ -1268,9 +1271,10 @@ Thus $c = \sup S$, completing the cycle!
 
 Finally, let us verify $(1) \implies (4_{\mathrm{gen}}) \implies (4_{\mathrm{shrink}})$. Assuming (1), Theorem 10.3.2 proved $F$ is Archimedean; and for *any* nested sequence $([a_n, b_n])$ (without assuming $b_n - a_n \to 0$), just as in Proof 2 of Theorem 10.3.8, every $b_k$ is an upper bound of $A := \{a_n \mid n \in \mathbb{N}\}$, so $c := \sup A$ lies in $[a_k, b_k]$ for all $k$, proving $(4_{\mathrm{gen}})$. And $(4_{\mathrm{gen}}) \implies (4_{\mathrm{shrink}})$ is immediate because uniqueness of the intersection point follows from $b_n - a_n \to 0$ as proved above. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 10.4 - Five Equivalent Forms of Completeness
+> [!figure] Figure 10.4 - Five Equivalent Forms of Completeness
 > *Arrows trace the proof of Theorem 10.4.2. The two routes through nested intervals distinguish the general and shrinking versions, with the Archimedean assumption marked wherever it belongs in the statement.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch10 - The Real Numbers/fig_10_4_completeness_cycle/fig_10_4_completeness_cycle.webp`
+
+![[fig_10_4_completeness_cycle.webp]]
 
 > [!warning] Why Archimedeanness Cannot Be Dropped from Cauchy Completeness
 > Look back at the proof of Theorem 10.4.2 and notice a striking asymmetry! Neither (MCT) nor (BW) required us to assume the Archimedean Property separately—both automatically *forced* $F$ to be Archimedean (because if $\mathbb{N}$ were bounded above, the monotone bounded sequence $a_n = n$ would be forced to have a convergent subsequence, impossible since consecutive terms differ by at least $1$!).
@@ -1429,9 +1433,10 @@ $$
 \Phi(x) := \sup_{F_2} \{\iota_2(q) \mid q \in \mathbb{Q},\; \iota_1(q) <_1 x\} = \sup_{F_2} \iota_2(L_x).
 $$
 
-> [!figure] Figure Placeholder: Figure 10.5 - Transporting a Rational Lower Cut Between Complete Ordered Fields
+> [!figure] Figure 10.5 - Transporting a Rational Lower Cut Between Complete Ordered Fields
 > *Aligned copies of $F_1$, $\mathbb{Q}$, and $F_2$ show which rationals lie below $x$ under $\iota_1$. Their images under $\iota_2$ determine $\Phi(x)$ as the supremum of $\iota_2(L_x)$ in $F_2$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch10 - The Real Numbers/fig_10_5_cut_transport/fig_10_5_cut_transport.webp`
+
+![[fig_10_5_cut_transport.webp]]
 
 **Step 3 ($\Phi$ Fixes $\mathbb{Q}$ and Strictly Preserves Order):**
 First, let $r \in \mathbb{Q}$. Then $L_{\iota_1(r)} = \{q \in \mathbb{Q} \mid q < r\}$, so $\iota_2(r)$ is clearly an upper bound of $\iota_2(L_{\iota_1(r)})$. If $u \in F_2$ satisfies $u <_2 \iota_2(r)$, then by density of $\iota_2(\mathbb{Q})$ in $F_2$ (Theorem 10.3.4), there exists $q \in \mathbb{Q}$ with $u <_2 \iota_2(q) <_2 \iota_2(r)$. Then $q < r$, so $q \in L_{\iota_1(r)}$ and $\iota_2(q) >_2 u$, showing $u$ is not an upper bound. Therefore

@@ -4,6 +4,7 @@ div[data-path$='.png'],
 div[data-path$='.jpg'], 
 div[data-path$='.jpeg'], 
 div[data-path$='.webp'],
+div[data-path$='.webm'],
 div[data-path$='.gif'] { 
     display: none !important; 
 }

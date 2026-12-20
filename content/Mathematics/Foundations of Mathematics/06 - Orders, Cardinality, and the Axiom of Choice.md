@@ -100,9 +100,10 @@ Let us ground all of these definitions in two foundational posets built purely f
 
    For the infimum, define $L := \{x \in A \mid \forall X \in \mathcal{F} \, (x \in X)\}$ (obtained by Separation from $A$). When $\mathcal{F} \neq \emptyset$, $L = \bigcap \mathcal{F}$; when $\mathcal{F} = \emptyset$, the universal condition holds vacuously for all $x \in A$, so $L = A$. In both cases, $L \in \mathcal{P}(A)$ and $L \subseteq X$ for all $X \in \mathcal{F}$, so $L$ is a lower bound of $\mathcal{F}$. If $V \in \mathcal{P}(A)$ is any lower bound of $\mathcal{F}$, then for every $x \in V$ and every $X \in \mathcal{F}$ we have $x \in X$, so $x \in L$, giving $V \subseteq L$. Thus $\inf \mathcal{F} = L$ (equal to $\bigcap \mathcal{F}$ when $\mathcal{F} \neq \emptyset$, and equal to $A$ when $\mathcal{F} = \emptyset$). $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 6.1 - Hasse Diagrams: Extremal Elements, Bounds, and Maximal vs. Greatest
+> [!figure] Figure 6.1 - Hasse Diagrams: Extremal Elements, Bounds, and Maximal vs. Greatest
 > *Side-by-side Hasse diagrams of $S_1 = \{2, 3, 4, 5, 6\} \subseteq (\mathbb{N}^+, \mid)$ (with ambient bounds $1, 12$) and $P = \omega \cup \{\bigstar\}$, contrasting minimal, maximal, infimum, supremum, and incomparable elements.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch06 - Orders, Cardinality, and the Axiom of Choice/fig_6_1_poset_hasse_diagrams/fig_6_1_poset_hasse_diagrams.webp`
+
+![[fig_6_1_poset_hasse_diagrams.webp]]
 
 ## Linear Orders and Order Isomorphisms
 
@@ -417,9 +418,10 @@ a \xleftarrow{g} b_1 \xleftarrow{f} a_1 \xleftarrow{g} b_2 \xleftarrow{f} \cdots
 $$
 There are only three possible fates for this backward lineage: it can terminate in $A \setminus g[B] = C_0$ (a point with no $g$-preimage); it can terminate in $B \setminus f[A]$ (a point with no $f$-preimage); or it can continue forever (or loop in a cycle). The set $C = \bigcup_{n \in \omega} C_n$ is *precisely* the set of elements of $A$ whose backward lineage originates in $A \setminus g[B]$! On those chains, we *must* use $f$ (because the orphan at the start has no $g$-preimage); on every other chain (those originating in $B \setminus f[A]$ or extending infinitely backward), $g^{-1}$ is everywhere defined and cleanly sweeps up every orphan in $B \setminus f[A]$!
 
-> [!figure] Figure Placeholder: Figure 6.2 - Cantor–Schröder–Bernstein Backward-Lineage Partition and Bijection $h$
+> [!figure] Figure 6.2 - Cantor–Schröder–Bernstein Backward-Lineage Partition and Bijection $h$
 > *Animated decomposition of $A$ and $B$ into the four backward-lineage track types, tracing the chain $C = \bigcup_{n \in \omega} C_n$ and switching from $f$ on $C$ to $g^{-1}$ on $D = A \setminus C$ to form the bijection $h : A \to B$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch06 - Orders, Cardinality, and the Axiom of Choice/fig_6_2_csb_lineage_partition/fig_6_2_csb_lineage_partition.webm`
+
+<video src="fig_6_2_csb_lineage_partition.webm" autoplay loop muted playsinline></video>
 
 > [!note] What CSB Does—and Does Not—Give Us
 > The Cantor–Schröder–Bernstein Theorem tells us that $\preceq$ satisfies antisymmetry up to $\sim$: if $A \preceq B$ and $B \preceq A$, then $A \sim B$. Does $\preceq$ also satisfy *comparability*—that is, for any two sets $A$ and $B$, must either $A \preceq B$ or $B \preceq A$?
@@ -763,9 +765,10 @@ In proving $\omega \times \omega \sim \omega$, we relied on CSB and prime powers
 
 Geometrically, $\pi$ sweeps through the grid $\omega \times \omega$ along finite diagonals $m + n = d$, enumerating $(0,0) \mapsto 0$, $(1,0) \mapsto 1$, $(0,1) \mapsto 2$, $(2,0) \mapsto 3$, $(1,1) \mapsto 4$, $(0,2) \mapsto 5$, and so on.
 
-> [!figure] Figure Placeholder: Figure 6.3 - Diagonal Enumeration of $\omega \times \omega$ by the Cantor Pairing Function $\pi$
+> [!figure] Figure 6.3 - Diagonal Enumeration of $\omega \times \omega$ by the Cantor Pairing Function $\pi$
 > *Lattice plot of $\omega \times \omega$ swept along color-coded anti-diagonals $m + n = d$, highlighting triangular starting values $T(d)$ and the diagonal offset formula $\pi(m, n) = T(m + n) + n$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch06 - Orders, Cardinality, and the Axiom of Choice/fig_6_3_cantor_pairing_grid/fig_6_3_cantor_pairing_grid.webp`
+
+![[fig_6_3_cantor_pairing_grid.webp]]
 
 For our second worked example, we examine the family of all *finite* subsets of $\omega$—a sharp contrast to the full power set $\mathcal{P}(\omega)$, which Section 6.4 will prove is uncountable!
 
@@ -935,9 +938,10 @@ To visualize the mechanism concretely, suppose the first four rows of $F$ begin 
 
 Reading down the bold diagonal yields $(0, 1, 0, 1, \dots)$, and flipping every bit produces $d = (1, 0, 1, 0, \dots)$. By design, $d$ differs from $F(0)$ at column $0$, from $F(1)$ at column $1$, from $F(2)$ at column $2$, from $F(3)$ at column $3$, and in general from $F(n)$ at column $n$—guaranteeing $d$ can never appear anywhere on the list. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 6.4 - Cantor's Binary Diagonalization on $\{0, 1\}^\omega$
+> [!figure] Figure 6.4 - Cantor's Binary Diagonalization on $\{0, 1\}^\omega$
 > *Animated $4 \times 4$ matrix illustrating an arbitrary sequence list $F : \omega \to \{0, 1\}^\omega$, flipping each diagonal bit $d(n) := t(F(n)(n))$ to verify $d \neq F(n)$ for every $n$ and conclude $d \notin \operatorname{ran}(F)$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch06 - Orders, Cardinality, and the Axiom of Choice/fig_6_4_cantor_binary_diagonalization/fig_6_4_cantor_binary_diagonalization.webm`
+
+<video src="fig_6_4_cantor_binary_diagonalization.webm" autoplay loop muted playsinline></video>
 
 > [!example] Example: Lawvere's Fixed-Point Theorem and Cantor's Theorem as a Corollary
 > Let $A$ and $B$ be sets. Prove **Lawvere's Fixed-Point Theorem**: if there exists a surjection $F: A \twoheadrightarrow B^A$, then every function $t: B \to B$ has a fixed point (an element $b \in B$ with $t(b) = b$). Then deduce Cantor's Theorem in three lines as an immediate corollary.
@@ -1175,9 +1179,10 @@ Full $\mathsf{AC}$ (usually via Zorn's Lemma) enters deeply into virtually every
 >
 > Together, these theorems show that $\mathsf{AC}$ is **independent** of $\mathsf{ZF}$—just as the parallel postulate is independent of Euclid's other axioms! Today, $\mathsf{ZFC}$ serves as the standard foundational framework of modern mathematics, while careful mathematicians still track where $\mathsf{AC}$ (or $\mathsf{DC}$, or $\mathsf{AC}_\omega$) is actually needed.
 
-> [!figure] Figure Placeholder: Figure 6.5 - Logical Landscape of Choice Principles, $\mathsf{ZF}$ Foundations, and Independence
+> [!figure] Figure 6.5 - Logical Landscape of Choice Principles, $\mathsf{ZF}$ Foundations, and Independence
 > *Layered implication map showing the equivalence cycle $\mathsf{AC} \Rightarrow \mathsf{ZL} \Rightarrow \mathsf{WO} \Rightarrow \mathsf{AC}$ over $\mathsf{ZF}$, the weaker spine $\mathsf{AC} \Rightarrow \mathsf{DC} \Rightarrow \mathsf{AC}_\omega$, the Gödel–Cohen independence boundary, and key theorems proved in $\mathsf{ZF}$ alone.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch06 - Orders, Cardinality, and the Axiom of Choice/fig_6_5_choice_equivalences_map/fig_6_5_choice_equivalences_map.webp`
+
+![[fig_6_5_choice_equivalences_map.webp]]
 
 ## Two Classic Applications of $\mathsf{AC}$ and Zorn's Lemma
 

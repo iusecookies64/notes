@@ -44,9 +44,10 @@ Pause and appreciate what just happened. In von Neumann's construction, each nat
 
 Even more remarkably, the ordinary order relation $m < n$ between natural numbers will turn out to be *nothing other than set membership* $m \in n$, while $m \le n$ will coincide with *set inclusion* $m \subseteq n$! This astonishing economy is not a mere parlor trick: in Chapter 8, the exact same successor operation $S(x) = x \cup \{x\}$ will carry us seamlessly beyond the finite numbers into the transfinite realm of von Neumann ordinals.
 
-> [!figure] Figure Placeholder: Figure 4.1 - Unfolding the von Neumann Natural Numbers via $S(x) = x \cup \{x\}$
+> [!figure] Figure 4.1 - Unfolding the von Neumann Natural Numbers via $S(x) = x \cup \{x\}$
 > *Animated capsule construction of $0, 1, 2, 3, 4$ showing recursive cloning and wrapping alongside the accumulating membership chain $0 \in 1 \in 2 \in 3 \in 4$ and inclusion chain $0 \subsetneq 1 \subsetneq 2 \subsetneq 3 \subsetneq 4$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch04 - Constructing the Natural Numbers/fig_4_1_von_neumann_successor/fig_4_1_von_neumann_successor.webm`
+
+<video src="fig_4_1_von_neumann_successor.webm" autoplay loop muted playsinline></video>
 
 ## Inductive Sets and the Definition of $\omega$
 
@@ -183,9 +184,10 @@ To verify directly that $3$ is transitive, we check that $x \subseteq 3$ for eac
 
 Since every element of $3$ is a subset of $3$, the set $3$ is transitive. Notice how cleanly the chain $0 \in 1 \in 2 \in 3$ mirrors the strict chain of inclusions $0 \subsetneq 1 \subsetneq 2 \subsetneq 3$. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 4.2 - Transitive Set ($3 = \{0, 1, 2\}$) vs. Non-Transitive Set ($\{\{\emptyset\}\}$)
+> [!figure] Figure 4.2 - Transitive Set ($3 = \{0, 1, 2\}$) vs. Non-Transitive Set ($\{\{\emptyset\}\}$)
 > *Side-by-side Euler and membership diagram contrasting $3 = \{0, 1, 2\}$, whose every member is enclosed as a subset, with $\{\{\emptyset\}\}$, where $\emptyset \in \{\emptyset\} \in \{\{\emptyset\}\}$ crosses the outer boundary since $\emptyset \notin \{\{\emptyset\}\}$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch04 - Constructing the Natural Numbers/fig_4_2_transitive_vs_nontransitive/fig_4_2_transitive_vs_nontransitive.webp`
+
+![[fig_4_2_transitive_vs_nontransitive.webp]]
 
 Our second worked example demonstrates how the minimality of $\omega$ proves a crucial arithmetic fact in just a few lines—and reveals a charming quirk of inductive proofs.
 
@@ -395,9 +397,10 @@ We build and verify each countermodel in turn.
 
 Each of (P3), (P4), and (P5) is therefore logically independent of the other four Peano axioms. $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 4.3 - Directed-Graph Anatomy of the Peano Axioms and Independence Countermodels
+> [!figure] Figure 4.3 - Directed-Graph Anatomy of the Peano Axioms and Independence Countermodels
 > *Four-panel comparison contrasting the standard Peano system $(\omega, 0, S|_{\omega})$ against finite and disconnected countermodels isolating the exact structural failures of (P3), (P4), and (P5).*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch04 - Constructing the Natural Numbers/fig_4_3_peano_axioms_countermodels/fig_4_3_peano_axioms_countermodels.webp`
+
+![[fig_4_3_peano_axioms_countermodels.webp]]
 
 ## 4.2 Exercises
 
@@ -543,9 +546,10 @@ Take a step back and inspect the machinery inside Step 2 of that proof! Every si
 - **(P4)** (injectivity of $\sigma$) ensured that no other element $m \neq n$ could collide with $n$ under $\sigma$ and inject a conflicting second output $g(u)$ at $\sigma(n)$.
 - **(P5)** (induction) ensured both that single-valuedness propagated across all of $P$ and that the resulting function $f$ was unique.
 
-> [!figure] Figure Placeholder: Figure 4.4 - Proof of the Simple Recursion Theorem via Minimal $(a, g)$-Closed Relation $f = \bigcap \mathcal{C}$
+> [!figure] Figure 4.4 - Proof of the Simple Recursion Theorem via Minimal $(a, g)$-Closed Relation $f = \bigcap \mathcal{C}$
 > *Step-by-step animation illustrating the intersection $f = \bigcap \mathcal{C}$ shrinking onto the recursive backbone, followed by the elimination of rogue pairs using (P3) at $e$, (P4) at $\sigma(n)$, and (P5) to certify $D = P$.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch04 - Constructing the Natural Numbers/fig_4_4_simple_recursion_proof/fig_4_4_simple_recursion_proof.webm`
+
+<video src="fig_4_4_simple_recursion_proof.webm" autoplay loop muted playsinline></video>
 
 > [!note] Theoretical Remark: The Method of Finite Approximations
 > Our proof of Theorem 4.3.1 worked "from the top down" by intersecting all closed relations in $\mathcal{P}(P \times A)$. On $(\omega, 0, S|_{\omega})$, there is also a famous "bottom-up" proof via **finite partial approximations** (often called **$n$-attempts**): for each $n \in \omega$, one proves by induction on $n$ that there is a unique finite partial function $h_n: S(n) \to A$ obeying the recursion up to $n$, proves that $h_m$ and $h_n$ agree on their common domain whenever $m \subseteq n$, and finally assembles $f := \bigcup_{n \in \omega} h_n$. You will carry out this illuminating alternative proof in Problem 4.3.2!
@@ -898,9 +902,10 @@ Let us now verify that $(\omega_Z, \emptyset, S_Z|_{\omega_Z})$ satisfies all fi
 
 Therefore $(\omega_Z, \emptyset, S_Z|_{\omega_Z})$ is a Peano system! Since $\Phi: \omega \to \omega_Z$ satisfies $\Phi(0) = \emptyset$ and $\Phi(S(n)) = S_Z(\Phi(n))$, $\Phi$ is a homomorphism—and therefore, by Dedekind's Categoricity Theorem (Theorem 4.4.2), $\Phi$ is the **unique isomorphism** $(\omega, 0, S|_{\omega}) \xrightarrow{\sim} (\omega_Z, \emptyset, S_Z|_{\omega_Z})$, mapping $0 \mapsto \emptyset$, $1 \mapsto \{\emptyset\}$, $2 \mapsto \{\{\emptyset\}\}$, $3 \mapsto \{\{\{\emptyset\}\}\}$, and so on! $\blacksquare$
 
-> [!figure] Figure Placeholder: Figure 4.5 - Dedekind's Categoricity Theorem: Unique Isomorphism $(\omega, 0, S|_{\omega}) \xrightarrow{\sim} (\omega_Z, \emptyset, S_Z|_{\omega_Z})$
+> [!figure] Figure 4.5 - Dedekind's Categoricity Theorem: Unique Isomorphism $(\omega, 0, S|_{\omega}) \xrightarrow{\sim} (\omega_Z, \emptyset, S_Z|_{\omega_Z})$
 > *Commuting ladder diagram pairing the von Neumann and Zermelo natural-number encodings under the unique mutually inverse isomorphisms $\Phi$ and $\Psi = \Phi^{-1}$, distinguishing invariant structural properties from encoding-dependent membership facts.*
-> *Visualization file:* `tempp/Visualization/Foundations of Mathematics/Ch04 - Constructing the Natural Numbers/fig_4_5_categoricity_omega_zermelo/fig_4_5_categoricity_omega_zermelo.webp`
+
+![[fig_4_5_categoricity_omega_zermelo.webp]]
 
 Our second worked example explores the **rigidity** of Peano systems and shows how dramatically both categoricity and rigidity collapse once Axiom (P5) is removed.
 
