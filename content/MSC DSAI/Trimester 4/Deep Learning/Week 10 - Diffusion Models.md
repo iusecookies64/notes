@@ -18,6 +18,8 @@ Inspired by **non-equilibrium statistical physics** (thermodynamic entropy incre
 > [!note] The Core Duality of Diffusion
 > The **forward process** increases entropy via fixed, parameter-free Gaussian transitions, whereas the **reverse process** restores structure through learned neural network weights $\theta$.
 
+<video src="dl_w10_forward_reverse_chain.webm" autoplay loop muted playsinline></video>
+
 Three mathematical components govern the framework:
 - **Variance Schedule ($\beta_t$):** Predefined schedule (commonly **linear** or **cosine**) controlling per-step noise variance.
 - **Reparameterization Shortcut:** Direct $O(1)$ sampling of $x_t$ from $x_0$ via the cumulative retention factor $\bar{\alpha}_t$:
@@ -78,6 +80,8 @@ Unit variance is preserved at every $t$ since $\bar{\alpha}_t + (1 - \bar{\alpha
 - **Midway ($t = 500$):** $\bar{\alpha}_{500} \approx 0.078 \implies \sqrt{\bar{\alpha}_{500}} \approx 0.28$, $\sqrt{1 - \bar{\alpha}_{500}} \approx 0.96$.
 - **Terminal ($t = 1000$):** $\bar{\alpha}_{1000} \approx 4 \times 10^{-5} \implies \sqrt{\bar{\alpha}_{1000}} \approx 0.006 \approx 0$, $\sqrt{1 - \bar{\alpha}_{1000}} \approx 1$, so $x_T \approx \mathcal{N}(0, I)$.
 
+![[dl_w10_noise_schedules.webp]]
+
 > [!example] Example: Eliminating the Sequential Training Bottleneck at $t = 500$
 > Suppose a diffusion model uses a $T = 1000$ step noise schedule $\{\beta_t\}_{t=1}^{1000}$, and a training loop randomly selects timestep $t = 500$ for a clean training image $x_0$. Compare how $x_{500}$ is obtained under naive sequential Markov simulation versus the closed-form reparameterization shortcut, and explain why this matters at training scale.
 
@@ -132,6 +136,8 @@ DDPMs implement $\epsilon_\theta(x_t, t)$ using a **U-Net** (Week 3)—a symmetr
 - **Multi-Scale Context + Skip Connections:** The downsampling encoder extracts global spatial structure while the upsampling decoder restores resolution; skip connections transfer high-resolution encoder features across matching scales.
 - **Sinusoidal Positional Timestep Embeddings:** Repurposed from Transformer sequence encodings (Week 5), sinusoidal embeddings map scalar $t$ into a continuous frequency vector injected into feature maps throughout the U-Net, conditioning denoising behavior on the exact noise scale.
 
+![[dl_w10_time_conditioned_unet.webp]]
+
 ## DDPM Training and Iterative Sampling Pipelines
 
 ### The Active DDPM Training Pipeline
@@ -157,6 +163,8 @@ At inference, sampling initializes $x_T \sim \mathcal{N}(0, I)$ and iterates fro
 Each term has an exact role: $\frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}_t}}\epsilon_\theta(x_t, t)$ isolates one reverse step's noise contribution; $\frac{1}{\sqrt{\alpha_t}}$ inverts the forward mean shrinkage $\sqrt{1 - \beta_t} = \sqrt{\alpha_t}$ to yield the learned mean $\mu_\theta(x_t, t)$; and $+\sigma_t z$ injects calibrated stochasticity.
 
 One reverse step executes five stages: (1) noisy input $x_t \to$ (2) timestep embedding injection $\to$ (3) predicted noise field $\epsilon_\theta(x_t, t) \to$ (4) stochastic reverse mean update $\mu_\theta(x_t, t) + \sigma_t z \to$ (5) iterative convergence to $x_0$.
+
+<video src="dl_w10_ddpm_reverse_step.webm" autoplay loop muted playsinline></video>
 
 The stochastic term $+\sigma_t z$ mirrors **Langevin dynamics**: a deterministic **drift** (score guidance $-\epsilon_\theta$) moves iterates toward high-density modes while **stochastic noise** ($\sigma_t z$) prevents collapse to over-smoothed averages and preserves sample diversity (with $z = 0$ at $t = 1$ for clean output). This DDPM formulation forms the basis of **Stable Diffusion**, **DALL-E**, and **Imagen**.
 
@@ -203,6 +211,8 @@ Stage 1 relies on three design choices:
 The entire forward noising chain and reverse denoising loop run inside the compact latent space $z$:
 - **Backbone Evolution (U-Net $\to$ DiT):** Classic LDMs use a latent **U-Net**; modern architectures increasingly adopt **Diffusion Transformers (DiTs)** (replacing convolutional blocks with Week 5 Transformer blocks for superior scaling).
 - **Cross-Attention Conditioning:** Conditioning signals—such as **CLIP text embeddings**—enter the denoiser at every resolution level via **cross-attention** (Week 5). Spatial patches of the noisy latent supply **Queries ($Q$)**, while prompt token embeddings supply **Keys ($K$)** and **Values ($V$)**, aligning spatial regions with semantic tokens throughout denoising.
+
+![[dl_w10_ldm_architecture.webp]]
 
 > [!summary] The Efficiency Leap of Latent Diffusion
 > By compressing once with a frozen VAE/VQGAN and running iterative denoising in compact latent space, LDMs drastically cut GPU compute while maintaining state-of-the-art fidelity—enabling systems like **Stable Diffusion** and **FLUX** to generate $50{,}000$ samples in minutes and run on consumer GPUs.
@@ -252,6 +262,8 @@ Text conditioning via CFG cannot reliably specify exact pixel geometry (e.g., ed
 
 > [!note] Why Zero Convolutions Protect Base Model Quality
 > Because weights and biases start at $0$, the trainable ControlNet branch initially contributes identically zero at step $0$, preserving the exact pre-trained base outputs with zero noise shock. Because incoming encoder-copy features are nonzero, backpropagation produces nonzero gradients immediately, smoothly activating spatial control during fine-tuning.
+
+![[dl_w10_cfg_and_controlnet.webp]]
 
 > [!summary] Section 10.3 Key Takeaways
 > - **LDMs** overcome pixel-space compute bottlenecks ($3\text{M}$ dims, up to $1000$ GPU days) via frozen VAE/VQGAN compression into a 3D latent tensor $z = \mathcal{E}(x)$ and latent-space denoising (U-Net or DiT) conditioned via CLIP cross-attention.

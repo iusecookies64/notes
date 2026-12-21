@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "MSC DSAI/Trimester 4/Deep Learning/Week 3 - CNN Architectures, YOLO, and U-Net.md",
+                "file": "MSC DSAI/Trimester 4/Deep Learning/Week 4 - Recurrent Neural Networks (RNNs).md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Week 3 - CNN Architectures, YOLO, and U-Net"
+              "title": "Week 4 - Recurrent Neural Networks (RNNs)"
             }
           }
         ]
@@ -184,6 +184,28 @@
   },
   "active": "08a580068754f9de",
   "lastOpenFiles": [
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w09_cdcgan_mnist_grid.webp",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w09_bigan_architecture.webp",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w09_dcgan_cgan_cyclegan_architectures.webp",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w09_js_vs_wasserstein_animation.webm",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w09_loss_saturation_and_oscillation.webp",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w09_adversarial_game_flow.webm",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w10_cfg_and_controlnet.webp",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w10_ldm_architecture.webp",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w10_ddpm_reverse_step.webm",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w10_time_conditioned_unet.webp",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w10_noise_schedules.webp",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w10_forward_reverse_chain.webm",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w12_react_agent_loop.webm",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w12_agentic_rag_and_mas.webp",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w12_rag_pipeline.webp",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w12_memory_wall_qlora.webp",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w12_lora_bypass_animation.webm",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w11_bellman_backup.webm",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w11_actor_critic_loop.webm",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w13_architecture_evolution_flow.webm",
+    "MSC DSAI/Trimester 4/Deep Learning/Week 3 - CNN Architectures, YOLO, and U-Net.md",
+    "MSC DSAI/Trimester 4/Deep Learning/dl_w08_reparameterization_trick.webm",
     "Machine Learning/Data Manipulation and Visualization/28 - Lazy Execution and Optimization.md",
     "Machine Learning/Data Manipulation and Visualization/30 - Analytical SQL Beyond CRUD.md",
     "Machine Learning/Data Manipulation and Visualization/27 - Groups, Windows, and Nested Data.md",
@@ -198,7 +220,6 @@
     "Machine Learning/Data Manipulation and Visualization/00 - Curriculum.md",
     "Mathematics/Foundations of Mathematics/01 - Propositional Logic.md",
     "Mathematics/Foundations of Mathematics/00 - Table of Contents.md",
-    "MSC DSAI/Trimester 4/Deep Learning/Week 3 - CNN Architectures, YOLO, and U-Net.md",
     "MSC DSAI/Trimester 4/Deep Learning/Week 10 - Diffusion Models.md",
     "MSC DSAI/Trimester 4/Deep Learning/Week 8 - Autoencoders and Variational Autoencoders (VAEs).md",
     "MSC DSAI/Trimester 4/Deep Learning/Week 7 - Vision Transformers (ViTs).md",
@@ -208,27 +229,6 @@
     "MSC DSAI/Trimester 4/Deep Learning/Week 6 - Transformer Variants and Large Language Models.md",
     "MSC DSAI/Trimester 4/Deep Learning/Week 5 - Transformers and Attention Architecture.md",
     "MSC DSAI/Trimester 4/Deep Learning/Week 4 - Recurrent Neural Networks (RNNs).md",
-    "MSC DSAI/Trimester 4/Deep Learning/Week 2 - Convolutional Neural Networks (CNNs).md",
-    "MSC DSAI/Trimester 4/Deep Learning/Week 1 - Deep Learning Foundations.md",
-    "MSC DSAI/Trimester 4/Financial Risk Analytics",
-    "MSC DSAI/Trimester 4/Deep Learning",
-    "MSC DSAI/Trimester 4/Applied Financial Analytics",
-    "MSC DSAI/Trimester 4/AI ML Applications In Finance",
-    "MSC DSAI/Trimester 4",
-    "MSC DSAI/Trimester 4 v2/Financial Risk Analytics",
-    "MSC DSAI/Trimester 4 v2/Applied Financial Analytics",
-    "MSC DSAI/Trimester 4 v2/Deep Learning",
-    "MSC DSAI/Trimester 4 v2/AI ML Applications In Finance",
-    "MSC DSAI/Trimester 4 v2",
-    "Philosophy/Miscellaneous/Charles Bukowski - Don't Try Philosophy-1796354935152.webp",
-    "Philosophy/Miscellaneous/Charles Bukowski - Don't Try Philosophy-1796354218648.webp",
-    "Philosophy/Miscellaneous/Charles Bukowski - Don't Try Philosophy-1796354037204.webp",
-    "Philosophy/Miscellaneous/Charles Bukowski - Don't Try Philosophy-1796353873814.webp",
-    "Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series-1795934858695.webp",
-    "Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series-1795934772470.webp",
-    "Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series-1795934590265.webp",
-    "Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series-1795934510651.webp",
-    "Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series-1795934482728.webp",
-    "Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series-1795934462637.webp"
+    "MSC DSAI/Trimester 4/Deep Learning/Week 2 - Convolutional Neural Networks (CNNs).md"
   ]
 }

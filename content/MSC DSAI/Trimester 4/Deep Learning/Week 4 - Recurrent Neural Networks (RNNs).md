@@ -44,6 +44,8 @@ Decoupling when inputs enter and when predictions are read yields three canonica
 | **Vector-to-Sequence (Vec2Seq)** | One-to-Many | Initializes recurrence from a static vector (e.g., a CNN image embedding) and decodes an output sequence step by step. | Image captioning, conditional text generation. |
 | **Sequence-to-Sequence (Seq2Seq)** | Many-to-Many | Maps an input sequence of length $T_x$ to an output sequence of potentially different length $T_y$. | Machine translation, document summarization, text generation. |
 
+![[dl_w04_rnn_topologies_birnn.webp]]
+
 ### The Evolutionary Arc of Sequence Modelling
 
 Each major sequence architecture emerged to resolve a concrete failure mode of its predecessor:
@@ -100,6 +102,8 @@ To analyze information flow and compute gradients, the recursive loop is expande
 
 Unrolling makes explicit how $x_1$ propagates along $h_1 \to h_2 \to \dots \to h_T$ and converts the recursive loop into an acyclic graph compatible with standard chain-rule backpropagation.
 
+<video src="dl_w04_rnn_unrolling_bptt.webm" autoplay loop muted playsinline></video>
+
 > [!note] Overloaded Term: "Depth"
 > Unlike vertical layer stacking in CNNs/MLPs, sequence models exhibit both **temporal depth** (unrolling a single cell across $T$ steps) and **vertical depth** (stacking multiple recurrent layers, such as the $2$-layer LSTM in Section 4.5). A $1$-layer RNN over $T = 100$ tokens forms a $100$-step-deep computational graph along time.
 
@@ -155,6 +159,8 @@ Differentiating $h_t = f(W h_{t-1} + U x_t)$ shows each Jacobian $\frac{\partial
 | $\rho(W) > 1$ | **Exploding Gradients:** Exponential growth across backward steps. | Divergent parameter updates and numerical overflow (`NaN`). |
 | $\rho(W) < 1$ | **Vanishing Gradients:** Exponential decay toward zero across backward steps. | Distant error signals vanish before reaching early states; early weights fail to learn long-range dependencies. |
 | $\rho(W) \approx 1$ | **Stable Zone:** Bounded gradient norms. | Clean temporal propagation, though difficult to maintain in vanilla RNNs without specialized initialization or gating. |
+
+![[dl_w04_vanishing_exploding_gradients.webp]]
 
 ### Short-Term Amnesia in Vanilla RNNs
 
@@ -253,6 +259,8 @@ Gates modulate state vectors via the **Hadamard (element-wise) product** $\odot$
 
 The **addition operator ($+$)** in $C_t = f_t \odot C_{t-1} + i_t \odot \tilde{C}_t$ resolves vanishing gradients: unlike a vanilla RNN where $h_{t-1}$ is repeatedly multiplied by $W$ and compressed by $\tanh$, $C_{t-1}$ is only scaled element-wise by $f_t$ and added to $i_t \odot \tilde{C}_t$. During backpropagation, the direct gradient path $\frac{\partial C_t}{\partial C_{t-1}}$ scales primarily by $f_t$ (analogous to ResNet's additive shortcut), allowing gradients to propagate over hundreds of steps without exponential decay whenever $f_t \approx 1$.
 
+<video src="dl_w04_lstm_cell_highway.webm" autoplay loop muted playsinline></video>
+
 ### Strengths, Computational Complexity, and Use Cases
 
 LSTMs stabilized training across NLP, speech recognition, and time-series forecasting (commonly paired with gradient clipping and truncated BPTT). However, computing $f_t$, $i_t$, $\tilde{C}_t$, and $o_t$ requires **four internal weight transformations per step**—roughly $4\times$ the parameters of a vanilla RNN of equal hidden width—increasing compute cost and overfitting risk without regularization (such as dropout). This parameter overhead motivated leaner gated cells, bidirectional context, and attention-based sequence-to-sequence models.
@@ -295,6 +303,8 @@ When $z_t \approx 1$, this additive update transmits gradients across $h_t \to h
 | **Long-Term Gradient Flow** | Suffers from vanishing/exploding gradients (loses effectiveness past $\sim 10$ steps) | Stabilized via additive cell-state updates ($C_t = f_t \odot C_{t-1} + i_t \odot \tilde{C}_t$) | Stabilized via additive linear interpolation ($h_t = z_t \odot h_{t-1} + (1 - z_t) \odot \tilde{h}_t$) |
 | **Parameter Count & Speed** | Lowest parameter count; fastest per step | Highest parameter count; computationally heavier; higher overfitting risk | Fewer parameters than LSTM; faster training; comparable memory performance |
 | **Typical Production Role** | Pedagogical baseline; very short sequences | Complex NLP, speech recognition, time-series forecasting | Efficient large-scale NLP, speech, and encoder backbones (especially BiGRU) |
+
+![[dl_w04_gru_cell_comparison.webp]]
 
 ## Bidirectional Recurrent Architectures
 
@@ -374,6 +384,8 @@ At decoding step $t$ with decoder hidden state $s_t$, attention computes $c_t$ i
    $$
 
 For example, in a $4$-word source sentence where the relevant verb sits at $i = 3$, weights such as $\alpha_{t,3} = 0.85$ and $0.05$ on $i \in \{1, 2, 4\}$ focus $c_t$ predominantly on $h_3$; at step $t + 1$, updated $s_{t+1}$ shifts the weights dynamically, eliminating the $20$-token compression cliff.
+
+![[dl_w04_seq2seq_bahdanau_attention.webp]]
 
 ### End-to-End Differentiability and Why Attention Led to Transformers
 

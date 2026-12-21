@@ -76,6 +76,9 @@ The computation executes four steps:
    $$
    \text{Var}\!\left(\frac{q_i \cdot k_j}{\sqrt{d_k}}\right) = \frac{d_k}{(\sqrt{d_k})^2} = 1
    $$
+
+![[dl_w05_softmax_scaling_effect.webp]]
+
 3. **Row-Wise Softmax Normalization ($\mathbb{R}^{n \times n}$):** Converts each row $i$ into attention weights $\alpha_{i,j} \in [0, 1]$ summing to $1$:
    $$
    \alpha_{i,j} = \frac{\exp\!\left(\frac{q_i \cdot k_j}{\sqrt{d_k}}\right)}{\sum_{m=1}^{n} \exp\!\left(\frac{q_i \cdot k_m}{\sqrt{d_k}}\right)}
@@ -95,6 +98,8 @@ The computation executes four steps:
 3. **Scaled Similarity Matrix:** Compute $Q K^\top / \sqrt{d_k} \in \mathbb{R}^{5 \times 5}$, where row $i$ records token $i$'s scaled alignment logits against all $5$ tokens (e.g., row $4$ for `"doing"` against `"How"`, `"are"`, `"you"`, `"doing"`, `"?"`).
 4. **Softmax Attention Map:** Row-wise Softmax converts each row into a $5$-element probability distribution summing to $1$.
 5. **Context-Rich Hidden States:** Multiplying the $5 \times 5$ weight matrix by $V \in \mathbb{R}^{5 \times d_v}$ yields $5$ contextualized output vectors in $\mathbb{R}^{5 \times d_v}$. $\blacksquare$
+
+<video src="dl_w05_scaled_dot_product_attention.webm" autoplay loop muted playsinline></video>
 
 Two extensions immediately follow from this primitive: running $h$ parallel attention subspaces (**Multi-Head Attention**, Section `5.2`) and adding a pre-softmax $-\infty$ upper-triangular mask ($e^{-\infty} = 0$) to block future tokens during autoregressive training (**Masked Self-Attention**, Section `5.3`).
 
@@ -134,6 +139,8 @@ This executes four stages:
 2. **Parallel Scaled Dot-Product Attention:** Compute all $h$ outputs $\text{head}_i \in \mathbb{R}^{n \times d_v}$ concurrently.
 3. **Concatenation:** Stack head outputs horizontally into $\mathbb{R}^{n \times (h \cdot d_v)}$ ($= \mathbb{R}^{n \times d_{\text{model}}}$ when $d_v = d_{\text{model}} / h$).
 4. **Output Projection ($W^O$):** Without $W^O$, each head's features remain isolated in disjoint column slices; $W^O$ linearly mixes information across all $h$ heads into a unified $d_{\text{model}}$-dimensional representation.
+
+![[dl_w05_multi_head_attention_flow.webp]]
 
 ### Cross-Domain Applications of Multi-Head Attention
 
@@ -179,6 +186,8 @@ Wavelengths scale geometrically from $2\pi \approx 6.3$ tokens ($i = 0$, capturi
 2. **Length Extrapolation:** Defined for arbitrary integer indices beyond training lengths.
 3. **Smooth Bounded Range:** Values in $[-1, 1]$ preserve gradient stability.
 4. **Linear Relative-Offset Structure:** Enables attention layers to learn relative-distance patterns ($\text{pos} + k$ as a fixed linear transformation of $\text{pos}$).
+
+![[dl_w05_sinusoidal_positional_encoding.webp]]
 
 ### Fixed Sinusoidal vs. Learned Positional Embeddings
 
@@ -280,6 +289,9 @@ The **Transformer Decoder** performs **autoregressive generation**: emitting tar
 Each Decoder block contains **three** sublayers, each wrapped with residual addition and LayerNorm:
 
 1. **Multi-Head Masked Self-Attention (Base):** During training, the entire ground-truth target sequence is processed in parallel on GPUs. To prevent position $i$ from attending to future positions $j > i$, an upper-triangular **causal mask** sets future logits to $-\infty$ **before Softmax**. Setting future logits to $-\infty$ *before* Softmax is mathematically mandatory: for a $3$-token row of scaled logits $[2.0, 1.0, 5.0]$ where token $2$ is future, replacing $5.0$ with $-\infty$ yields $\text{softmax}([2.0, 1.0, -\infty]) = [0.73, 0.27, 0.00]$ (since $e^{-\infty} = 0$, valid prefix weights sum exactly to $1.0$); zeroing *after* Softmax leaves $[0.05, 0.02, 0.00]$, corrupting the denominator and violating normalization.
+
+<video src="dl_w05_causal_masking_mechanism.webm" autoplay loop muted playsinline></video>
+
 2. **Multi-Head Cross-Attention (Middle):** Bridges decoder and encoder: **Queries ($Q$)** originate from the decoder's masked self-attention output, while **Keys ($K$) and Values ($V$)** come from the final encoder stack output (generalizing Week 4's Seq2Seq attention).
 3. **Position-Wise Feed-Forward Network (Top):** Two-layer per-token transformation ($d_{\text{model}} \to d_{\text{ff}} \to d_{\text{model}}$ with ReLU/SwiGLU); in deep decoder stacks, FFNs also act as key–value factual memory stores.
 
@@ -311,6 +323,8 @@ The complete Transformer combines four composable mechanisms: (1) sinusoidal pos
 
 - **Encoder Stack:** Embeds the source sequence, adds positional encodings, and passes it through $N$ blocks (`Multi-Head Self-Attention -> Add & Norm -> FFN -> Add & Norm`) to produce contextualized **encoder memory**.
 - **Decoder Stack:** During training, target inputs are **shifted right** by one slot via parallel **teacher forcing** (e.g., to predict `["le", "chat", "dort", "<EOS>"]`, feed `["<START>", "le", "chat", "dort"]` simultaneously). Embeddings + positional encodings pass through $N$ blocks (`Masked Self-Attention -> Cross-Attention(K, V from Encoder) -> FFN`, each with Add & Norm), followed by linear vocabulary projection and Softmax.
+
+![[dl_w05_transformer_encoder_decoder.webp]]
 
 ## Unified Q–K–V Attention Routing
 

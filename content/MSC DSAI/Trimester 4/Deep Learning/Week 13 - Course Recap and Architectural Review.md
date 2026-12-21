@@ -16,6 +16,8 @@ All syllabus topics map onto five course learning outcomes (CLOs) linking mathem
 
 The curriculum progresses from foundational neural networks (Week 1) to computer vision via CNNs, YOLO, and U-Net (Weeks 2–3), sequential modeling via RNNs/LSTMs/GRUs (Week 4), and Transformers and Vision Transformers (Weeks 5–7). It then transitions into generative modeling—VAEs, GANs, and diffusion models (Weeks 8–10)—before concluding with reinforcement learning, RLHF alignment, PEFT, RAG, and multi-agent orchestration (Weeks 11–12). Each week includes a PyTorch laboratory executed in Google Colab or virtual environments.
 
+![[dl_w13_curriculum_roadmap.webp]]
+
 > [!note] How to Use This Review
 > Each weekly summary below pairs three elements: the motivating **problem**, the **core mathematical and architectural machinery**, and the corresponding **PyTorch laboratory**.
 
@@ -244,6 +246,10 @@ Three properties summarize ViTs:
 2. **Abandoning Native Visual Biases:** Pure ViTs drop hardcoded locality and translation invariance, learning 2D spatial geometry entirely from data via global self-attention.
 3. **The Bias-versus-Scale Trade-Off:** Without spatial guardrails, pure ViTs underperform CNNs on small datasets, yet surpass CNNs when backed by massive pretraining datasets by relating distant image regions in a single global layer.
 
+![[dl_w13_scaling_bottlenecks.webp]]
+
+<video src="dl_w13_architecture_evolution_flow.webm" autoplay loop muted playsinline></video>
+
 ## Architectural Comparison Matrix
 
 | Attribute | CNNs | RNNs (LSTM / GRU) | Transformers | Vision Transformers (ViTs) |
@@ -261,6 +267,8 @@ Across CNNs $\to$ RNNs $\to$ Transformers $\to$ ViTs, **deep learning shifts fro
 > [!warning] Two Qualifications That Govern Real-World Architecture Choice
 > 1. **Data Volume Matters:** Low-bias architectures dominate only at large data scales; on small or medium datasets without massive pretraining, high-bias designs such as CNNs remain superior.
 > 2. **Hardware Shapes Winners:** Self-attention's advantage depends on massively parallel matrix hardware (modern GPU clusters) capable of exploiting wide parallel operations.
+
+![[dl_w13_inductive_bias_spectrum.webp]]
 
 > [!summary] Five Key Takeaways from the Architectural Arc
 > 1. **The Scaling Triumph:** Flexible attention models trained with large data and compute consistently surpass rigid domain-specific priors at scale.
@@ -339,6 +347,8 @@ Architectural remedies include **Wasserstein GANs (WGANs)** (replacing probabili
 
 Without an adversarial discriminator, training scales stably with zero mode collapse. However, while training parallelizes across random time steps $t$, inference requires chaining hundreds or thousands of sequential denoising steps (**sampling latency**). **Latent Diffusion Models (LDMs)** mitigate pixel-space cost by running iterative denoising inside a pretrained autoencoder's compressed latent space (often conditioned via text cross-attention), though multi-step inference remains substantially slower than single-pass VAE/GAN generation.
 
+![[dl_w13_generative_paradigms.webp]]
+
 ## Generative Model Comparison Matrix
 
 | Dimension | Classical Autoencoders | Variational Autoencoders (VAEs) | Generative Adversarial Networks (GANs) | Diffusion Models |
@@ -348,6 +358,8 @@ Without an adversarial discriminator, training scales stably with zero mode coll
 | **Training Loop Stability** | Highly stable (standard regression targets) | Highly stable (bounded by ELBO objective) | Highly unstable (prone to mode collapse and gradient failure) | Massively stable (scales reliably with predictive noise MSE loss) |
 | **Output Sample Quality** | Poor (heavily blurred or distorted on random sampling) | Low to moderate (tends to oversmooth high-frequency detail) | High fidelity (crisp, sharp images, but can lack diversity) | Excellent (state-of-the-art detail, realism, and diversity) |
 | **Inference Efficiency** | Fast (single forward pass through decoder) | Fast (single forward pass through decoder) | Fast (single forward pass through generator) | Slow (requires hundreds of sequential denoising passes) |
+
+![[dl_w13_generative_tradeoff_map.webp]]
 
 ## Reading the Landscape Forward
 

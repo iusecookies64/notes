@@ -102,6 +102,8 @@ Pure self-attention is **permutation-invariant**: permuting the $N$ patch tokens
 
 Unlike the fixed sinusoidal encodings of the 2017 NLP Transformer, $\mathbf{E}_{\text{pos}}$ is learned end-to-end via backpropagation. Although indexed as a flat 1D vector of length $N + 1$, optimization recovers 2D row, column, and proximity structure directly from data.
 
+<video src="dl_w07_patch_tokenization_flow.webm" autoplay loop muted playsinline></video>
+
 > [!note] Clarifying Patch Flattening and Token Interaction
 > ViT does not tokenize individual pixels or scan along $x$- and $y$-axes separately; each token is a flattened $P \times P$ patch vector, and all patch tokens interact simultaneously via global self-attention.
 
@@ -119,6 +121,8 @@ Unlike the fixed sinusoidal encodings of the 2017 NLP Transformer, $\mathbf{E}_{
    $$
    Unlike the 2017 Post-Norm Transformer (where $\operatorname{LN}$ followed residual addition), ViT uses **Pre-Norm** placement ($\operatorname{LN}$ prior to each sub-layer), preserving an unobstructed residual identity path that stabilizes deep encoder optimization.
 5. **MLP Classification Head:** Pass the final `[CLS]` state $\mathbf{z}_L^0 \in \mathbb{R}^D$ through $\operatorname{LN}$ and an MLP classification head (with standard activations such as ReLU, Leaky ReLU, Sigmoid, Tanh, or Softmax at output) trained end-to-end via backpropagation.
+
+![[dl_w07_vit_encoder_pipeline.webp]]
 
 > [!summary] Key Takeaways from Section 7.1
 > - **CNNs vs. ViTs:** CNNs leverage hard-coded spatial locality and translation equivariance for small-data efficiency; ViTs use global self-attention that scales superiorly beyond $100\text{M}$ images.
@@ -187,6 +191,8 @@ Because $\mathbf{Q}\mathbf{K}^\top$ has shape $N \times N$, both memory and comp
    $$
 3. Patchification reduces matrix size by $256^2 = 65{,}536\times$, yet moving from $224 \times 224$ ($38{,}416$ entries) to $512 \times 512$ ($1.05 \times 10^6$ entries) still scales cost by $>27\times$. Multi-megapixel medical or satellite images re-trigger the $\mathcal{O}(N^2)$ bottleneck, motivating linear sub-quadratic attention. $\blacksquare$
 
+![[dl_w07_attention_complexity_scaling.webp]]
+
 ### Exploiting Spatial Regularity: Foveal Vision and Window-Based Attention
 
 Natural images exhibit strong local spatial correlation. Analogous to **human foveal vision**—where the high-acuity retinal fovea inspects scenes via directed local fixations rather than resolving every detail globally at once—**window-based self-attention** restricts interaction locally:
@@ -206,6 +212,8 @@ Fixed non-overlapping windows prevent cross-boundary communication across depth.
 
 > [!note] Overloaded Term: "Shifted Window" vs. "Sliding Window"
 > A CNN *sliding window* evaluates overlapping receptive fields at every position *within* a single layer. Swin's *shifted window* uses **non-overlapping** partitions within each layer for hardware efficiency and shifts the partition *once between consecutive layers*.
+
+<video src="dl_w07_swin_shifted_windows.webm" autoplay loop muted playsinline></video>
 
 | Attention Pattern | Receptive Field (Single Layer) | Complexity w.r.t. $N$ | Cross-Region Communication | Primary Strength |
 | :--- | :--- | :--- | :--- | :--- |
@@ -284,6 +292,8 @@ Next, Section 7.3 benchmarks CNNs against ViTs across data regimes and examines 
 | **Long-Range Dependencies** | Requires stacking many layers; expensive and indirect | Direct global interaction from the very first layer |
 | **Robustness (Noise & Shifts)** | More sensitive to local perturbations and corruptions | **More robust** against noise, corruptions, and distribution shifts |
 | **Ideal Deployment Regime** | Edge devices, resource-constrained & small-data tasks | Large-scale recognition, transfer learning, foundation models |
+
+![[dl_w07_cnn_vs_vit_scaling.webp]]
 
 ### Hybrid Architectures: Combining Local Textures and Global Context
 
@@ -394,6 +404,8 @@ Static 2D ViTs omit temporal motion across frames. **ViViT (Video Vision Transfo
 
 - **3D Tubelets:** Extracts $t \times h \times w$ volumetric blocks spanning $t$ consecutive frames and linearly projects each tubelet into a $D$-dimensional embedding encoding appearance and short-term motion.
 - **Temporal Attention Blocks:** Models action evolution across frames for **activity recognition**. Because full all-to-all attention across all space-time tokens scales quadratically in their product, **factorizing** spatial and temporal attention keeps compute tractable.
+
+![[dl_w07_vivit_tubelet_tokenization.webp]]
 
 | Application Domain | Representative Tasks | Why Global Self-Attention Wins Over Local CNNs | Key Adaptations & Practical Considerations |
 | :--- | :--- | :--- | :--- |

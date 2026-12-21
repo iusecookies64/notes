@@ -106,6 +106,8 @@ $$
 
 Over columns $1$–$3$, the Frobenius inner product evaluates to $3(10\cdot 1 + 10\cdot 0 + 0\cdot (-1)) = +30$; shifting right to columns $2$–$4$ again yields $+30$; shifting to columns $3$–$5$ (all zeros) drops to $0$. Backpropagation learns such kernels automatically from data.
 
+<video src="dl_w02_conv_sliding_kernel.webm" autoplay loop muted playsinline></video>
+
 Importantly, **every convolutional filter always spans the entire depth $C_{\text{in}}$ of its input volume**: a $K \times K$ filter on a grayscale image has depth $1$, whereas on a $3$-channel RGB image it is a $K \times K \times 3$ block processing Red, Green, and Blue jointly at each spatial position.
 
 > [!note] Watch Out for an Overloaded Term: "Channel"
@@ -277,6 +279,8 @@ Every entry contributes equally to its regional summary. $\blacksquare$
 
 Cascading **Convolution $\to$ ReLU $\to$ Pooling** blocks performs progressive **downsampling**—shrinking $H$ and $W$ while typically expanding channel depth $C$. Early units have tiny receptive fields ($3 \times 3$ or $5 \times 5$) capturing edges, whereas by **layer 4**, repeated spatial pooling expands a single unit's receptive field to span roughly $64 \times 64$ raw pixels, enabling global object reasoning.
 
+<video src="dl_w02_pooling_receptive_field.webm" autoplay loop muted playsinline></video>
+
 Once this convolutional stack produces a compact 3D volume of semantic features, Section 2.2 shows how to map those features into class probabilities and reuse pretrained backbones via transfer learning.
 
 ---
@@ -360,6 +364,8 @@ Mechanically, transfer learning splits the pre-trained model at its backbone–h
 | :--- | :--- | :--- |
 | **Small Dataset** | **Feature Extraction:** Freeze the entire pre-trained base and train only the new classification head. Fast, compute-efficient, and minimizes overfitting risk. | **Selective Freezing (Partial Retraining):** Tricky regime—freeze only the earliest layers (which detect universal lines and basic edges) and retrain the deeper layers and new head on your domain. |
 | **Large Dataset** | **Fine-Tuning:** Unfreeze deeper (or all) base layers and gently retrain with a very small learning rate; ample data prevents overfitting and pushes accuracy to its maximum. | **Deep Fine-Tuning or Train from Scratch:** Fine-tune deeply across the network—or, if your dataset is truly massive and compute budget permits, train a model from scratch. |
+
+![[dl_w02_transfer_learning_matrix.webp]]
 
 ### Practical Industry Considerations and Beyond Vision
 
@@ -731,6 +737,8 @@ For **Block 1**: $(3^2 \cdot 3 + 1)\cdot 32 + 2\cdot 32 + (3^2 \cdot 32 + 1)\cdo
 
 The single dense layer `Linear(2048 → 256)` accounts for $524{,}544$ parameters—over $64\%$ of the entire $10$-class model.
 
+![[dl_w02_simple_cnn_architecture.webp]]
+
 ### Implementation and Regularisation Mechanics
 
 ```python
@@ -835,11 +843,9 @@ plt.ylabel("Test accuracy (%)"); plt.title("Accuracy on CIFAR-10 subset"); plt.y
 plt.show()
 ```
 
-> [!figure] Figure Placeholder: Training Loss Curve (`SimpleCNN` vs. `ResNet-18`)
-> Line plot (`700 × 400`) plotting epoch-by-epoch training cross-entropy loss over Epochs $1$–$5$: `CNN from scratch` (circle markers) declines gradually from $5.5191$ to $5.0665$, while `Transfer learning` (square markers) drops much more steeply from $5.8286$ down to $3.9792$, showing faster optimization of the linear head over pretrained representations.
+![[dl_w02_training_loss_curve.webp]]
 
-> [!figure] Figure Placeholder: Test Accuracy Comparison Bar Chart
-> Side-by-side bar chart (`500 × 400`, y-axis $0\%$–$100\%$) displaying test-set accuracy for `CNN from scratch` ($5.80\%$, blue `#4C72B0`) and `Transfer learning` ($5.00\%$, green `#55A868`)—immediately signaling visually that something went severely wrong in the executed data pipeline despite steadily falling training losses!
+![[dl_w02_test_accuracy_comparison.webp]]
 
 ### Diagnosing the Label-Column Misalignment in the S3 Run
 

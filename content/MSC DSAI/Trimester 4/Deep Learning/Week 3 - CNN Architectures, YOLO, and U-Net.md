@@ -104,6 +104,8 @@ Stacking plain convolutional layers past $\sim 20$ layers triggers **degradation
 
 **ResNet ($2015$)** resolved degradation via the **residual skip connection**, adding a direct identity shortcut across intermediate layers via **element-wise addition**: for block input $x$ and residual mapping $F(x)$, the block outputs $F(x) + x$. Driving extra layer weights toward zero trivially recovers the identity mapping, and differentiating $F(x) + x$ preserves a constant $+1$ gradient term along the shortcut, preventing vanishing gradients. ResNet scaled to **$152$ layers** and won ILSVRC $2015$ with a **$3.57\%$ top-5 error**.
 
+<video src="dl_w03_residual_gradient_flow.webm" autoplay loop muted playsinline></video>
+
 ### DenseNet: Dense Feature Reuse and Transition Layers
 
 **DenseNet** (Huang et al.) demonstrates that **"skip connection"** is an overloaded term: unlike ResNet's short-range *element-wise addition*, DenseNet uses *channel concatenation* across an entire **dense block**. Every layer in an $L$-layer dense block receives concatenated feature maps from all preceding layers and passes its outputs to all subsequent layers, yielding:
@@ -119,6 +121,8 @@ Each layer contributes **$k$** new feature maps, where **$k$** is the **growth r
 3. **$2 \times 2$ Average Pooling** (halving spatial $H$ and $W$)
 
 Standard variants include **DenseNet-121, 169, 201, and 264**. (A third distinct meaning of "skip connection"—encoder-to-decoder concatenation—appears in U-Net in Section 3.5.)
+
+![[dl_w03_inception_and_skips.webp]]
 
 ### EfficientNet and Compound Scaling
 
@@ -363,6 +367,8 @@ A single forward pass often yields multiple overlapping candidate boxes around t
 
 For example, given `car` proposals with confidences $0.92, 0.81, 0.65$ around one vehicle and $0.88$ around a separate vehicle ($\text{IoU} = 0$ with the first), NMS locks in $0.92$, suppresses $0.81$ and $0.65$ ($\text{IoU} > 0.5$), and retains $0.88$ on the next iteration.
 
+<video src="dl_w03_yolo_grid_nms.webm" autoplay loop muted playsinline></video>
+
 ## Architectural Trade-Offs, Limitations, and Evolution
 
 ### Speed-Resolution Trade-Offs and Core Structural Limitations
@@ -441,6 +447,8 @@ Sweeping the **confidence threshold** from $1.0$ down to $0.0$ at a fixed IoU th
 
 1. **$\text{mAP}_{50}$ (mAP@50):** Evaluates mAP at a single lenient threshold $\tau = 0.50$, measuring detection and coarse localization.
 2. **$\text{mAP}_{50\text{--}95}$ (mAP@50:95):** Averages mAP across thresholds from $\tau = 0.50$ to $\tau = 0.95$ (typically in steps of $0.05$), demanding tight bounding-box localization.
+
+![[dl_w03_iou_map_eval.webp]]
 
 ## Production Deployment Loop and Real-World Applications
 
@@ -534,6 +542,8 @@ Concatenation fuses deep semantic context from the decoder with uncorrupted spat
 - **ResNet:** Short-range **element-wise addition** ($F(x) + x$) for gradient preservation.
 - **DenseNet:** Intra-block **channel concatenation** across all preceding layers for feature reuse.
 - **U-Net:** Long-range encoder-to-decoder **copy-and-concatenate** (with cropping) for spatial boundary recovery.
+
+![[dl_w03_unet_architecture.webp]]
 
 > [!note] Encoder-Decoder Paradigm Beyond Vision
 > U-Net instantiates the general **encoder-decoder** pattern in space (compressing 2D pixels into latent feature maps and expanding back to pixel masks). In sequence modeling (Week 4) and Transformers (Week 5), the same pattern operates over time, compressing source token sequences into context representations and decoding target sequences.
@@ -745,6 +755,8 @@ for name, model, out in [("AlexNet", alexnet, out_alex), ("VGG16", vgg16, out_vg
 
 > [!note] Why Fully Connected Layers Dominate Classic CNN Memory
 > Despite $13$ convolutional layers, **$74.3\%$ of VGG16's $138.4\text{M}$ parameters** sit in `FC1` ($25{,}088 \to 4{,}096$), and all three FC layers comprise nearly $90\%$ of total weights; similarly, `FC1` consumes $60.5\%$ of AlexNet's weights. Later backbones like ResNet eliminated this bottleneck using **Global Average Pooling (GAP)**, averaging each $512$-channel spatial map to a scalar so a single linear head requires only $512 \times 1{,}000 \approx 0.5\text{M}$ weights.
+
+![[dl_w03_alexnet_vgg_params.webp]]
 
 ## Sanity-Training Pipeline on Streamed Cloud Data
 

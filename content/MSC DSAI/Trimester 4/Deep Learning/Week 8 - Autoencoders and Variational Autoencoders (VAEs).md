@@ -20,7 +20,7 @@ Examples include Support Vector Machines (SVMs), Logistic Regression, and standa
 
 Geometrically, a generative model constructs a **probability landscape** over the input space, assigning high density to valid data configurations and near-zero density to unstructured noise, enabling direct sampling of novel instances. Moreover, generative models strictly subsume discriminative models: knowing $P(X, Y)$ (or $P(X \mid Y)$ and $P(Y)$) yields $P(Y \mid X) = P(X, Y) / P(X)$ via Bayes' rule.
 
-> [!figure] Figure Placeholder: Figure 8.1 - Contrast between a discriminative model learning a rigid decision boundary separating classes and a generative model learning a continuous probability landscape over the data distribution.
+![[dl_w08_discriminative_vs_generative.webp]]
 
 | Dimension | Discriminative Models | Generative Models |
 | :--- | :--- | :--- |
@@ -67,7 +67,7 @@ Because the raw input $x$ acts as its own target without external labels, traini
 
 *(Terminology note: unlike Week 3's **U-Net**, which maps images to segmentation masks with skip connections bypassing the middle, or Weeks 4–5's **Seq2Seq/Transformer**, which translates between distinct sequences, an autoencoder maps $x \to \hat{x}$ in the same domain and forbids bypass skip connections so all information must pass through $z$.)*
 
-> [!figure] Figure Placeholder: Figure 8.2 - Standard autoencoder pipeline showing input $x$ entering the encoder, passing through the narrow latent bottleneck $z$, expanding through the decoder to $\hat{x}$, and feeding back via reconstruction loss.
+![[dl_w08_autoencoder_pipeline.webp]]
 
 ### The Encoder
 
@@ -92,7 +92,7 @@ The **bottleneck** is the narrowest hidden layer, satisfying $\dim(z) < \dim(x)$
 
 Because every reconstruction cue must traverse $z$, the bottleneck is the most **information-dense layer** in the model.
 
-> [!figure] Figure Placeholder: Figure 8.3 - Layer-width profile of an autoencoder highlighting the bottleneck as the narrowest, most information-dense layer between encoder and decoder.
+![[dl_w08_bottleneck_width_profile.webp]]
 
 ### The Decoder
 
@@ -145,7 +145,7 @@ A **sparse autoencoder** allows wide or overcomplete hidden layers while constra
 
 An **$L_1$ penalty** ($\lambda \sum_j |h_j|$) drives unneeded activations to zero, while a **KL divergence penalty** constrains each neuron's batch-averaged firing rate toward a low target (e.g., $0.05$). This sparsity pressure induces selective, disentangled features suitable for feature extraction and inherently sparse domains.
 
-> [!figure] Figure Placeholder: Figure 8.4 - Overcomplete sparse autoencoder hidden layer illustrating only a small fraction of units firing for a given input under a sparsity penalty.
+![[dl_w08_sparse_autoencoder.webp]]
 
 ### Denoising Autoencoders (DAEs)
 
@@ -180,7 +180,7 @@ the competing objectives induce **manifold invariance**:
 - **Locally flat off the manifold:** Minimizing $\|J_f(x)\|_F^2$ contracts perturbations orthogonal to the data manifold (noise, sensor jitter) so perturbed inputs map to nearly identical codes $h$.
 - **Sensitive along the manifold:** $\mathcal{L}_{\text{recon}}$ prevents trivial collapse ($J_f(x) = 0$) by requiring distinct valid inputs along the data manifold to remain separable in $h$.
 
-> [!figure] Figure Placeholder: Figure 8.5 - Contractive autoencoder geometry showing large off-manifold perturbations mapping to nearly identical latent codes while movement along the data manifold preserves distinct encodings.
+![[dl_w08_contractive_manifold_geometry.webp]]
 
 ### Comparison of Autoencoder Variants
 
@@ -201,7 +201,7 @@ Deterministic autoencoders map each input $x$ to a single fixed coordinate $z = 
 2. **No continuous manifold (unstructured gaps):** Random sampling or linear traversal across voids produces unrealistic noise or artifacts.
 3. **Unsuitability for dense generation:** Dense, complex data distributions cannot tolerate unmodeled voids.
 
-> [!figure] Figure Placeholder: Figure 8.6 - Contrast between a standard autoencoder's sparse latent space (isolated clusters separated by meaningless voids) and a VAE's continuous, overlapping latent space.
+<video src="dl_w08_ae_vs_vae_latent_space.webm" autoplay loop muted playsinline></video>
 
 ### Probabilistic Architecture: Recognition and Generative Models
 
@@ -245,7 +245,7 @@ $$
 
 and an affine transform of a Gaussian remains Gaussian. Treating $\epsilon$ as an external input renders $z$ deterministic and differentiable in $\mu$ and $\sigma$ ($\frac{\partial z}{\partial \mu} = 1$, $\frac{\partial z}{\partial \sigma} = \epsilon$), restoring **end-to-end backpropagation** to the encoder.
 
-> [!figure] Figure Placeholder: Figure 8.7 - Computational graph comparison before and after the reparameterization trick: a blocked stochastic node $z \sim \mathcal{N}(\mu, \sigma^2)$ (left) versus externalized noise $\epsilon \sim \mathcal{N}(0, I)$ allowing unobstructed gradient flow through $\mu$ and $\sigma$ (right).
+<video src="dl_w08_reparameterization_trick.webm" autoplay loop muted playsinline></video>
 
 > [!summary] Section 8.2 Takeaways
 > - **Autoencoder Variants:** Sparse AEs penalize hidden activations ($\Omega(h)$); DAEs reconstruct clean targets from corrupted inputs $C(\tilde{x} \mid x)$; CAEs penalize $\|J_f(x)\|_F^2$ for manifold invariance.
@@ -364,7 +364,7 @@ Valid traversal requires **manifold smoothness**: small steps in $z$ must yield 
 
 Because $p(z) = \mathcal{N}(0, I)$ has an **isotropic** (diagonal) covariance matrix $I$, pushing $q(z \mid x)$ toward $\mathcal{N}(0, I)$ encourages statistically independent latent coordinates. **$\beta$-VAEs** amplify this pressure by weighting the KL term with $\beta > 1$ ($-\mathbb{E}_{q(z \mid x)}[\log p(x \mid z)] + \beta\, D_{\text{KL}}(q(z \mid x) \,\|\, p(z))$), isolating single generative factors at the trade-off of slightly softer reconstructions.
 
-> [!figure] Figure Placeholder: Figure 8.8 - Comparison of an entangled latent space (left, where varying one coordinate changes multiple attributes simultaneously) and a disentangled latent space (right, where each coordinate controls a single independent factor).
+![[dl_w08_entangled_vs_disentangled.webp]]
 
 Disentanglement provides three advantages:
 1. **Controllability:** Individual attributes (age, lighting, pose) can be edited independently.
@@ -394,7 +394,7 @@ Selection depends on **data density** and **tolerance for latent-space voids**:
 2. **Data Augmentation:** Sampling and perturbing latent codes generates synthetic examples to address scarce or imbalanced datasets across image, text, and tabular domains.
 3. **Generative Art:** Prior sampling and smooth latent interpolation support creative synthesis.
 
-> [!figure] Figure Placeholder: Figure 8.9 - Latent arithmetic in a VAE latent space illustrating smooth feature manipulation (such as adding a smile, altering lighting, and blending identities).
+![[dl_w08_latent_arithmetic.webp]]
 
 ## Drug Discovery
 
@@ -404,7 +404,7 @@ Molecules are **discrete chemical graphs**, making combinatorial wet-lab search 
 2. **Property Optimization:** Couple the latent space with a property predictor to optimize along smooth gradients for solubility or target binding affinity before decoding back to valid molecular graphs.
 3. **Accelerated Screening:** Generate thousands of candidate molecules ***in silico*** (via computer simulation) to prioritize compounds prior to physical wet-lab synthesis.
 
-> [!figure] Figure Placeholder: Figure 8.10 - Three-stage molecular latent space map for drug discovery: neighborhood exploration around active molecules, property optimization, and accelerated in-silico screening.
+![[dl_w08_drug_discovery_latent_map.webp]]
 
 ## Anomaly Detection
 
@@ -415,7 +415,7 @@ Supervised classifiers struggle when anomalous events (zero-day fraud, rare defe
 
 Because the bottleneck and prior allocate capacity strictly to normal patterns, an unfamiliar anomaly projects onto the closest normal template, creating a sharp spike in reconstruction error $\|x - \hat{x}\|$.
 
-> [!figure] Figure Placeholder: Figure 8.11 - Reconstruction loss chart contrasting low reconstruction error for normal data against high reconstruction error spikes flagging anomalous inputs.
+![[dl_w08_anomaly_detection_loss.webp]]
 
 Applications include:
 1. **Fraud Detection:** Modeling legitimate transaction profiles to flag high-error anomalous transactions.

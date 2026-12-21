@@ -117,6 +117,8 @@ $$
 
 By reusing cached forward-pass activations and sharing upstream partial derivatives across branches, backpropagation computes $\nabla_{\theta}\mathcal{L}$ for all $P$ parameters in a single backward pass ($O(P)$ cost rather than $O(P^2)$ from finite-difference perturbations). Once $\nabla_{\theta}\mathcal{L}$ is computed, an update rule translates gradients into parameter steps.
 
+<video src="dl_w01_backprop_flow.webm" autoplay loop muted playsinline></video>
+
 ## Gradient Descent and the Loss Landscape
 
 Evaluating $\mathcal{L}(\theta)$ over parameter space defines a high-dimensional surface known as the **loss landscape**, where parameter vectors form horizontal coordinates and loss values form elevation. Because $\nabla_{\theta}\mathcal{L}$ points in the direction of steepest ascent, **gradient descent** steps in the opposite direction:
@@ -161,6 +163,8 @@ Without non-linear activation functions between layers, any composition of linea
 Two properties clarify the table:
 - **Zero-Centering ($\tanh(z) = \frac{e^z - e^{-z}}{e^z + e^{-z}}$):** Strictly positive sigmoid outputs force all weight updates into the same layer to share identical signs, inducing inefficient zigzagging optimization trajectories; zero-centered $\tanh$ outputs mitigate this bias, though $\tanh$ still saturates at $\pm 1$.
 - **Dead Neurons:** Because $\text{ReLU}(z) = 0$ and $\text{ReLU}'(z) = 0$ for $z \le 0$, a large step pushing a unit's pre-activation negative across all training samples zeroes out its gradients permanently. Replacing ReLU with **Leaky ReLU** (slope $\alpha z$ for $z < 0$, e.g., $\alpha = 0.01$) or **ELU** (Exponential Linear Unit, smooth negative exponential tail) preserves non-zero gradients for negative inputs.
+
+![[dl_w01_activations_gradients.webp]]
 
 High representational capacity, however, creates the risk of fitting training noise rather than true data structure.
 
@@ -247,6 +251,8 @@ Modern optimizers incorporate gradient history and per-parameter scaling:
 | **RMSProp** | Scales each parameter's LR by running average of squared gradients | Prevents overcorrection along steep axes | Non-stationary tasks (e.g., RNNs) |
 | **Adam** | Combines momentum with RMSProp-style per-parameter adaptation | Fast, stable convergence with minimal manual tuning | Default go-to optimizer for most deep learning workloads |
 
+<video src="dl_w01_optimizer_ravine.webm" autoplay loop muted playsinline></video>
+
 Because every optimizer descends the surface induced by the objective, we next examine how loss and cost functions define that terrain.
 
 ## Loss Functions vs. Cost Functions
@@ -298,6 +304,8 @@ Objective selection depends on task type—continuous **regression** versus disc
 | **Cross-Entropy** | Binary / multi-class classification | Negative log-likelihood ($-\log p_{\text{true}}$) with Sigmoid / Softmax | Standard classification; severely penalizes confident mistakes |
 | **Focal Loss** | Imbalanced classification | Dynamically down-weights easy examples | Rare-event / imbalanced classes (e.g., rare disease detection) |
 | **KL Divergence** | Distribution matching | Divergence between continuous distributions | Generative models (VAEs) and knowledge distillation |
+
+![[dl_w01_loss_functions_comparison.webp]]
 
 ### A Four-Step Framework for Selecting a Loss Function
 
@@ -453,6 +461,8 @@ where the first ratio reflects compute-limited time and the second reflects band
 
 > [!warning] Peak TFLOPs Can Be Deceptive
 > Advertised peak TFLOPs represent only the horizontal Roofline ceiling. Without sufficient cache/register data reuse, runtime remains bottlenecked at $\frac{\text{Total Data Movement}}{\text{Peak Bandwidth}}$ regardless of raw arithmetic capacity.
+
+![[dl_w01_roofline_model.webp]]
 
 ## Hardware Acceleration and Software Optimization Strategies
 
@@ -762,7 +772,7 @@ plt.grid(True)
 plt.show()
 ```
 
-> [!figure] Figure Placeholder: Optimizer Convergence Comparison - Training loss trajectories over 50 epochs for SGD, Adam, and RMSprop at learning rate 0.001
+![[dl_w01_optimizer_convergence.webp]]
 
 - **SGD ($0.7178$ loss, $30.63\%$ accuracy):** Without momentum or adaptive scaling, $\eta = 0.001$ over $50$ steps stalls near the uniform-guessing binary cross-entropy baseline ($-\ln(0.50) = \ln 2 \approx 0.693$).
 - **Adam ($0.5452$ loss, $73.42\%$ accuracy):** Escapes the initial plateau via adaptive moment estimates, converging more conservatively than RMSprop within $50$ full-batch steps.

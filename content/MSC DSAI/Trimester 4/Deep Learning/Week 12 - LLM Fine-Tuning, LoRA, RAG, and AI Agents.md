@@ -85,6 +85,8 @@ LoRA is grounded in an empirical optimization observation: **the weight updates 
 
 For an input $x \in \mathbb{R}^{M}$ ($M$ input dimension, $N$ output dimension), the frozen upper path computes $W_0 x \in \mathbb{R}^{N}$. In the trainable bypass branch, $A \in \mathbb{R}^{r \times M}$ projects $x$ to a bottleneck vector $Ax \in \mathbb{R}^{r}$, and $B \in \mathbb{R}^{N \times r}$ projects back to $B(Ax) \in \mathbb{R}^{N}$, which sums element-wise with $W_0 x$. Since $\operatorname{rank}(BA) \le r$ and $r \ll \min(N, M)$, the update $\Delta W = BA$ is guaranteed to be low-rank.
 
+<video src="dl_w12_lora_bypass_animation.webm" autoplay loop muted playsinline></video>
+
 Comparing trainable parameter counts before and after factorization gives:
 
 $$
@@ -167,6 +169,8 @@ At $70\text{B}$-parameter scale, full parameter fine-tuning—storing weights, g
 > [!warning] Expressiveness Caveat
 > Prompt tuning and prefix tuning avoid adapter overhead entirely, but both are significantly less expressive than adapter-based and reparameterization methods (such as LoRA) on complex downstream tasks. They are best suited to ultra-lightweight tasks under severe memory constraints and low task complexity.
 
+![[dl_w12_peft_taxonomy_geometry.webp]]
+
 ## QLoRA: Quantized Low-Rank Adaptation
 
 When a task requires LoRA's expressiveness on a $70\text{B}+$ model within single-GPU VRAM limits, the frozen $16$-bit backbone becomes the binding bottleneck. **QLoRA** resolves this via $4$-bit storage quantization paired with $16$-bit computation.
@@ -185,6 +189,8 @@ At $70\text{B}$ scale, storing frozen weights at $4\text{ bits}$ ($0.5\text{ byt
 | :--- | :---: | :--- |
 | **Full Parameter Fine-Tuning** | $\sim 840\text{ GB}$ | Multi-node enterprise GPU clusters |
 | **QLoRA ($4$-bit `NF4` Base + $16$-bit Adapters)** | $\sim 46\text{ GB}$ | $>10\times$ reduction; feasible on single-GPU setups and high-end consumer GPUs (e.g., RTX 4090) |
+
+![[dl_w12_memory_wall_qlora.webp]]
 
 ### Decision Matrix: Selecting a PEFT Strategy
 
@@ -298,6 +304,8 @@ Two configuration parameters directly govern RAG quality:
 - **Top-$k$ (`k=4`):** Controls the number of retrieved passages. Too small risks omitting critical facts; too large injects distractors and consumes context budget.
 - **Temperature (`temperature=0`):** Scales logits inside softmax prior to sampling. Setting `temperature=0` enforces deterministic greedy decoding, eliminating sampling variance for factual QA.
 
+![[dl_w12_rag_pipeline.webp]]
+
 > [!example] Example: LangChain Online Retrieval QA Chain (Refund Policy Query)
 > Assemble a source-grounded LangChain online QA pipeline that retrieves the top $k = 4$ chunks from an existing Chroma vector store, enforces deterministic generation (`temperature=0`), returns source documents for auditability, and answers a query about a refund policy.
 
@@ -365,6 +373,8 @@ An agent executes a continuous four-stage cycle rather than a one-shot completio
 4. **Refine:** Evaluate the returned observation; if incomplete or erroneous, revise arguments or strategy and iterate until the objective is met or the step budget expires.
 
 For example, given *"What should I wear in Tokyo today?"*, the agent **Observes** the query, **Reasons** that live weather is absent from frozen weights, **Acts** by calling `get_weather(location='Tokyo')`, receives `"Sunny, 22°C"`, and **Refines** by verifying the retrieved observation (or retrying with corrected arguments on error) before emitting a grounded recommendation. Production reliability depends primarily on loop robustness and clean tool contracts rather than single-turn model benchmarks.
+
+<video src="dl_w12_react_agent_loop.webm" autoplay loop muted playsinline></video>
 
 ### Enterprise Agent Engineering: Google Agent Development Kit (ADK) for Java
 
@@ -456,6 +466,8 @@ Concretely: **Prompt Chaining** executes a deterministic pipeline (e.g., draft $
 
 > [!warning] Start Simple and Escalate Deliberately
 > Always adopt the simplest coordination pattern that satisfies task requirements—starting with **prompt chaining** before escalating to **orchestrator–workers**. Each added agent expands failure modes, latency, observability needs, and debugging complexity.
+
+![[dl_w12_agentic_rag_and_mas.webp]]
 
 ### Technical Infrastructure and Interoperability Protocols
 

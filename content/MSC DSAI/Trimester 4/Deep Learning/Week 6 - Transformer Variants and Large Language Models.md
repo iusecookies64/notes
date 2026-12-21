@@ -61,6 +61,8 @@ Models such as **T5** and **BART** exemplify this paradigm for machine translati
 | **Decoder-Only** | Causally masked (unidirectional) self-attention | Yes (pure next-token loop) | Chat, open-ended text generation, creative writing, code synthesis | GPT family, Llama, Claude |
 | **Encoder-Decoder** | Bidirectional encoder self-attention + causal decoder self-attention + cross-attention | Yes (conditioned on encoded source) | Machine translation, document summarization, reference-based question answering | T5, BART |
 
+![[dl_w06_transformer_variants_masks.webp]]
+
 Practical architecture selection follows three criteria:
 
 1. **Match attention flow to task structure:** Use bidirectional encoder-only models for comprehension, tagging, and classification; causal decoder-only models for open-ended generation and general LLM workflows; and encoder-decoder models for structured source-to-target transduction.
@@ -165,6 +167,8 @@ While inference is sequential because future predictions do not yet exist, train
 
 Here $i \in \{1, \dots, T\}$ indexes the query position, $j \in \{1, \dots, T\}$ indexes the key position, and $k$ sums over all candidate keys in row $i$. For a $T = 3$ sequence (`"The"`, `"cat"`, `"sat"`), row $1$ has mask $[0, -\infty, -\infty]$ (attends only to `"The"`), row $2$ has $[0, 0, -\infty]$ (attends to `"The"`, `"cat"`), and row $3$ has $[0, 0, 0]$ (attends to all three). Thus, parallel GPU training preserves strict left-to-right causality.
 
+<video src="dl_w06_autoregressive_causal_mask.webm" autoplay loop muted playsinline></video>
+
 ### End-to-End Data Flow in a GPT-Style Decoder
 
 1. **Tokenization:** Raw text is segmented into discrete integer token IDs.
@@ -203,6 +207,8 @@ Because frontier pre-training runs incur massive compute budgets, empirical **Ne
 > DeepMind's **Chinchilla** study established that scaling parameter count $N$ alone produces severely undertrained models that waste compute. To achieve **compute-optimal** performance for a fixed budget $C$, training data volume $D$ must scale in direct proportion to parameter count $N$.
 
 A power law $L \propto X^{-\alpha}$ ($\alpha > 0$) yields a linear log-log relation $\log L = -\alpha \log X + \text{const}$ across orders of magnitude, enabling labs to extrapolate full-scale test loss from small pilot runs. In $C \approx 6ND$, $C$ is total compute in **FLOPs** (floating-point operations), $N$ is total trainable parameters, $D$ is training tokens, and the factor $6$ reflects roughly $2$ FLOPs per parameter per token in the forward pass (multiply-accumulate) plus $4$ FLOPs during backpropagation (activation and weight gradients). **Compute-optimal** training minimizes loss under a fixed budget $C$: Chinchilla demonstrated that smaller models trained on proportionally larger token budgets $D$ outperform oversized, data-starved models while also reducing inference cost.
+
+![[dl_w06_scaling_laws_chinchilla.webp]]
 
 ### Emergent Abilities and the Measurement Debate
 
@@ -262,6 +268,8 @@ Modern GPUs separate memory into two tiers: large, slower off-chip **High Bandwi
 2. **Recomputation:** Rather than storing the $T \times T$ attention matrix for backpropagation, FlashAttention stores only small block-level softmax normalization scalars and recomputes each attention tile on the fly inside SRAM during the backward pass.
 
 This trades cheap, otherwise-idle arithmetic recomputation to slash slow HBM I/O, achieving substantial wall-clock speedups and $O(T)$ attention memory with zero approximation error.
+
+<video src="dl_w06_flashattention_tiling.webm" autoplay loop muted playsinline></video>
 
 ### Sparse Attention: DSA and NSA
 
@@ -434,6 +442,8 @@ A **static pool size $k$** adapts poorly to varying model entropy:
 > Probabilities outside $V^{(p)}$ are zeroed out, the remaining probabilities inside $V^{(p)}$ are renormalized, and the next token is sampled from $V^{(p)}$.
 
 With $p = 0.90$, if the top token holds $92\%$ mass, $V^{(0.90)}$ shrinks to $1$ token; if probability is spread across many valid options, $V^{(0.90)}$ expands dynamically (e.g., to $35$ tokens). This adaptive filtering makes Top-$p$ the standard default for generative text.
+
+![[dl_w06_decoding_strategies.webp]]
 
 ## Aligning Decoding Parameters to Downstream Tasks
 
@@ -736,6 +746,8 @@ print("Fine-tuning finished successfully!")
 | **3 / 3** | $0.7139$ | $0.6495$ | $0.6817$ |
 
 Epoch $1$ averages $0.7063$, near the binary random-chance cross-entropy baseline $-\ln(0.5) = \ln 2 \approx 0.693$. Average loss decreases to $0.6631$ in Epoch $2$ before rebounding to $0.6817$ in Epoch $3$—indicating that **stopping at Epoch 2** avoids compute waste or weight degradation (with noisy per-step behavior expected given $4$ samples and $5$ warmup steps out of $6$ total steps).
+
+![[dl_w06_distilbert_finetuning_results.webp]]
 
 ## Inference Verification and Practical Takeaways
 

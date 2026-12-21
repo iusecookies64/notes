@@ -16,7 +16,7 @@ Whereas supervised and generative learning model static data distributions, **Re
 > 2. The **environment** (all dynamics outside the agent's direct control) receives $a_t$ and returns a scalar **reward** $r_t$ and the **next state** $s_{t+1}$.
 > 3. The agent updates its decision-making parameters from the transition $(s_t, a_t, r_t, s_{t+1})$.
 
-> [!figure] Figure Placeholder: Figure 11.1 - Clockwise agent–environment interaction loop showing action $a_t$ leaving the agent into the environment and reward $r_t$ together with next state $s_{t+1}$ returning across the agent–environment boundary.
+![[dl_w11_agent_env_loop.webp]]
 
 A complete interaction sequence from initial state to termination is an **episode** (or **trajectory**). The **agent–environment boundary** is a modeling boundary defined by control: everything not directly controlled by the agent (physics, rules, sensor noise, actuators, and other agents/opponents) belongs to the environment. Only actions cross outward, and states/observations plus rewards return inward.
 
@@ -29,7 +29,7 @@ A complete interaction sequence from initial state to termination is an **episod
 > - A **state** $s$ is the complete, true environment configuration (**fully observable**, where $o_t = s_t$, e.g., complete chess board positions).
 > - An **observation** $o$ is a partial, filtered, or noisy view of the underlying state (**partially observable**, e.g., a camera-limited robot field of view).
 
-> [!figure] Figure Placeholder: Figure 11.2 - Comparison of a fully observable board (complete state $s$ visible) versus a partially observable board (only squares within a camera cone reach the agent as observation $o$, with remaining squares hidden).
+![[dl_w11_state_vs_observation.webp]]
 
 Partially observable settings form a **Partially Observable MDP (POMDP)**, where optimal decision-making requires inferring hidden state from history (e.g., frame stacking or recurrent hidden states $h_t$).
 
@@ -93,7 +93,7 @@ Three consequences follow: (1) **computational simplicity** (no growing history 
 
 MDPs model nondeterminism via **stochastic transitions** $T(s, a, s')$ satisfying $\sum_{s' \in S} T(s, a, s') = 1$ for every $(s, a)$.
 
-> [!figure] Figure Placeholder: Figure 11.3 - Stochastic transition fan showing a single state–action pair $(s, a)$ branching into multiple possible successor states $s'$, each weighted by its transition probability $T(s, a, s')$.
+![[dl_w11_stochastic_transitions.webp]]
 
 Because identical actions can yield different outcomes, open-loop action scripts fail; agents must learn reactive closed-loop **policies** conditioned on observed realized states $s'$.
 
@@ -109,7 +109,7 @@ Tasks are either **episodic** (terminating at finite horizon $T$) or **continuin
 
 Discounting reshapes the effective planning horizon: for a $+10$ reward arriving $4$ steps ahead ($k = 3$, weight $\gamma^3$), a myopic $\gamma = 0.25$ discounts it to $10 \times 0.25^3 \approx 0.156$, whereas a far-sighted $\gamma = 0.95$ retains $10 \times 0.95^3 \approx 8.57$. Thus $\gamma$ alters which policy is optimal.
 
-> [!figure] Figure Placeholder: Figure 11.4 - Illustrative comparison of exponential discount weights $\gamma^k$ over future steps for a myopic agent ($\gamma = 0.25$, rapid collapse) versus a far-sighted agent ($\gamma = 0.95$, slow decay).
+![[dl_w11_discount_weights.webp]]
 
 ### Policies, Optimal Policies, and Planning vs. Reflex Agents
 
@@ -170,7 +170,7 @@ Taking expectations gives the **Bellman expectation equation**:
 
 For example, if $r = 1$ and $s'$ has $V(s') = 10$ with $\gamma = 0.9$, then $V(s) = 1 + 0.9 \times 10 = 10$ locally without further rollouts. This self-consistency is visualized via a **Bellman backup diagram**:
 
-> [!figure] Figure Placeholder: Figure 11.5 - Bellman backup diagram: read top-down from current state $s$ through available actions $a$ to stochastic successor states $s'$; read bottom-up along the backup arrow as value estimates from $s'$ propagate backward to update $V(s)$.
+<video src="dl_w11_bellman_backup.webm" autoplay loop muted playsinline></video>
 
 ### Optimal Policies and Optimal Value Functions
 
@@ -217,7 +217,7 @@ Tabular Q-learning fails when $|S|$ is continuous or high-dimensional (e.g., raw
 | **Hidden Layers** | Convolutional layers (for visual inputs) followed by fully connected layers | Extracts hierarchical features so similar states share representations and **generalize** |
 | **Output Layer** | Outputs one scalar Q-value estimate per discrete action | Scores every action in a single forward pass for fast $\arg\max$ selection |
 
-> [!figure] Figure Placeholder: Figure 11.6 - Deep Q-Network architecture showing a state input (raw pixels or state vector) passing through convolutional and fully connected hidden layers to emit one Q-value per discrete action simultaneously.
+![[dl_w11_dqn_architecture.webp]]
 
 Weights $\theta$ are trained via gradient descent on MSE or Smooth L1 (Huber) loss between $Q(s, a; \theta)$ and Bellman targets $y$.
 
@@ -230,7 +230,7 @@ Naive neural Q-learning diverges due to (1) temporally correlated sequential dat
 > [!abstract] Definition: Experience Replay Buffer
 > An **experience replay buffer** is a fixed-capacity circular queue (size $N$) storing transition tuples $(s, a, r, s')$ (and terminal flags). Training samples **random mini-batches** uniformly from the buffer.
 
-> [!figure] Figure Placeholder: Figure 11.7 - Fixed-capacity circular replay buffer storing historical transitions $(s, a, r, s')$, from which randomly shuffled mini-batches spanning diverse time steps are sampled for gradient descent.
+![[dl_w11_experience_replay.webp]]
 
 Random replay **decorrelates** batches across episodes and improves **data efficiency** by reusing transitions. This remains mathematically valid because Q-learning is **off-policy**.
 
@@ -243,7 +243,7 @@ Random replay **decorrelates** batches across episodes and improves **data effic
 > $$
 > Target weights $\theta^-$ are synchronized from $\theta$ ($\theta^- \leftarrow \theta$) every $C$ updates (e.g., $C = 1{,}000$ steps).
 
-> [!figure] Figure Placeholder: Figure 11.8 - Dual-network DQN training flow: the online Q-network produces predictions $Q(s, a; \theta)$, the periodically frozen target network produces stationary targets $r + \gamma \max_{a'} Q(s', a'; \theta^-)$, and the loss between them updates only $\theta$.
+![[dl_w11_dqn_target_network.webp]]
 
 > [!summary] Key Takeaways from Section 11.2
 > - $V^\pi(s)$ and $Q^\pi(s, a)$ obey the Bellman recursion $V(s) = \mathbb{E}[R + \gamma V(s')]$; DP solves known MDPs via Value/Policy Iteration.
@@ -264,7 +264,7 @@ Value-based $\arg\max_a Q(s, a; \theta)$ methods struggle with **continuous acti
 
 We parameterize a differentiable policy $\pi_\theta(a \mid s)$ (e.g., softmax logits for discrete actions, or Gaussian mean/std for continuous vectors), define expected return $J(\theta)$, and perform **gradient ascent** $\theta \leftarrow \theta + \alpha \nabla_\theta J(\theta)$ to increase the probability of high-return actions and suppress low-return actions.
 
-> [!figure] Figure Placeholder: Figure 11.9 - Illustrative expected return surface $J(\theta)$ showing policy parameter $\theta$ climbing uphill via gradient ascent updates toward higher-return policies.
+![[dl_w11_policy_gradient_ascent.webp]]
 
 ### The REINFORCE Algorithm (Monte Carlo Policy Gradient)
 
@@ -327,7 +327,7 @@ Vanilla REINFORCE suffers from (1) **high Monte Carlo variance** and (2) **sever
 - **Actor ($\pi_\theta(a \mid s)$):** Updates policy parameters $\theta$ using centered advantage signals.
 - **Critic ($V_w(s)$):** Estimates state values via TD bootstrapping from transitions $(s, r, s')$ to supply low-variance advantage estimates.
 
-> [!figure] Figure Placeholder: Figure 11.10 - Actor–Critic feedback loop: the Actor $\pi_\theta(a \mid s)$ selects action $a$, the environment returns next state $s'$ and reward $r$, the Critic $V_w(s)$ updates its value estimate and computes advantage $A(s, a)$, which flows back to guide the Actor's update.
+<video src="dl_w11_actor_critic_loop.webm" autoplay loop muted playsinline></video>
 
 ### Advantage Actor-Critic (A2C)
 
@@ -357,7 +357,7 @@ At initialization $\theta = \theta_{\text{old}}$, $r_t(\theta) = 1$. PPO confine
 > $$
 > where $\hat{A}_t$ is the critic-supplied advantage estimate and $\epsilon > 0$ sets the trust band width.
 
-> [!figure] Figure Placeholder: Figure 11.11 - PPO clipping mechanism illustrating the policy ratio $r(\theta)$ constrained within the trust band $[1 - \epsilon, 1 + \epsilon]$, flattening the objective whenever an update tries to push the policy outside the safe zone.
+![[dl_w11_ppo_clipping.webp]]
 
 For $\epsilon = 0.2$ (trust band $[0.8, 1.2]$):
 - **$\hat{A}_t > 0$:** Once $r_t(\theta) > 1.2$, $\min(r_t(\theta)\hat{A}_t, 1.2\hat{A}_t) = 1.2\hat{A}_t$ flattens the objective to zero gradient, blocking over-reinforcement.
@@ -430,7 +430,7 @@ Pre-trained base LLMs (Week 6) optimize next-token likelihood over web corpora a
 
 This produces the **three-stage RLHF pipeline**: (1) **Supervised Fine-Tuning (SFT)**, (2) **Reward Modeling (RM)**, and (3) **Policy Optimization (PPO + KL penalty)**.
 
-> [!figure] Figure Placeholder: Figure 11.12 - End-to-end three-stage RLHF alignment pipeline: Stage 1 (Base LLM $\to$ SFT on human demonstrations), Stage 2 (Prompt $\to$ Multiple candidate outputs $\to$ Human rankings $\to$ Bradley–Terry Reward Model), Stage 3 (LLM policy optimized via PPO against Reward Model score with KL-divergence penalty back to SFT baseline).
+![[dl_w11_rlhf_pipeline.webp]]
 
 ## Stage 1: Supervised Fine-Tuning (SFT)
 
@@ -731,7 +731,7 @@ def plot_training_rewards(rewards):
 plot_training_rewards(episode_rewards)
 ```
 
-> [!figure] Figure Placeholder: Figure 11.13 - Executed Matplotlib learning curve (`1000x400`) titled "DQN Learning Curve on CartPole-v1" showing raw episode rewards (semi-transparent blue), the 10-episode moving average (red), and the horizontal dashed Max Benchmark line at $500$ (green) across $250$ training episodes.
+![[dl_w11_cartpole_dqn_curve.webp]]
 
 ## Key Engineering Takeaways and Observations
 
