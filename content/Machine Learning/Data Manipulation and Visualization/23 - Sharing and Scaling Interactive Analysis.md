@@ -54,7 +54,7 @@ fig.update_layout(
     xaxis=dict(title="Requests per second", range=[85, 605], dtick=100),
     yaxis=dict(title="Median (ms)", range=[0, 500]), margin=dict(t=130, b=125),
     updatemenus=[dict(type="dropdown", buttons=buttons, active=0,
-                      x=0, xanchor="left", y=1.16, yanchor="top",
+                      x=0, xanchor="left", y=1, yanchor="bottom", pad=dict(b=14),
                       bgcolor="#23364C", font_color="#FFFFFF", showactive=False)],
     sliders=[dict(active=4, steps=steps, y=-0.2,
                   currentvalue={"prefix": "Upper load (req/s) · "})])

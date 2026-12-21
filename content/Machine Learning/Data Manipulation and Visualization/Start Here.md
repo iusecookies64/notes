@@ -10,12 +10,13 @@ The exercises at the end of each section are deliberately unsolved. Keep your at
 
 ## Figures and interactive pages
 
-The static figures appear beside the worked examples. Open the two interactive pages in a browser. Both run offline.
+The static figures appear beside the worked examples. Open the three interactive pages in a browser. All three run offline.
 
 - [Hourly waits](../../../tempp/Visualization/data_book_plotly/hourly_waits.html) accompanies Chapter 22. Explore the time range and compare the releases on hover.
 - [Load controls](../../../tempp/Visualization/data_book_plotly/load_controls.html) accompanies Chapter 23. Change the metric and the displayed range in either order.
+- [Training coverage by reading age](../../../tempp/Visualization/data_book_capstone/age_rules.html) accompanies Chapter 32. Switch between the two time limits and track how many observations contribute to each rate.
 
-The media and generation scripts live under `tempp/Visualization/` in the repository. If you move the notes, preserve the relative paths to `data_book_matplotlib`, `data_book_seaborn`, and `data_book_plotly` inside that folder.
+The media and generation scripts live under `tempp/Visualization/` in the repository. If you move the notes, preserve the relative paths to `data_book_matplotlib`, `data_book_seaborn`, `data_book_plotly`, and `data_book_capstone` inside that folder.
 
 ## Contents
 

@@ -21,7 +21,7 @@ For linearly varying rates, use each interval's endpoint average instead. If the
 > [!example] Example: A metered transfer
 > A device transmits at $2,5,1$ MB/s on intervals $[0,2),[2,3),[3,7)$ seconds. Compare the persistent-rate trace with a line through the same update points including a terminal point $(7,1)$. Compute the volume implied by each interpretation.
 
-**Solution:** The measured rates describe intervals. Use explicit edges so that the final duration is represented, then integrate the alternative interpolation separately.
+**Solution:** The measured rates describe intervals. Use explicit edges so that the final duration is represented, then integrate the alternative interpolation separately. Leave a little space beyond the first and last ticks so both endpoint markers are fully visible. The integration still uses the recorded edges.
 
 ```python
 import matplotlib.pyplot as plt
@@ -42,7 +42,7 @@ with plt.style.context(["dark_background", {
               label="Held until update")
     ax.plot(edges, knots, "o--", color="#FACC15", label="Linear interpolation")
     ax.set(xlabel="Elapsed time (s)", ylabel="Rate (MB/s)", xticks=edges,
-           xlim=(0, 7), ylim=(0, 6))
+           xlim=(-0.12, 7.12), ylim=(0, 6))
     ax.legend(loc="upper right", frameon=False)
     ax.grid(axis="y")
     print(rates @ np.diff(edges), np.trapezoid(knots, edges))
@@ -279,6 +279,7 @@ The bottom row is $[2,1,0]$ and the top row is $[1,0,2]$. The upper-right and lo
 - Explain what a line segment implies about unmeasured values.
 - Compare step conventions and how they affect duration calculations.
 - Explain how sampling gaps and irregular times should enter a time plot.
+- Explain how to preserve the visibility of observations at a plot boundary.
 - State when the area under a curve has a physical interpretation.
 
 **Example: A metered transfer**

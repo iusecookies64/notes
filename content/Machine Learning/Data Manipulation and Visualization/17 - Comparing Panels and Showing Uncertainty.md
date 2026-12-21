@@ -208,7 +208,7 @@ A pointwise interval procedure targets coverage at each location individually. A
 > [!example] Example: Same spread, different precision
 > Independent observations in seconds are $A=[8,10,12,14]$ and $B=[8,10,12,14,8,10,12,14,8,10,12,14]$. Treat the listed repeats as distinct independently sampled observations. Show the raw data with observed ranges, and compare the means with one estimated standard error on either side.
 
-**Solution:** Use a common vertical scale. Compute both kinds of interval from the same observations and label each panel by its construction. Small horizontal offsets expose ties without changing measured values.
+**Solution:** Use a common vertical scale. Compute both kinds of interval from the same observations and label each panel by its construction. Place one dot per observation to the left of its range marker. For ties, lay out a short horizontal row so every dot remains visible at its measured height.
 
 ```python
 import matplotlib.pyplot as plt
@@ -230,8 +230,10 @@ with plt.style.context(["dark_background", {
     fig, (a, b) = plt.subplots(1, 2, figsize=(8.5, 3.9), sharey=True,
                                layout="constrained")
     for i, g in enumerate(groups):
-        a.scatter(i + np.linspace(-0.15, 0.15, len(g)), g, color="#38BDF8",
-                  s=34, alpha=0.85)
+        levels, counts = np.unique(g, return_counts=True)
+        for value, count in zip(levels, counts):
+            offsets = 0.12 + 0.09 * np.arange(count)
+            a.scatter(i - offsets, np.full(count, value), color="#38BDF8", s=34)
     a.errorbar(x, means, yerr=np.vstack([means - lo, hi - means]), fmt="D",
                color="#FACC15", capsize=6, lw=2)
     b.errorbar(x, means, yerr=se, fmt="D", color="#FACC15", capsize=6, lw=2)
@@ -361,6 +363,7 @@ Both means are $11$ seconds and both ranges are $[8,14]$. The estimated standard
 
 - Convert lower and upper endpoints into the error magnitudes expected by Matplotlib.
 - Explain how to draw symmetric and asymmetric intervals and preserve sample evidence.
+- Describe how to keep repeated observations legible alongside a range marker.
 - Distinguish pointwise and simultaneous bands.
 - Specify a policy for missing coverage and interpolation between interval estimates.
 
