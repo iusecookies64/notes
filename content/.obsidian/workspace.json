@@ -4,21 +4,21 @@
     "type": "split",
     "children": [
       {
-        "id": "7030a3c385281cb7",
+        "id": "c7ee466478b4aa8f",
         "type": "tabs",
         "children": [
           {
-            "id": "1b49b5acf489055f",
+            "id": "fd3cbf3af0c347a2",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Mathematics/Introduction To Probability/06. Moments.md",
+                "file": "MSC DSAI/Trimester 4/Deep Learning/Week 6 - Transformer Variants and Large Language Models.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "06. Moments"
+              "title": "Week 6 - Transformer Variants and Large Language Models"
             }
           }
         ]
@@ -182,8 +182,16 @@
       "bases:Create new base": false
     }
   },
-  "active": "1b49b5acf489055f",
+  "active": "fd3cbf3af0c347a2",
   "lastOpenFiles": [
+    "Mathematics/Introduction To Probability/11. Markov Chains.md",
+    "Mathematics/Introduction To Probability/tmpr23ug98b",
+    "Mathematics/Introduction To Probability/10. Inequalities and Limit Theorems.md",
+    "Mathematics/Introduction To Probability/tmpsyvnpw_8",
+    "Mathematics/Introduction To Probability/09. Conditional Expectation.md",
+    "Mathematics/Introduction To Probability/tmp2du7ea1g",
+    "Mathematics/Introduction To Probability/08. Transformations.md",
+    "Mathematics/Introduction To Probability/tmp6f7t1bj3",
     "MSC DSAI/Trimester 4/Deep Learning/Week 5 - Transformers and Attention Architecture.md",
     "Mathematics/Introduction To Probability/06. Moments.md",
     "Mathematics/Introduction To Probability/tmpi__nvdle",
@@ -206,10 +214,6 @@
     "MSC DSAI/Trimester 4/Deep Learning/dl_w12_react_agent_loop.webm",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w12_agentic_rag_and_mas.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w12_rag_pipeline.webp",
-    "MSC DSAI/Trimester 4/Deep Learning/dl_w12_lora_bypass_animation.webm",
-    "MSC DSAI/Trimester 4/Deep Learning/dl_w11_bellman_backup.webm",
-    "MSC DSAI/Trimester 4/Deep Learning/dl_w11_actor_critic_loop.webm",
-    "MSC DSAI/Trimester 4/Deep Learning/dl_w13_architecture_evolution_flow.webm",
     "MSC DSAI/Trimester 4/Deep Learning/Week 3 - CNN Architectures, YOLO, and U-Net.md",
     "Machine Learning/Data Manipulation and Visualization/28 - Lazy Execution and Optimization.md",
     "Machine Learning/Data Manipulation and Visualization/30 - Analytical SQL Beyond CRUD.md",
@@ -225,10 +229,6 @@
     "Machine Learning/Data Manipulation and Visualization/00 - Curriculum.md",
     "Mathematics/Foundations of Mathematics/01 - Propositional Logic.md",
     "Mathematics/Foundations of Mathematics/00 - Table of Contents.md",
-    "MSC DSAI/Trimester 4/Deep Learning/Week 10 - Diffusion Models.md",
-    "MSC DSAI/Trimester 4/Deep Learning/Week 8 - Autoencoders and Variational Autoencoders (VAEs).md",
-    "MSC DSAI/Trimester 4/Deep Learning/Week 7 - Vision Transformers (ViTs).md",
-    "MSC DSAI/Trimester 4/Deep Learning/Week 9 - Generative Adversarial Networks (GANs).md",
-    "MSC DSAI/Trimester 4/Deep Learning/Week 11 - Reinforcement Learning.md"
+    "MSC DSAI/Trimester 4/Deep Learning/Week 10 - Diffusion Models.md"
   ]
 }
