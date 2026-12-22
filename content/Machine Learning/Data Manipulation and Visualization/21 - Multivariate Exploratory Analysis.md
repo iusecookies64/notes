@@ -63,7 +63,9 @@ axes[1].set_ylabel("")
 plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_seaborn/ch21.webp)
+> [!figure] Visualization: Pooled and site-specific trends
+> ![[dmv-21-1.webp]]
+> Follow the points within each site before comparing the two clusters. The fitted line through all observations combines the within-site trend with differences between sites.
 
 Each site's slope is $-1$. The pooled numerator is $32$ and denominator $28$, so the pooled slope is $8/7$. B has higher average values on both axes. That between-site contrast outweighs the downward movement inside each site. Neither slope establishes what would happen if we intervened on the predictor. $\blacksquare$
 
@@ -272,6 +274,8 @@ Observed means rise from $18$ to $37.6$ ms. Equal-mix means fall from $30$ to $2
 **Example: Opposite trends across and within sites**
 
 - Site A has observations $(1,4),(2,3),(3,2)$ and site B has $(5,10),(6,9),(7,8)$. Compare the slope fitted to all records with each within-site slope. Explain how the three results can coexist.
+
+- Distinguish the questions answered by the pooled fit and the two site-specific fits.
 
 ### 21.1 Exercises
 

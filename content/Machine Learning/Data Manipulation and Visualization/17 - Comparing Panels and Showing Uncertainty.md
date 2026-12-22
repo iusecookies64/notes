@@ -57,7 +57,9 @@ with plt.style.context(["dark_background", {
     plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_matplotlib/fig17_1.webp)
+> [!figure] Visualization: Daily defect rates and inspection volume
+> ![[dmv-17-1.webp]]
+> Read straight down from the highest point to the matching inspection bar. A rate based on fewer inspections can move substantially when a single inspection changes outcome.
 
 Day $4$ has the highest percentage but only $3$ defects among $20$ inspections. Every other day has $20$ defects. The lower panel provides context for the spike. A visual comparison with the benchmark alone does not quantify uncertainty or explain the change in inspection volume. $\blacksquare$
 
@@ -137,7 +139,9 @@ with plt.style.context(["dark_background", {
     plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_matplotlib/fig17_2.webp)
+> [!figure] Visualization: Room activity under local and shared color scales
+> ![[dmv-17-2.webp]]
+> Match a cell across rooms and check its color key. The upper panels show where each room is busiest. The lower pair lets you compare counts across rooms directly.
 
 The upper panels have identical color patterns because every count in room $B$ is ten times its counterpart in $A$, and each maximum maps to the same end of the palette. Under the shared scale the maxima map to $0.1$ and $1$. The local view emphasizes spatial pattern. Only the shared view supports direct comparison of absolute color intensity. $\blacksquare$
 
@@ -248,7 +252,9 @@ with plt.style.context(["dark_background", {
     plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_matplotlib/fig17_3.webp)
+> [!figure] Visualization: Observed ranges and uncertainty in the mean
+> ![[dmv-17-3.webp]]
+> Each dot represents an observation, including repeated values. Compare the span of the dots with the interval around each mean to distinguish variation in readings from uncertainty in the estimate.
 
 Both means are $11$ seconds and both ranges are $[8,14]$. The estimated standard errors are approximately $1.291$ and $0.674$ seconds. The empirical distributions give equal mass to the same four values, while the sample variance correction depends on sample size. If the larger sample were created by copying the first four records, the claimed additional independent evidence would disappear. $\blacksquare$
 
@@ -296,6 +302,8 @@ Both means are $11$ seconds and both ranges are $[8,14]$. The estimated standard
 
 - Daily defect percentages across seven days are $[4,5,4,15,5,4,5]$. The numbers inspected are $[500,400,500,20,400,500,400]$. Draw the rates against a $6\%$ benchmark and show the sample size for each day. Reconstruct the defect counts.
 
+- Determine how sensitive each daily rate is to a single reclassified inspection.
+
 ### 17.1 Exercises
 
 **Problem 17.1.1: A shared timeline**
@@ -325,6 +333,8 @@ Both means are $11$ seconds and both ranges are $[8,14]$. The estimated standard
 **Example: Two scales of activity**
 
 - Two rooms contain counters at the same four locations. Room $A$ has top row $[1,3]$ and bottom row $[2,4]$. Room $B$ has top row $[10,30]$ and bottom row $[20,40]$. Show how independent color scales change the apparent comparison, then provide a common scale for reading absolute counts.
+
+- Specify which comparisons are justified by each pair of color keys.
 
 ### Common bins and independent detail
 
@@ -370,6 +380,8 @@ Both means are $11$ seconds and both ranges are $[8,14]$. The estimated standard
 **Example: Same spread, different precision**
 
 - Independent observations in seconds are $A=[8,10,12,14]$ and $B=[8,10,12,14,8,10,12,14,8,10,12,14]$. Treat the listed repeats as distinct independently sampled observations. Show the raw data with observed ranges, and compare the means with one estimated standard error on either side.
+
+- Assess how the interpretation of each interval depends on the independence of the observations.
 
 ### 17.3 Exercises
 

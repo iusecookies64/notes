@@ -60,7 +60,9 @@ assert np.isnan(b.get_ydata()[2])
 plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_seaborn/ch18.webp)
+> [!figure] Visualization: Throughput with a missing measurement
+> ![[dmv-18-1.webp]]
+> Follow the measured lines against the dashed target. The break in queue $B$ marks a missing observation, leaving its throughput at that minute unknown.
 
 Queue B has no measured value at minute $2$. The gap prevents a viewer from reading a precise crossing time from an interpolated segment. Both panels use the same vertical scale. The caller changed the second marker through the returned handle. In these examples, display or export the figure before `plt.close` when running interactively. $\blacksquare$
 
@@ -241,6 +243,8 @@ The rates are $4\%$ and $5\%$, a rise of one percentage point. A defensible titl
 **Example: A reusable throughput panel**
 
 - Two queues receive measurements at minutes $0$ through $5$. Queue A handles $[2,4,6,7,7,8]$ jobs per second. Queue B handles $[3,5,\mathrm{missing},6,8,9]$. Draw comparable panels, show a target of $7$ jobs per second, and preserve the missing interval. Return a handle for modifying the measured series.
+
+- Explain how a missing measurement should affect the trace and the target reference.
 
 ### 18.1 Exercises
 

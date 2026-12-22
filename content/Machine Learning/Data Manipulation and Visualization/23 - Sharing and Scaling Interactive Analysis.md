@@ -61,9 +61,15 @@ fig.update_layout(
 print([t.visible for t in fig.data], steps[1]["args"])
 ```
 
-The initial mask is $[\mathrm{true},\mathrm{false}]$. The second slider step ends the view just beyond $300$ requests/s. Changing the metric afterwards leaves the chosen range intact. At $600$ requests/s the tail is $460$ ms while the median is $108$ ms. Common axes preserve that visual comparison.
+The initial mask is $[\mathrm{true},\mathrm{false}]$. The second slider step ends the view just beyond $300$ requests/s. Changing the metric afterwards leaves the chosen range intact. To see why a fixed vertical scale matters, compare the two views on a single set of axes.
 
-[Explore the interactive figure](../../../tempp/Visualization/data_book_plotly/load_controls.html). Change the metric and the load range in both orders. The y-axis title names the displayed metric. $\blacksquare$
+> [!figure] Visualization: Median and tail latency under load
+> ![[dmv-23-load-controls.webp]]
+> The gap between the curves widens as load rises. The interactive version displays one metric at a time, so the shared scale lets you compare heights across selections.
+>
+> [Explore the interactive figure](load_controls.html). Change the metric and the load range in both orders. The vertical axis title names the displayed metric.
+
+At $600$ requests/s the tail is $460$ ms while the median is $108$ ms. Common axes preserve that visual comparison. $\blacksquare$
 
 ## When predefined updates run out
 
@@ -300,6 +306,8 @@ The private key is present in the hidden chart and absent from the new one. The 
 **Example: Median or tail latency under load**
 
 - At loads of $100,200,300,400,500,600$ requests/s, median latency in milliseconds is $[42,45,51,62,82,108]$ and the $95$th percentile is $[75,82,102,158,290,460]$. Create a metric dropdown and a separate slider for the upper load bound. Keep a common vertical scale and make the controls commute.
+
+- Explain how the choice of vertical limits affects comparisons between successive metric selections.
 
 ### When predefined updates run out
 

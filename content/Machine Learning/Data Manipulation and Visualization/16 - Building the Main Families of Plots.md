@@ -50,7 +50,9 @@ with plt.style.context(["dark_background", {
     plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_matplotlib/fig16_1.webp)
+> [!figure] Visualization: Transfer volume between rate updates
+> ![[dmv-16-1.webp]]
+> Trace the two paths between consecutive updates. The area under each path gives the volume implied by its assumption about the rate between samples.
 
 The step trace implies $2(2)+5(1)+1(4)=13$ MB. Linear interpolation gives $7+3+4=14$ MB. Agreement at the recorded updates does not determine the total transferred between them. $\blacksquare$
 
@@ -143,7 +145,9 @@ with plt.style.context(["dark_background", {
     plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_matplotlib/fig16_2.webp)
+> [!figure] Visualization: Probability mass and density for unequal bins
+> ![[dmv-16-2.webp]]
+> Read probability from bar height in the mass panel and from bar area in the density panel. Compare the two widest intervals to see why their heights alone can mislead.
 
 Counts are $[2,4,4]$ and masses $[0.2,0.4,0.4]$. Density heights are approximately $[0.2,0.2,0.133]$ per minute. The first two densities are equal despite different counts. The final two masses are equal despite different heights in the density plot. $\blacksquare$
 
@@ -242,7 +246,9 @@ with plt.style.context(["dark_background", {
     plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_matplotlib/fig16_3.webp)
+> [!figure] Visualization: Locations and cell counts
+> ![[dmv-16-3.webp]]
+> Locate the same points in both panels. The two corner cells with matching counts occupy different areas, so matching colors need not indicate equal spatial densities.
 
 The bottom row is $[2,1,0]$ and the top row is $[1,0,2]$. The upper-right and lower-left cells have the same count but areas of $4$ and $1$ square kilometres respectively. Their colors agree because the chosen comparison is count. $\blacksquare$
 
@@ -286,6 +292,8 @@ The bottom row is $[2,1,0]$ and the top row is $[1,0,2]$. The upper-right and lo
 
 - A device transmits at $2,5,1$ MB/s on intervals $[0,2),[2,3),[3,7)$ seconds. Compare the persistent-rate trace with a line through the same update points including a terminal point $(7,1)$. Compute the volume implied by each interpretation.
 
+- Explain what additional information would justify choosing one path over the other.
+
 ### Category levels and composition
 
 - Compare bars, dots, grouped bars, stacked bars, and stacked areas by comparison task.
@@ -321,6 +329,8 @@ The bottom row is $[2,1,0]$ and the top row is $[1,0,2]$. The upper-right and lo
 **Example: Unequal wait intervals**
 
 - Observed waits of $0.5,1,2,3,5$ minutes have respective frequencies $[2,1,3,2,2]$. Use edges $[0,1,3,6]$. Compare bin probability mass and density and verify normalization.
+
+- Explain how to recover the probability of an interval from each panel.
 
 ### Cumulative and compact representations
 
@@ -364,6 +374,8 @@ The bottom row is $[2,1,0]$ and the top row is $[1,0,2]$. The upper-right and lo
 **Example: Reconstructing cell counts**
 
 - Six locations in kilometres are $(0.2,0.5),(0.3,0.4),(0.9,1.5),(1.5,0.5),(3,2),(3.5,2.5)$. Use horizontal edges $[0,1,2,4]$ and vertical edges $[0,1,3]$. Show the observations beside a count heatmap and verify the displayed orientation.
+
+- Explain how the meaning of the color scale would change if the map showed density.
 
 ### 16.3 Exercises
 

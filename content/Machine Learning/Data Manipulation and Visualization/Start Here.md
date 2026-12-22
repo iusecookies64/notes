@@ -10,13 +10,13 @@ The exercises at the end of each section are deliberately unsolved. Keep your at
 
 ## Figures and interactive pages
 
-The static figures appear beside the worked examples. Open the three interactive pages in a browser. All three run offline.
+The figures appear beside their worked examples in Obsidian. Each interactive chart also has a static preview, so you can study it directly in the note. Open the linked HTML file in a browser to use its controls offline.
 
-- [Hourly waits](../../../tempp/Visualization/data_book_plotly/hourly_waits.html) accompanies Chapter 22. Explore the time range and compare the releases on hover.
-- [Load controls](../../../tempp/Visualization/data_book_plotly/load_controls.html) accompanies Chapter 23. Change the metric and the displayed range in either order.
-- [Training coverage by reading age](../../../tempp/Visualization/data_book_capstone/age_rules.html) accompanies Chapter 32. Switch between the two time limits and track how many observations contribute to each rate.
+- [Hourly waits](hourly_waits.html) accompanies Chapter 22. Explore the time range and compare the releases on hover.
+- [Load controls](load_controls.html) accompanies Chapter 23. Change the metric and the displayed range in either order.
+- [Training coverage by reading age](age_rules.html) accompanies Chapter 32. Switch between the two time limits and track how many observations contribute to each rate.
 
-The media and generation scripts live under `tempp/Visualization/` in the repository. If you move the notes, preserve the relative paths to `data_book_matplotlib`, `data_book_seaborn`, `data_book_plotly`, and `data_book_capstone` inside that folder.
+Keep the WebP and HTML files beside the Markdown files if you move the book. The original generation scripts remain under `tempp/Visualization/` in the repository. You only need those scripts to regenerate the figures or run the complete Chapter 32 study.
 
 ## Contents
 

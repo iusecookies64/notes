@@ -64,7 +64,9 @@ with plt.style.context(["dark_background", {
     plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_matplotlib/fig14_1.webp)
+> [!figure] Visualization: Support workload and incident prevalence
+> ![[dmv-14-1.webp]]
+> Read across the same product in both panels. Repeat contacts add to ticket volume, while an affected account contributes only once to the prevalence calculation.
 
 Product $A$ generated the largest workload. The percentages are $7.5\%,15\%,10\%$, so $B$ has the highest prevalence. Neither view establishes why incidents occurred. The first view also cannot predict staffing hours unless effort per ticket is known. $\blacksquare$
 
@@ -151,7 +153,9 @@ with plt.style.context(["dark_background", {
     plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_matplotlib/fig14_2.webp)
+> [!figure] Visualization: Latency before and after a release
+> ![[dmv-14-2.webp]]
+> Follow each pair of markers from the earlier release to the later one. The segment length gives the magnitude of the change, and the marker order gives its direction.
 
 In the displayed order $q,s,p,r$, the changes are $[-15,-13,16,2]$ ms. The baseline ranking does not determine the direction of change. The endpoints encode the actual latency values, while each segment shows their separation. A zero baseline is unnecessary for these positions. $\blacksquare$
 
@@ -227,7 +231,9 @@ with plt.style.context(["dark_background", {
     plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_matplotlib/fig14_3.webp)
+> [!figure] Visualization: Growth on linear and logarithmic scales
+> ![[dmv-14-3.webp]]
+> Compare the vertical distance between successive quarters. Equal distances on the linear axis represent equal additions, while equal distances on the logarithmic axis represent equal ratios.
 
 The additions are $2,4,8$ thousand, and every adjacent ratio is $2$. The left panel makes the growing additions visible. The right panel's equal vertical steps encode the repeated doubling. Neither rendering licenses a forecast beyond the data. $\blacksquare$
 
@@ -283,6 +289,8 @@ Reserve a distinctive treatment for missing or suppressed values. Test that text
 
 - Over one week, products $A,B,C$ have $[1200,300,600]$ active accounts, $[90,45,60]$ distinct affected accounts, and $[180,75,90]$ support tickets. Design a graphic for a staffing lead comparing ticket workload and a reliability lead comparing prevalence among active accounts.
 
+- Explain which comparison would change if every affected account opened a second ticket.
+
 ### 14.1 Exercises
 
 **Problem 14.1.1: Population mismatch**
@@ -319,6 +327,8 @@ Reserve a distinctive treatment for missing or suppressed values. Test that text
 
 - Service endpoints $p,q,r,s$ have median latency $[42,75,39,62]$ ms before a release and $[58,60,41,49]$ ms afterward. Make the direction and size of each change easy to compare in the order of decreasing baseline latency.
 
+- Explain how to recover the sign and magnitude of a change from the paired marks.
+
 ### 14.2 Exercises
 
 **Problem 14.2.1: Marker geometry**
@@ -349,6 +359,8 @@ Reserve a distinctive treatment for missing or suppressed values. Test that text
 **Example: Absolute and proportional growth**
 
 - Across four successive quarters, active installations in thousands are $[2,4,8,16]$. Compare absolute additions and multiplicative growth without changing the observations.
+
+- Describe what equal vertical separations mean on each scale.
 
 ### Aggregation, color, and access
 

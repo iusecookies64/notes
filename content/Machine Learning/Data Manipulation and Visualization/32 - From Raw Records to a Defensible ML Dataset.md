@@ -339,9 +339,11 @@ fig.text(.07, .035, "July 1–12, 2025   ·   Synthetic data   ·   Bars span al
 print(pd.DataFrame({"low": low, "known_rate": observed, "high": high}).round(3))
 ```
 
-![](../../../tempp/Visualization/data_book_capstone/coverage.webp)
+Before ranking the docks, compare the width of each bar with the coverage in the last column.
 
-*Figure 32.1. Each dot counts certified dock-mornings with at least one empty event as a share of all certified mornings at that dock. Each bar spans the extreme full-schedule rates compatible with the unknown outcomes. The final column gives certified over scheduled mornings.*
+> [!figure] Visualization: Figure 32.1 — Empty-event rates and missing certificates
+> ![[dmv-32-coverage.webp]]
+> Each dot gives the share of certified mornings with at least one empty event. Each bar spans the possible rates across all scheduled mornings. Dock $D$ has the widest range because only $4$ of its $10$ mornings have certificates.
 
 D has a certified rate of $1/4$, but its six outstanding outcomes place its full-schedule share anywhere from $1/10$ to $7/10$ in increments of $1/10$. It could have the lowest or highest share. Across the city we know of $14$ positives and $9$ unresolved mornings out of $46$. The full-schedule range is $[14/46,23/46]$, roughly $30.4\%$ to $50\%$. The certified rate $14/37$ answers a different question.
 
@@ -389,7 +391,13 @@ fig.update_layout(
 print(review["rate"].round(4).tolist())
 ```
 
-[Explore Figure 32.2 offline](../../../tempp/Visualization/data_book_capstone/age_rules.html). Each bar counts a subset of the preceding bar. The title reports the proportion of positive outcomes among mornings with both a reading and a certificate.
+Compare the two rules at each stage of selection before looking at the final rates.
+
+> [!figure] Visualization: Figure 32.2 — Training coverage by maximum reading age
+> ![[dmv-32-age-rules.webp]]
+> Follow each color from scheduled mornings down to empty events. The denominator for each rate is the number of mornings with both a qualifying reading and a certificate. That number changes when the age limit changes.
+>
+> [Explore Figure 32.2 offline](age_rules.html). Switch the age limit to see the counts and the observed rate in the title update together.
 
 The observed rate moves from $7/20=35\%$ to $5/13\approx38.5\%$. The stricter filter removes seven certified mornings, two positive and five negative. Their rate $2/7$ was below that of the retained group. No individual outcome had to change for the proportion to rise. Losing seven usable observations is a cost. A higher proportion alone supplies no evidence of improved predictive performance. $\blacksquare$
 
@@ -543,6 +551,7 @@ The script generates the inputs, validates the two constructions of the accepted
 
 - For July 1–12, 2025 the triples (scheduled mornings, certified mornings, mornings certified empty at least once during 08:00–10:00 UTC) are A $(12,11,4)$, B $(12,11,4)$, C $(12,11,5)$ and D $(10,4,1)$. Plot the certified rates and the range of all-scheduled rates compatible with unknown binary outcomes. Can D be ranked safest? Compute the citywide range if every scheduled morning has equal weight.
 
+- Explain how the certification counts constrain the range of possible rates at each dock.
 - Explain which assumptions are needed to extend the study's findings to future observations.
 
 ### Sensitivity to an operational rule
@@ -552,6 +561,8 @@ The script generates the inputs, validates the two constructions of the accepted
 **Example: The cost of a fresher reading**
 
 - For $26$ training dock-mornings, allowing readings up to $60$ minutes old gives $25$ with readings, of which $20$ have certificates and $7$ show an empty event. A $30$-minute limit gives $18$, $13$ and $5$ respectively. The stricter group is nested inside the other. Build a control that switches between eligibility rules and displays both coverage and the conditional event rate. Interpret the change and quantify the evidence in the removed certified group.
+
+- Identify the population represented at each stage of the coverage chart and justify the denominator of the reported rate.
 
 ### The release packet
 

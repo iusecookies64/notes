@@ -64,7 +64,9 @@ print(d.assign(hit=d.ms <= 5).groupby("route").hit.mean().to_dict())
 plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_seaborn/ch20.webp)
+> [!figure] Visualization: Request volume and completion fractions
+> ![[dmv-20-1.webp]]
+> At the dotted threshold, read each step height as the fraction of that route’s requests completed by then. The bars count requests, so a busier route can dominate the left panel.
 
 A contributes $11$ fast requests and B contributes $1$. The cumulative fractions at $5$ ms are $11/12$ and $1/4$. The left panel shows volumes, while the right panel compares fractions at every observed delay. B's four observations give a coarse estimate of its future performance. $\blacksquare$
 
@@ -283,6 +285,8 @@ The changes are $[2,3,1,4,0]$ seconds with mean $2$ seconds. The seeded interval
 **Example: When the largest bar answers the wrong question**
 
 - Route A reports delays $[1,1,2,2,2,2,3,3,3,3,4,8]$ ms. Route B reports $[1,6,7,9]$ ms. Compare counts in bins with edges $0,5,10$ ms against the fraction of requests completing within $5$ ms on each route.
+
+- Explain how unequal traffic volumes affect comparisons in the two panels.
 
 ### 20.1 Exercises
 

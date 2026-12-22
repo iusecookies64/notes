@@ -232,3 +232,24 @@ All visualization scripts must run inside the dedicated **`visuals`** Conda envi
   1. Write the Manim script inside `tempp/Visualization/<task_name>/`.
   2. Compile the script to video with `--media_dir ./media` (to ensure intermediate files stay local) and resolve any syntax or runtime errors.
   3. Convert the rendered `.mp4` into a `.webm` file inside the dedicated folder.
+
+## 5. Integrating Visualizations into Notes
+
+After generating and visually verifying a visualization, integrate it directly into the target note rather than leaving it only inside `tempp/Visualization/`:
+
+- **Asset Placement (Same Folder as the Note):** Copy the final `.webp` or `.webm` file into the **exact same folder** as the target note (right next to the `.md` file). Keep scripts and intermediate build artifacts inside `tempp/Visualization/<task_name>/`.
+- **Contextual Placement (No Cold Drops):** Insert the visualization immediately next to the concept, derivation, theorem, or example it illustrates—never batched at the end of a section or note. Introduce or reference it naturally in the surrounding prose so it never appears as an unacknowledged cold drop.
+- **Standard Visualization Callout:** Wrap the embedded media and a brief explanation inside a `> [!figure]` callout (matching the `[!figure]` convention in Note Writing Section 1.6). Briefly explain what the visual shows and highlight the key takeaway or feature the reader should notice.
+- **Required Embed Formats:**
+  - **Static Images (`.webp`):** Use Obsidian wiki-link embed syntax with the filename only (e.g., `![[05. Applications Of Integration-1793674074907.webp]]`):
+    ```markdown
+    > [!figure] Visualization: [Concise Title]
+    > ![[05. Applications Of Integration-1793674074907.webp]]
+    > Brief explanation of what the figure illustrates and the key intuition or relationship to notice.
+    ```
+  - **Animations / Videos (`.webm`):** Use an HTML `<video>` tag with `autoplay loop muted playsinline` and the filename only (e.g., `<video src="fig_1_2_parse_tree_eval.webm" autoplay loop muted playsinline></video>`):
+    ```markdown
+    > [!figure] Visualization: [Concise Title]
+    > <video src="fig_1_2_parse_tree_eval.webm" autoplay loop muted playsinline></video>
+    > Brief explanation of what the animation demonstrates and what progression to watch as it loops.
+    ```

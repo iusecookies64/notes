@@ -66,7 +66,9 @@ with plt.style.context(["dark_background", {
     plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_matplotlib/fig15_1.webp)
+> [!figure] Visualization: Correcting one instrument’s trace
+> ![[dmv-15-1.webp]]
+> Look at the last sample in the second panel. The dashed trace preserves the earlier reading, so you can identify the correction without losing the reference.
 
 The second instrument's solid line reaches $9$ and the dashed reference ends at $5$. The traces coincide at the first three samples. Giving the reference a lower drawing order keeps it from masking the solid trace there. The two line handles belong to distinct Axes even though they share vertical limits. $\blacksquare$
 
@@ -158,7 +160,9 @@ with plt.style.context(["dark_background", {
     plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_matplotlib/fig15_2.webp)
+> [!figure] Visualization: A data point and an Axes label
+> ![[dmv-15-2.webp]]
+> Compare the horizontal position of the point with the label in the corner. Changing the limits moves the point within the panel while the label keeps its position relative to the frame.
 
 The point moves from horizontal fraction $0.4$ to $0.5$, while the vertical fraction stays $0.6$. Both panels retain the label at the same relative location. The formatter changes how readers see the vertical values while the stored coordinate remains $0.6$. $\blacksquare$
 
@@ -242,7 +246,9 @@ with plt.style.context(["dark_background", {
     plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_matplotlib/fig15_3.webp)
+> [!figure] Visualization: A latency breach at a sampled instant
+> ![[dmv-15-3.webp]]
+> The diamond identifies a measured breach. The shaded region marks values above the target, so it cannot tell us how long the service exceeded the target between readings.
 
 Minute $4$ is the only breach. Its peak of $127$ ms exceeds the target by $27$ ms. The red region marks the range of values above the target. It does not establish how long the breach lasted between discrete samples. $\blacksquare$
 
@@ -290,6 +296,8 @@ Minute $4$ is the only breach. Its peak of $127$ ms exceeds the target by $27$ m
 
 - Two instruments report $[2,3,4,5]$ and $[2,3,4,5]$ at successive sample numbers $1$ through $4$. After building both panels, correct the final value of the second instrument to $9$. Preserve the original trace as a reference in that panel and keep identical scales.
 
+- Explain how to distinguish a corrected value from a change in axis limits.
+
 ### 15.1 Exercises
 
 **Problem 15.1.1: A variable grid**
@@ -327,6 +335,8 @@ Minute $4$ is the only breach. Its peak of $127$ ms exceeds the target by $27$ m
 
 - Plot an observation at $(4,0.6)$ on two linear panels. Use horizontal limits $[0,10]$ and $[2,6]$ and vertical limits $[0,1]$. Put the same label at Axes fractions $(0.05,0.93)$ in each panel. Display the vertical axis as percentages and verify each point's Axes fractions.
 
+- Predict which marks would move if the horizontal limits changed again, and justify your prediction.
+
 ### 15.2 Exercises
 
 **Problem 15.2.1: An inverse mapping**
@@ -362,6 +372,8 @@ Minute $4$ is the only breach. Its peak of $127$ ms exceeds the target by $27$ m
 **Example: A target and a breach**
 
 - A service reports minute-by-minute latency $[82,86,98,127,94,89]$ ms over minutes $1$ through $6$. The target is at most $100$ ms. Mark failures, identify the peak and its excess, and leave the trace and reference distinguishable without color.
+
+- Determine which claims about the duration of a breach the chart supports.
 
 ### 15.3 Exercises
 

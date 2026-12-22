@@ -277,9 +277,15 @@ fig.update_layout(title="Hourly waits by release", template="plotly_dark",
 print([h for h, a, b in zip(hours, stable, trial) if b > a])
 ```
 
-At noon the trial was $12$ ms slower. Both releases exceeded the limit then. At hour $11$ only the stable release crossed it. These six medians do not tell us the number of slow requests.
+Compare the two markers at each hour, then check each marker against the limit.
 
-[Explore the interactive figure](../../../tempp/Visualization/data_book_plotly/hourly_waits.html). Narrow the slider to hours $11$ and $12$, compare both releases on hover, then double-click the plotting area to reset the view. $\blacksquare$
+> [!figure] Visualization: Hourly waits by release
+> ![[dmv-22-hourly-waits.webp]]
+> The highlighted hour is the only one where the trial marker sits above the stable marker. The dotted line answers a separate question about compliance with the latency limit.
+>
+> [Explore the interactive figure](hourly_waits.html). Narrow the slider to hours $11$ and $12$, compare both releases on hover, then double-click the plotting area to reset the view.
+
+At noon the trial was $12$ ms slower. Both releases exceeded the limit then. At hour $11$ only the stable release crossed it. These six medians do not tell us the number of slow requests. $\blacksquare$
 
 **Further reading** · [Hover text and formatting](https://plotly.com/python/hover-text-and-formatting/) · [Legend behavior](https://plotly.com/python/legend/)
 
@@ -404,6 +410,8 @@ At noon the trial was $12$ ms slower. Both releases exceeded the limit then. At 
 **Example: Was the trial always faster?**
 
 - At hours $9$ through $14$, stable release median waits are $[145,192,264,237,180,155]$ ms and trial waits are $[128,166,212,249,170,132]$ ms. The limit is $220$ ms. Compare exact hourly values, retain a fixed vertical scale, allow time-window exploration, and identify every hour at which the trial was slower.
+
+- Explain how to distinguish a comparison between releases from a comparison against a service limit.
 
 ### 22.3 Exercises
 

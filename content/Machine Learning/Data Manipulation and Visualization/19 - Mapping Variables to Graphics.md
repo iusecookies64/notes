@@ -125,7 +125,9 @@ print(d.groupby("day")["reading"].mean().tolist())
 plt.close(fig)
 ```
 
-![](../../../tempp/Visualization/data_book_seaborn/ch19.webp)
+> [!figure] Visualization: Daily averages and individual trajectories
+> ![[dmv-19-2.webp]]
+> Compare the middle day with the two endpoints. The units meet in the middle, yet their average stays level even when their readings are far apart.
 
 The mean is `[4.0, 4.0, 4.0]`. It correctly reports a stable average. Neither unit was stable. The second panel reveals equal changes in opposite directions and the day on which the readings coincide. $\blacksquare$
 
@@ -276,6 +278,8 @@ The counts `[2, 0, 2]` match the panel order. The middle panel remains empty of 
 **Example: An average can hide opposite trajectories**
 
 - Two units in one group are measured on days $0,1,2$. A produces $[1,4,7]$ and B produces $[7,4,1]$ in the same units. Compare a group mean line with a plot of individual trajectories. Identify the question answered by each.
+
+- Determine what information about individual units can be reconstructed from the mean curve alone.
 
 ### 19.2 Exercises
 
