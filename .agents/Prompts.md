@@ -121,8 +121,8 @@ Environment: Use conda env called "ml" it should have everything, if not, then a
 
 Rewrite the study note(s) below so that someone **new to this domain** can read and learn from them effortlessly—without ever hitting unexplained jargon or abrupt topic jumps.
 
-- **Target:** `@content/path/to/note-or-folder`
-- **Reader Background:** Analytically strong (MSc DSAI), but new to the subject's domain terminology.
+- **Target:** content/MSC DSAI/Trimester 4/Deep Learning
+- **Reader Background:** Analytically strong (MSc DSAI), but new to the subject's domain terminology
 
 ## What I Want
 

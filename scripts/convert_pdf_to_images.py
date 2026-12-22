@@ -1,65 +1,99 @@
-"""Convert scanned PDF pages to PNG images in /tmp for transcription.
+"""Convert PDF pages to PNG images in an `extracted` folder next to the PDF.
 
 Usage:
-    python3 convert_pdf_to_images.py
+    python3 convert_pdf_to_images.py /absolute/path/to/file.pdf [offset]
 
-Input : 03. The Four Fundamental Subspaces.pdf (same folder as this script)
-Output: /tmp/four_subspaces_pages/page-01.png, page-02.png, ...
+Arguments:
+    pdf_path  Absolute path to the input PDF file.
+    offset    Optional integer added to 1-based PDF page numbers (default: 0).
+              Negative resulting page numbers are allowed (e.g., -2.png, 0.png, 1.png).
+
+Output:
+    <pdf_dir>/extracted/<page_num>.png
 """
 
+import argparse
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
-PDF_DIR = Path("/home/iusecookies64/Desktop/Tushar/notes/tempp/Trimester IV/AI ML Applications In Finance/Assignment")
-PDF_PATH = PDF_DIR / "Graded Assignment - AI & ML Applications in Finance - BITS Pilani Digital.pdf"
-OUT_DIR = PDF_DIR / "extracted"
 DPI = 300
 
-def convert_with_pymupdf() -> int:
+
+def convert_with_pymupdf(pdf_path: Path, out_dir: Path, offset: int) -> int:
     import fitz  # PyMuPDF
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    doc = fitz.open(PDF_PATH)
-    for i, page in enumerate(doc, start=1):
-        # if i < 1276:
-        #     continue
-        pix = page.get_pixmap(dpi=DPI)
-        out = OUT_DIR / f"page-{i:02d}.png"
-        pix.save(out)
-        print(f"Wrote {out}")
-    return len(doc)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with fitz.open(pdf_path) as doc:
+        for i, page in enumerate(doc, start=1):
+            pix = page.get_pixmap(dpi=DPI)
+            out = out_dir / f"{i + offset}.png"
+            pix.save(out)
+            print(f"Wrote {out}")
+        return len(doc)
 
-def convert_with_pdftoppm() -> int:
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    prefix = str(OUT_DIR / "page")
-    subprocess.run(
-        ["pdftoppm", "-png", "-r", str(DPI), str(PDF_PATH), prefix],
-        check=True,
+
+def convert_with_pdftoppm(pdf_path: Path, out_dir: Path, offset: int) -> int:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out_dir) as tmp_dir:
+        prefix = str(Path(tmp_dir) / "page")
+        subprocess.run(
+            ["pdftoppm", "-png", "-r", str(DPI), str(pdf_path), prefix],
+            check=True,
+        )
+        files = sorted(
+            Path(tmp_dir).glob("page-*.png"),
+            key=lambda p: int(p.stem.rsplit("-", 1)[-1]),
+        )
+        for f in files:
+            num = int(f.stem.rsplit("-", 1)[-1])
+            new = out_dir / f"{num + offset}.png"
+            f.replace(new)
+            print(f"Wrote {new}")
+        return len(files)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Convert PDF pages to <page_num>.png images in <pdf_dir>/extracted."
     )
-    # pdftoppm names files page-1.png, page-2.png, ... -> normalize to page-01.png
-    files = sorted(OUT_DIR.glob("page-*.png"))
-    for f in files:
-        num = "".join(c for c in f.stem.split("-")[-1] if c.isdigit())
-        new = OUT_DIR / f"page-{int(num):02d}.png"
-        if f != new:
-            f.rename(new)
-        print(f"Wrote {new}")
-    return len(files)
+    parser.add_argument(
+        "pdf_path",
+        type=Path,
+        help="Absolute path to the input PDF file.",
+    )
+    parser.add_argument(
+        "offset",
+        nargs="?",
+        type=int,
+        default=0,
+        help="Optional integer offset added to 1-based PDF page numbers (default: 0).",
+    )
+    return parser.parse_args()
 
 
 def main() -> None:
-    if not PDF_PATH.exists():
-        print(f"PDF not found: {PDF_PATH}", file=sys.stderr)
+    args = parse_args()
+    pdf_path: Path = args.pdf_path
+    offset: int = args.offset
+
+    if not pdf_path.is_absolute():
+        print(f"Expected an absolute PDF path: {pdf_path}", file=sys.stderr)
         sys.exit(1)
+    if not pdf_path.is_file():
+        print(f"PDF not found: {pdf_path}", file=sys.stderr)
+        sys.exit(1)
+
+    out_dir = pdf_path.parent / "extracted"
     try:
-        n = convert_with_pymupdf()
-        print(f"Done via PyMuPDF: {n} pages -> {OUT_DIR}")
+        n = convert_with_pymupdf(pdf_path, out_dir, offset)
+        print(f"Done via PyMuPDF: {n} pages -> {out_dir}")
     except ImportError:
         print("PyMuPDF not installed, trying pdftoppm...", file=sys.stderr)
         try:
-            n = convert_with_pdftoppm()
-            print(f"Done via pdftoppm: {n} pages -> {OUT_DIR}")
+            n = convert_with_pdftoppm(pdf_path, out_dir, offset)
+            print(f"Done via pdftoppm: {n} pages -> {out_dir}")
         except FileNotFoundError:
             print(
                 "Neither PyMuPDF nor pdftoppm found.\n"
