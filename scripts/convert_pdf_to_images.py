@@ -21,12 +21,16 @@ from pathlib import Path
 DPI = 300
 
 
-def convert_with_pymupdf(pdf_path: Path, out_dir: Path, offset: int) -> int:
+def convert_with_pymupdf(pdf_path: Path, out_dir: Path, offset: int, skip: int, limit: int) -> int:
     import fitz  # PyMuPDF
 
     out_dir.mkdir(parents=True, exist_ok=True)
     with fitz.open(pdf_path) as doc:
         for i, page in enumerate(doc, start=1):
+            if skip != 0 and i + offset <= skip:
+                continue
+            if limit != 0 and i + offset > limit:
+                break
             pix = page.get_pixmap(dpi=DPI)
             out = out_dir / f"{i + offset}.png"
             pix.save(out)
@@ -70,6 +74,20 @@ def parse_args() -> argparse.Namespace:
         default=0,
         help="Optional integer offset added to 1-based PDF page numbers (default: 0).",
     )
+    parser.add_argument(
+        "skip",
+        nargs="?",
+        type=int,
+        default=0,
+        help="Optional integer skip, used to skip initial page numbers (default: 0).",
+    )
+    parser.add_argument(
+        "limit",
+        nargs="?",
+        type=int,
+        default=0,
+        help="Optional integer limit, used to limit the page numbers (default: 0).",
+    )
     return parser.parse_args()
 
 
@@ -77,6 +95,8 @@ def main() -> None:
     args = parse_args()
     pdf_path: Path = args.pdf_path
     offset: int = args.offset
+    skip: int = args.skip
+    limit: int = args.limit
 
     if not pdf_path.is_absolute():
         print(f"Expected an absolute PDF path: {pdf_path}", file=sys.stderr)
@@ -87,7 +107,7 @@ def main() -> None:
 
     out_dir = pdf_path.parent / "extracted"
     try:
-        n = convert_with_pymupdf(pdf_path, out_dir, offset)
+        n = convert_with_pymupdf(pdf_path, out_dir, offset, skip, limit)
         print(f"Done via PyMuPDF: {n} pages -> {out_dir}")
     except ImportError:
         print("PyMuPDF not installed, trying pdftoppm...", file=sys.stderr)

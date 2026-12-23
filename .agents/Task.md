@@ -1,9 +1,11 @@
 # Task
 
-I want you to coordinate the notes for **[textbook and edition]**, starting with **[chapter]**. Work on one chapter at a time so I can check my quota before you continue.
+I want you to coordinate the notes for the following textbook, starting with the chapter mentioned. Work on one chapter at a time so I can check my quota before you continue.
 
-- **Input directory** — [path to extracted page images]
-- **Output directory** — [path for finished notes]
+- **Textbook Name** — Calculus And Analytic Geometry (9e) 
+- **Starting Chapter** — 9
+- **Input directory** — /home/iusecookies64/Desktop/Tushar/notes/tempp/Calculus/extracted
+- **Output directory** — /home/iusecookies64/Desktop/Tushar/notes/content/Mathematics/Calculus And Analytic Geometry (9e)
 - **Special Instructions** — None
 
 1. Use the `contents/` images in the input directory to find each section’s start and end pages. Save a short chapter outline with page ranges and draft numbers in `tempp/<book-id>/ch<number>-work/`.
