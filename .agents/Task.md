@@ -2,10 +2,10 @@
 
 I want you to coordinate the notes for the following textbook, starting with the chapter mentioned. Work on one chapter at a time so I can check my quota before you continue.
 
-- **Textbook Name** — Calculus And Analytic Geometry (9e) 
-- **Starting Chapter** — 9
-- **Input directory** — /home/iusecookies64/Desktop/Tushar/notes/tempp/Calculus/extracted
-- **Output directory** — /home/iusecookies64/Desktop/Tushar/notes/content/Mathematics/Calculus And Analytic Geometry (9e)
+- **Textbook Name** — Introduction to Probability and Statistics for Engineers and Scientists (6e) - Sheldon M. Ross
+- **Starting Chapter** — 1
+- **Input directory** — /home/iusecookies64/Desktop/Tushar/notes/tempp/Statistics/extracted
+- **Output directory** — /home/iusecookies64/Desktop/Tushar/notes/content/Mathematics/Introduction To Probability And Statistics
 - **Special Instructions** — None
 
 1. Use the `contents/` images in the input directory to find each section’s start and end pages. Save a short chapter outline with page ranges and draft numbers in `tempp/<book-id>/ch<number>-work/`.
