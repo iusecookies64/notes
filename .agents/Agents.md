@@ -130,6 +130,14 @@ Use callouts as visual anchors for formal blocks while keeping surrounding expla
 - Fix OCR artifacts, broken line wraps, and garbled symbols.
 - Correct speech-to-text errors in transcripts into proper domain terminology (e.g., "sea moss" $\to$ "CMOS", "key map" $\to$ "K-map", "t p d" $\to$ `$t_{pd}$`).
 
+### 1.8 File Naming (Cross-Platform Compatibility)
+- Name all note files (and folders) so they are universally supported across Linux/Ubuntu, Windows, macOS, and Android file systems.
+- **Forbidden Characters:** Never use `<`, `>`, `:`, `"`, `/`, `\`, `|`, `?`, `*`, or control characters in filenames. Use a hyphen (`-`) instead of a colon (`:`) for subtitles or separators.
+- **Reserved Names & Boundaries:**
+  - Avoid Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`), even with an extension.
+  - Do not end a filename or folder name with a trailing space or period (`.`).
+- **Case & Length:** Avoid relying on case sensitivity to distinguish two files (e.g., `Notes.md` vs. `notes.md`), and keep filenames reasonably short so full paths stay well within cross-platform limits.
+
 ## 2. Skeleton Index Guidelines
 
 The **Skeleton Index** at the end of a note acts like a closed-book exam: testing exhaustive active recall of every concept, worked example, and problem without hints, formulas, or solutions.
