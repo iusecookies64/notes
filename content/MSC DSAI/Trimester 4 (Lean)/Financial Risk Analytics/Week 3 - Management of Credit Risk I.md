@@ -1,249 +1,261 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Week 3 follows a bank loan across its entire life cycle—from pricing expected credit losses before disbursement, to catching overdue accounts with strict 90-day rules, to absorbing defaults through provisions, write-offs, and capital buffers, and finally using an unsupervised autoencoder to spot disguised bad loans before regulators arrive.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Financial Risk Analytics/Week 3 - Management of Credit Risk I.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** How does a bank price credit risk upfront, classify unpaid loans objectively once they cross 90 days, handle provisioning and write-off tax shields without breaking its **Capital Adequacy Ratio (CAR)**, and use machine learning to spot hidden bad loans before a central-bank audit?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Financial Risk Analytics/Week 3 - Management of Credit Risk I.md>)
+> *(Currency key: **₹** = Indian Rupees; 1 lakh = 100,000; 1 crore = 100 lakh = 10 million.)*
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: Inside the Bank's Daily Loan-Book Kitchen
 
-Imagine you run a bank. Every time you hand a borrower ₹1 crore, you are taking a lopsided bet: if everything goes right, you earn a thin slice of interest; if it goes wrong, you can lose the entire ₹1 crore. Last week (Week 2) gave you the regulatory shield—Basel capital rules, $\text{RWA}$, and $\text{CAR}$. This week zooms inside the bank's actual lending trenches to answer one question: **how does credit risk move from a handshake at origination to a hit on equity capital—and how do we catch it before it blows up?**
+Week 2 zoomed out to global Basel safety shields. **Week 3 steps inside the bank's daily loan operations**—tracing what happens from the moment a loan is priced to the moment a regulator arrives to inspect hidden defaults.
 
-The chapter tells a tight, four-act story. In **Section 3.1**, we start *before* money leaves the vault: why lending is asymmetric, how banks price predictable losses into interest rates while reserving equity for surprises, and the five interacting forces that turn a healthy loan sour. In **Section 3.2**, the borrower stops paying, so regulators step in with rigid, calendar-driven rules (RBI's IRAC norms) that strip away bank discretion and flip a "master switch" on revenue recognition.
-
-Once a loan crosses that line, **Section 3.3** shows what breaks inside the financial statements: mandatory provisions drain profit, write-offs trigger a surprising tax shield, and defaults squeeze the Capital Adequacy Ratio ($\text{CAR}$) from both ends at once. Finally, **Section 3.4** reveals the dark side of all that accounting pain—banks are tempted to hide bad loans through *evergreening*—and walks through an unsupervised autoencoder lab built to smoke out disguised stress inside the "Standard" book *ahead* of a central-bank Asset Quality Review (AQR).
-
----
-
-# 3.1 Understanding Credit Risk
-
-Credit risk is simply the chance that a borrower or **counterparty** (the other side of a financial contract) fails to pay as promised. It lives not only in regular loans, but also in corporate bonds, financial guarantees, trade-finance letters of credit ($\text{LCs}$), and derivative contracts. Because lending carries thin margins, the goal is never *zero* risk (that kills interest income)—it is **maximizing risk-adjusted return** inside a continuous three-stage loop: **identify (mark)**, **quantify (measure)**, and **manage**.
-
-## Why Lending Is an Asymmetric Bet
-
-If you buy a company's shares, your downside is capped at what you invested while your upside is unlimited. Bank lending flips that geometry upside down: the lender's upside is capped at principal plus contractual interest, while the downside can wipe out $100\%$ of principal (net of recoveries). At a razor-thin $2\%$ annual net profit margin (₹2 lakh earned per ₹1 crore lent), a single ₹1 crore default with zero recovery erases the annual profits of **50 performing ₹1 crore loans**.
-
-> [!note] Watch the Two Meanings of "Margin"
-> In lending, **profit margin** (net interest margin) is earnings per unit lent, while **collateral margin** is the safety cushion between pledged asset value and loan size (lending ₹75 against ₹100 of gold gives a $25\%$ collateral margin).
-
-## Expected Loss vs. Unexpected Loss
-
-Because defaults happen regularly on some loans and catastrophically on others, banks split future losses into two buckets during **underwriting** (pre-disbursement credit evaluation):
-
-- **Expected Loss ($\text{EL}$):** The average, predictable loss over a horizon—treated like a routine cost of doing business, priced directly into loan interest rates, and covered by regular **provisions**.
-- **Unexpected Loss ($\text{UL}$):** The volatile upper-tail spike *above* $\text{EL}$ during recessions. Because credit losses are **heavily right-skewed** (most years stay near $\text{EL}$, rare crashes surge far right), pricing full tail risk would make loans uncompetitively expensive—so **equity capital** absorbs $\text{UL}$ to prevent **insolvency** ($\text{Assets} < \text{Liabilities}$).
-
-$$
-\text{EL} = \text{PD} \times \text{EAD} \times \text{LGD}
-$$
-
-In plain English, this just says: *your average expected loss equals the chance the borrower defaults ($\text{PD}$), times how much they owe when they do ($\text{EAD}$), times the fraction you permanently fail to recover ($\text{LGD} = 1 - \text{Recovery Rate}$).*
-
-Notice the clean split in what drives each lever. **$\text{PD}$** belongs to the *borrower* (credit history, bureau score like CIBIL, solvency) and drives **risk-based pricing**—stronger CIBIL scores get tighter spreads, weaker scores pay steeper premia. (Just remember: "credit spread" means the default-risk yield premium at origination, and in secondary bond trading a *widening* spread pushes bond prices *down*.) **$\text{LGD}$** belongs to the *deal structure* (collateral quality, depreciation, legal enforceability). That means a secured home loan and an unsecured personal loan to the **exact same borrower** share the same $\text{PD}$ but carry wildly different $\text{LGD}$—and therefore very different $\text{EL}$ and interest rates. Meanwhile, **$\text{EAD}$** is predictable on an amortizing term loan, yet sneaky on revolving credit lines or guarantees because distressed borrowers rush to max out unused limits right before defaulting.
-
-In the corporate loan example, a ₹1,000 crore portfolio with $1\%$ $\text{PD}$ and $50\%$ recovery ($\text{LGD} = 50\%$) generates ₹5 crore of annual $\text{EL}$—a $0.50\%$ loss spread. Added onto a $10\%$ base rate ($7\%$ deposit funding $+ 3\%$ operating overheads), the bank charges **$10.50\%$** just to break even before profit margin and capital accretion. Under Week 2's Standardised Approach, banks must also juggle **capital efficiency**: AAA corporates carry a $20\%$ risk weight versus $100\%$ for BBB/unrated firms, letting a bank lend five times more to AAA borrowers on the same capital base—though fiercer competition compresses AAA spreads.
-
-## Beyond One Borrower: Portfolio Risk, Seven Risk Types, and Books
-
-Analyzing one borrower handles **standalone risk**, where $\text{EL}$ adds up cleanly across loans. **Portfolio risk** is trickier because $\text{UL}$ depends on **default correlation** (whether borrowers crash together—low in calm times, spiking in recessions and wrecking diversification right when you need it), **credit migration risk** (a rating downgrade widens spreads and cuts a bond's *market value* immediately even without a missed payment), and **concentration risk** (putting too many eggs in one borrower, group, sector, or region).
-
-Across a bank's three compartments—the **banking book** (loans, bonds, trade bills, inter-bank placements held to maturity), **off-balance-sheet commitments** (guarantees, $\text{LCs}$, underwriting promises, undrawn credit lines), and the **trading book** (derivatives, $\text{FX}$, swaps, futures, options valued daily at **mark-to-market ($\text{MTM}$)**)—credit risk shows up in seven flavors:
-
-| Credit Risk Type | What Goes Wrong in Plain English |
-| :--- | :--- |
-| **1. Default** | Borrower misses scheduled principal or interest. |
-| **2. Counterparty** | Other side of a derivative/swap/$\text{FX}$ contract fails before maturity (hurts only when bank's **$\text{MTM}$ is positive**, meaning they owe us net value). |
-| **3. Settlement** | You pay your leg of a trade across time zones, then the other side never delivers theirs. |
-| **4. Concentration** | Overexposure to one borrower, group, sector, or region. |
-| **5. Spread / Migration** | Credit quality slips (downgrade) without defaulting, dragging down market price. |
-| **6. Country / Sovereign** | Politics or currency controls stop even willing borrowers from paying foreign debt. |
-| **7. Liquidity in Credit** | Thin secondary market traps you from selling or hedging an exposure. |
-
-Governance spans **three tiers**—**individual** (loan officers setting protective **covenants** and legally **perfecting collateral**), **portfolio** (risk teams capping correlations and concentrations), and **systemic** (central-bank exposure limits)—following a six-step origination workflow: estimate $\text{PD}$, $\text{EAD}$, $\text{LGD}$ $\to$ price $\text{EL}$ $\to$ check concentration limits $\to$ allocate equity capital for $\text{UL}$.
-
-## Why Loans Actually Go Bad: Five Compounding Sources
-
-A Non-Performing Loan ($\text{NPL}$, international sibling of India's NPA) is a late-stage *symptom*, not a disease. Creditworthiness rests on **ability to pay** (cash flow) and **willingness to pay** (integrity), shaped by five interacting sources:
-
-1. **Borrower-related (drives $\text{PD}$):** Thin operating cash flows, heavy leverage (such as high **Total Debt-to-EBITDA**, showing how many years of raw pre-debt operating earnings are needed to repay principal), eroding margins, weak governance, customer concentration, or **diversion of funds**.
-2. **Transaction-related (entirely in the bank's control; drives $\text{LGD}$):** Sloppy documentation, weak due diligence, poorly matched repayment schedules, illiquid collateral, and missing **Early Warning Signals ($\text{EWS}$)** like bounced checks.
-3. **Sector-level:** Cyclical downturns (real estate, textiles) or sudden policy shocks hitting whole industries at once—capped via the **Sector Concentration Ratio**.
-4. **Macroeconomic & external:** Recessions, rate hikes, tariffs, "black swans," and two-way currency shocks—*domestic depreciation* inflates foreign-debt burdens, while *domestic appreciation* squeezes exporters' local-currency revenues.
-5. **Off-balance-sheet crystallization:** Unfunded guarantees, $\text{LCs}$, or underwriting backstops suddenly turning into cash payouts right when clients stumble.
-
-> [!warning] Collateral Never Replaces Cash Flow
-> **Operating cash flow is the primary repayment source.** Collateral is only a secondary fallback—and during downturns, collateral values drop at the exact moment defaults surge.
-
-The textile exporter case makes this painfully concrete: a borrower with thin $5\%$ margins and $3.5\times$ Total Debt-to-EBITDA borrows against *cancellable* export orders and *specialized* textile inventory. When a $15\%$ domestic currency appreciation hits, foreign buyers cancel orders, profits vanish, and specialized inventory sells for pennies—all four risk dimensions compounding into a near-total loss. To defend against deliberate fraud (**malafide intent** and collusion), banks pair underwriting checklists and automated $\text{EWS}$ dashboards with dual controls: two randomly assigned independent valuers above collateral thresholds, two independent rating-agency viability checks before large restructurings, and shared fraud alerts through the **Indian Banks' Association (IBA)**.
-
----
-
-# 3.2 Loan Classification and Impairment
-
-Once you solve pricing before disbursement, a new headache shows up: *what happens when a borrower actually stops paying?* Left to human discretion, banks are tempted into **window-dressing**—pretending weak loans are fine to keep reported profits glowing. So India's **RBI IRAC norms** (*Income Recognition, Asset Classification, and Provisioning*, aligned with global **IFRS / Ind AS** "impaired asset" concepts) replace judgment with a cold, calendar-based **master switch** controlling three things at once: **income recognition**, **provisioning**, and **$\text{CAR}$**.
-
-## The 90-Day Line: Standard Assets vs. NPAs
-
-A **Standard Asset** is a performing loan with normal business risk (still carrying a tiny general provision for unseen portfolio risk). Cross the delinquency line and it becomes a **Non-Performing Asset (NPA)**—and crucially, missing even a *single* interest installment drags the **entire outstanding loan principal** into NPA status.
-
-| Loan Product | When It Becomes an NPA |
-| :--- | :--- |
-| **Term Loans & Bills Purchased/Discounted** | Interest and/or principal overdue for **more than 90 days** |
-| **Overdraft ($\text{OD}$) / Cash Credit ($\text{CC}$)** | **"Out of order"** for **more than 90 days** (balance sits above limit/drawing power, or credits fail to cover debited interest) |
-| **Agricultural Crop Loans** | Overdue **2 crop seasons** (short-duration) or **1 crop season** (long-duration) |
-
-Before Day 90, regulators force banks to watch the runway using **Special Mention Accounts (SMAs)**—still *Standard Assets* technically, so interest still accrues and zero NPA-specific provision applies, but escalating alarms ring: **SMA-0** (1–30 days), **SMA-1** (31–60 days), and **SMA-2** (61–90 days). And remember the **partial-payment rule** from the worked example: if a borrower owes ₹1 lakh and pays ₹50,000 on Day 75, the clock does **not** reset—only paying $100\%$ of overdue dues cures the account.
-
-## The Revenue Flip and the Shadow Ledger
-
-The moment a loan hits NPA, **income recognition switches from accrual to cash basis**. The bank stops booking unpaid interest as income, **reverses all previously accrued unrealized interest** straight out of current-period profit, and tracks future interest, compound interest, and legal/auction costs inside an off-P&L **shadow (subsidiary) ledger**. That protects honest profit reporting *without* surrendering legal claims while pursuing collateral auctions (e.g., under India's **SARFAESI Act**, which bypasses slow civil-court decrees). If an auction raises more than total shadow-ledger dues, the surplus legally returns to the borrower.
-
-## Aging Into Deeper Trouble: Substandard, Doubtful, and Loss
-
-The longer a loan stays broken, the worse recovery odds get. Once classified as an NPA, unresolved loans slide automatically down a calendar escalator—except for the bottom rung:
-
-- **Substandard ($\le 12$ months as NPA):** Well-defined weaknesses; illustrative recovery $\sim 70\%$.
-- **Doubtful (beyond 12 months as NPA):** Full recovery highly improbable, split by *time spent in Doubtful*: **D1** ($\le 1$ yr; Year 2 total), **D2** ($1\text{–}3$ yrs; Years 3–4 total), **D3** ($>3$ yrs; beyond Year 4).
-- **Loss Asset:** Uncollectible and no longer a bankable asset (even with negligible salvage value). Unlike earlier automatic steps, **Loss requires formal identification** by the bank, auditors, or RBI inspectors—and can happen *immediately* if fraud or gross collateral overvaluation surfaces.
-
-Globally, regulators use five similar labels (Special Mention, Substandard, Doubtful, Loss/*charge-off*, and Partially Charged-Off Loans) mapped onto the **Basel III / IFRS 9 three-stage model**: **Stage 1** (Standard), **Stage 2** (SMA / early Substandard—crucially *forward-looking*, flagging rising credit risk even *before* a missed payment!), and **Stage 3** (Doubtful D1–D3 and Loss).
-
----
-
-# 3.3 Provisioning Norms, Write-Offs, and Financial Statement Impact
-
-Classifying a loan as an NPA immediately forces the bank to pay the accounting bill—because if a bank distributed operating profits as **dividends** without deducting bad-loan losses, depositors would be left holding an empty bag.
-
-## Mandatory Provisions: Locking Profits Inside the Bank
-
-A **loan loss provision** is a non-cash expense carved out of current profit while the loan stays on the books for recovery. Under double-entry accounting, it cuts **P&L net profit** (shrinking **Retained Earnings** in Equity) and builds **Accumulated Provisions** (a contra-asset reducing **Net Loans**) on the Asset side—keeping cash inside the bank.
-
-| Category | Condition / Sub-Stage | Minimum RBI Provision Rate |
-| :--- | :--- | :--- |
-| **Standard** | Agri & SME / General / Commercial Real Estate (CRE) | **$0.25\%$ / $0.40\%$ / $1.00\%$** *(contingent reserve; excluded from Net NPA)* |
-| **Substandard** | Secured / Infrastructure (escrow) / Unsecured ($\le 10\%$ security) | **$15\%$ / $20\%$ / $25\%$** of total outstanding |
-| **Doubtful** | Unsecured portion *(all D1–D3)* | **$100\%$** immediately |
-| **Doubtful** | Secured portion — **D1 / D2 / D3** | **$25\%$ / $40\%$ / $100\%$** of realizable security value |
-| **Loss** | Confirmed uncollectible / fraud | **$100\%$** (or full write-off) |
-
-Watch the **split rule** on partially secured Doubtful loans: carve off the unsecured shortfall and provision it at $100\%$ right away, then apply the D1/D2/D3 rate only to the realizable collateral value. As the housing-loan example shows, a ₹1 crore fully secured loan aging from Substandard through D3 steps cumulatively from ₹15L $\to$ ₹25L $\to$ ₹40L $\to$ ₹100L, charging **incremental P&L hits** of ₹15L, ₹10L, ₹15L, and ₹60L.
-
-On top of the baseline schedule, regulators deploy **floating provisions** (voluntary countercyclical reserves barred from *earnings smoothing*, usable only in systemic crises with Board and regulator approval), **accelerated provisioning** (punishment for concealed stress or *evergreening*), and a minimum **Provisioning Coverage Ratio (PCR)** of **$70\%$**:
-
-$$
-\text{PCR} = \frac{\text{Specific Provisions} + \text{Floating Provisions}}{\text{Gross NPAs}} \times 100\%
-$$
-
-In plain English, PCR just asks: *what percentage of your raw bad loans is already cushioned by real NPA reserves?* (Standard-asset contingent provisions stay out of the numerator.)
-
-## Write-Offs vs. Waivers — and the Tax Asymmetry Trap
-
-A **write-off** permanently clears an unrecoverable loan off the balance sheet—reducing headline Gross NPA—but it is **not a loan waiver**. A *waiver* legally cancels the debt; a *write-off* is purely an **accounting derecognition** that moves the claim into an off-balance-sheet **memorandum (recovery) pool** while credit-bureau flags and lawsuits keep chasing repayment. (Any later cash recovery gets booked as *Other Income* and taxed.) If the loan was already $100\%$ provisioned, writing it off causes zero extra P&L hit; if unprovisioned, it hits P&L immediately.
-
-Here is the crucial financial twist that shapes bank strategy:
-
-$$
-\text{Tax Shield} = \text{Write-Off} \times \text{Tax Rate}
-$$
-
-In plain English, *tax authorities refuse to let banks deduct estimated NPA provisions—but qualifying write-offs count as realized losses and cut your tax bill rupee-for-rupee by the tax rate.*
-
-In the **Bank Y example** (₹500 crore operating profit, $30\%$ tax rate, ₹250 crore total NPA hit): booking all ₹250 crore as a *provision* leaves full ₹500 crore taxable (₹150 crore tax), slicing **PAT by ~71.4%** down to **₹100 crore** (a brutal $60\%$ effective tax rate!). Switching ₹50 crore into a qualifying *write-off* drops taxable income to ₹450 crore, saves **₹15 crore in tax**, and lifts PAT (and core equity capital) to **₹115 crore**. Tax law limits and auditor/RBI proof of uncollectibility stop banks from abusing Day-91 write-offs purely to harvest tax shields.
-
-## The Domino Cascade and the Dual Squeeze on CAR
-
-Because customer deposits are contractually fixed, asset write-downs hammer equity disproportionately: in the simplified balance sheet example, just a **$2.5\%$ asset drop** (₹100 cr $\to$ ₹97.5 cr) wipes out **$25\%$ of equity** (₹10 cr $\to$ ₹7.5 cr). Asset quality ratios separate raw scale from leftover exposure: **Gross NPA Ratio** (`Gross NPA / Gross Advances`) reveals how badly origination broke down, while **Net NPA Ratio** (`Net NPA / Net Advances`, subtracting NPA provisions from both) shows the unprovisioned overhang still hanging over capital.
+First, we map how credit risk is priced and where defaults really come from (`3.1`) → next, we see how **RBI's IRAC** rules objectively label overdue loans as **NPAs** and stop fake interest income (`3.2`) → then we trace how **provisions**, **write-off tax shields**, and rising risk weights squeeze a bank's **CAR** (`3.3`) → finally, we build an **unsupervised autoencoder** to catch disguised bad loans before a central-bank **Asset Quality Review (AQR)** (`3.4`).
 
 ```mermaid
 flowchart LR
-    A["Loan Turns NPA (>90 Days)"] --> B["Accrual Stops + Reversal"]
-    B --> C["Tax-Inefficient Provisions"]
-    C --> D["Tier 1 Capital Shrinks"]
-    A --> E["Risk Weights Rise (RWA Up)"]
-    D --> F["Dual Squeeze: CAR Drops"]
-    E --> F
-    F --> G["PCA Curbs & Funding Costs Up"]
+    A["Loan Turns NPA (>90 Days)"] --> B["Accrual Stops + Interest Reversed"]
+    B --> C["Tax-Inefficient Provisions Cut PAT"]
+    C --> D["Tier 1 Shrinks + RWA Jumps (Dual Squeeze!)"]
+    D --> E["CAR Falls -> PCA Curbs / Costlier Funding"]
 ```
-
-That **dual squeeze on $\text{CAR}$** (`Regulatory Capital / RWA`) hits from *both* sides: the **numerator** shrinks (non-deductible provisions erode Tier 1 retained earnings), while the **denominator** swells (defaulted loans carry higher risk weights). In the worked example, ₹150 crore of provisions plus ₹500 crore higher $\text{RWA}$ knock $\text{CAR}$ from $10.00\%$ down to **$8.10\%$**—a **$190\text{ bps}$** drop ($1$ percentage point $= 100\text{ bps}$), leaving just $10\text{ bps}$ above the $8.0\%$ global Basel floor and *below* India's $11.5\%$ benchmark. Edge too close and defensive moves kick in: halting new lending, buying safe government bonds, **securitizing** loans to shed $\text{RWA}$, issuing discounted equity, or falling under RBI's **Prompt Corrective Action (PCA)** curbs. Second-order market ripples—rating downgrades, costlier **wholesale funding**, thinner **Net Interest Margin ($\text{NIM}$)**, and falling share prices—then feed right back into a slower macro economy and even more defaults.
-
-> [!summary] Four-Step Stress-Cycle Playbook
-> Track both Gross and Net NPA ratios $\to$ forecast P&L with non-deductible provisions in mind $\to$ stress-test $\text{CAR}$ on *both* numerator and denominator $\to$ execute qualifying write-offs on truly uncollectible accounts to capture the tax shield and defend Tier 1 capital.
 
 ---
 
-# 3.4 Detecting Hidden Stress Before an AQR
+# 3.1 Understanding Credit Risk, Pricing & Five Root Causes
 
-Look back at the brutal cascade in Section 3.3—now put yourself in a stressed banker's shoes. No wonder weak banks are tempted toward **forbearance** (repeatedly stretching repayment schedules) and **evergreening** (slipping a borrower a fresh loan right before Day 90 so they can pay overdue interest and reset the clock). In India, years of disguised bad loans fueled the **twin balance sheet problem**, paralyzing both over-leveraged corporates and capital-starved banks.
+Credit risk management runs as a continuous **3-step loop**: **Identify (mark)** $\to$ **Quantify (measure)** $\to$ **Manage**. Formally, **credit risk** is the chance that a borrower or **counterparty** (the other side of a financial contract) fails to pay as promised. It shows up on the **balance sheet** (loans, **corporate bonds**) *and* **off-balance-sheet** (**financial guarantees**, trade **letters of credit [LCs]** where an importer's bank promises to pay an overseas exporter, and **derivatives**). The goal is **NOT zero risk** (that earns zero interest!), but **maximizing risk-adjusted return** inside safe limits.
 
-Central banks smash that concealment cycle with an **Asset Quality Review (AQR)**—an aggressive inspection that audits borrower cash flows directly, cross-checks shared borrowers across banks, unmasks cosmetic restructurings, and forces mass reclassifications with catch-up provisions. The Week 3 lab asks: *can analytics spot disguised stress hiding inside the `"Standard"` book **before** the AQR knocks on the door?*
+## Asymmetric Payoffs, Expected Loss (EL) & Unexpected Loss (UL)
 
-## Why Unsupervised Learning? Setting Up the Lab
+Lending has a brutal **one-sided payoff** (exact opposite of buying stocks): if everything goes great, you only earn fixed interest; if things fail, you can lose **$100\%$ of the principal**! At a $2\%$ annual net profit margin (₹2 lakh profit per ₹1 crore lent), **one full ₹1 crore default wipes out the profits of 50 good loans!** *(Word check: **profit margin** = net earnings per rupee lent; **collateral margin** = extra asset safety buffer, e.g., lending ₹75 against ₹100 gold = $25\%$ buffer.)*
 
-The simulated dataset (`corporate_financials_preaqr.csv`) tracks $N = 500$ corporate borrowers across **six financial ratios**: profitability (`ebitda_margin`), leverage (`debt_to_ebitda`), debt servicing (`interest_coverage`, where $\le 1\times$ screams evergreening!), short-term liquidity (`current_ratio`), demand momentum (`revenue_growth`), and **`promoter_pledge_pct`** (controlling shareholders pledging their own equity shares as collateral—a red flag for exhausted bank credit and forced-sale risk).
+During **underwriting** (pre-loan screening), banks split future losses into two parts:
+1. **Expected Loss (EL) — Predictable average yearly loss:** Treated like a normal operating cost, priced directly into the loan interest rate, and covered by routine **provisions** (profit set aside for expected losses):
+   $$
+   \text{EL} = \text{PD} \times \text{EAD} \times \text{LGD}
+   $$
+   - **PD** (*Probability of Default*): Chance the *borrower* defaults within 1 year (e.g., Indian **CIBIL** scores drive **risk-based pricing** via a **risk premium / credit spread**: $8.60\%$ for $\ge 750$, $8.70\%$ for $740\text{–}750$, and $+1.65\%$ extra for $550\text{–}649$).
+   - **EAD** (*Exposure at Default*): Rupee balance owed when default hits (predictable on fixed **amortizing term loans**, uncertain on **revolving credit cards/overdrafts** where struggling clients drain unused limits first!).
+   - **LGD** (*Loss Given Default* = $1 - \text{Recovery Rate}$): Fraction lost after selling collateral and legal recovery. Because **PD belongs to the borrower** while **LGD belongs to the loan structure**, two loans to the *same* borrower (one secured by property, one unsecured) have very different ELs and interest rates! *(Word check: **credit spread** = risk markup added to a loan rate, OR extra yield bond investors demand—when spreads "widen," bond prices fall!)*
+2. **Unexpected Loss (UL) — Rare crisis tail spikes above EL:** Credit losses follow a **heavily right-skewed curve** (mostly tiny losses, rare huge recession crashes). You can't charge recession-crash rates in normal times, so **UL is absorbed by the bank's equity capital!** *(Example: If $\text{EL} = \text{₹}40\text{ cr}$ and actual losses hit ₹120 cr, provisions cover ₹40 cr and **equity capital** absorbs the extra ₹80 cr—which is why loan rates also need a profit margin for **capital accretion** [retaining earnings]!)*
 
-Why not train a **supervised** classifier? Two fatal blockers before a bank's *first* AQR: (1) **no ground truth** (`post_aqr_classification` doesn't exist yet), and (2) **label bias** (`pre_aqr_classification` is polluted by the very evergreening and forbearance we're hunting). Assuming most `"Standard"` borrowers are genuinely healthy while hidden stress is an atypical minority, **unsupervised anomaly detection** learns what "normal" looks like without trusting internal stress labels.
+**Worked Pricing Example:** A bank lends ₹1,000 cr ($\text{EAD}$) with $1\%$ $\text{PD}$ and $50\%$ recovery ($\text{LGD} = 50\%$):
+- $\text{EL} = 0.01 \times 1{,}000 \times 0.50 = \mathbf{\text{₹}5\text{ cr/yr}}$ ($0.50\%$ of exposure).
+- If deposits cost $7\%$ and operating overhead is $3\%$ ($10\%$ break-even base rate), adding the $0.50\%$ EL spread sets the loan rate at **$10.50\%$** (₹105 cr revenue = ₹70 cr depositors + ₹30 cr overheads + ₹5 cr EL!).
+- *Capital efficiency trade-off:* Under Standardised risk weights (FD/gold $\approx 0\%$, homes $25\%\text{–}75\%$, AAA $20\%$, BBB/unrated $100\%$), a bank can lend **$5\times$ more** to AAA firms than BBB firms on the same capital—but AAA interest spreads are much thinner!
 
-## The Autoencoder Pipeline and Bottleneck Logic
+## Portfolio Risk, 7 Credit Risk Types & Bank Books
 
-An **autoencoder** compresses each standardized 6-ratio borrower vector through a narrower **bottleneck layer** ($h = 4 < p = 6$) and tries to rebuild it on the other side. For a credit committee, it learns the *normal multivariate financial blueprint* tying profitability, leverage, coverage, liquidity, growth, and promoter pledges together. Healthy firms compress and reconstruct cleanly; weird mismatched firms (say, steady reported sales paired with bloated leverage, dismal interest coverage, and sky-high promoter pledges) produce a high Mean Squared Error (**reconstruction error**):
+While **EL adds linearly**, **portfolio UL does NOT** because of three portfolio forces:
+- **Default Correlation:** Borrowers failing together (stays low in good times, **spikes in recessions** right when you need diversification!).
+- **Credit Migration (Transition) Risk:** A rating downgrade (e.g., BBB $\to$ BB) widens market spreads and drops a bond's **market value** (resale price) immediately—even before any missed payment (while ledger **book value** stays unchanged)!
+- **Concentration Risk:** Putting too many eggs in one borrower, corporate group, industry, or region.
 
+**The Seven Types of Credit Risk:**
+
+| Risk Type | Plain-English Meaning |
+| :--- | :--- |
+| **1. Default Risk** | Borrower fails to pay scheduled principal or interest on time. |
+| **2. Counterparty Risk** | Other party in a derivative, swap, or foreign-exchange (**FX**) contract defaults before it ends. |
+| **3. Settlement Risk** | You send your payment leg first, and the other side fails before sending theirs (e.g., across time zones). |
+| **4. Concentration Risk** | Too much exposure to one borrower, group, industry, or region. |
+| **5. Credit Spread / Migration Risk** | Downgrade or worsening reputation widens spreads and cuts resale value without immediate default. |
+| **6. Country / Sovereign Risk** | Foreign political chaos or currency freezes block willing borrowers from sending foreign-currency payments. |
+| **7. Liquidity Risk in Credit** | Can't sell or hedge a loan/bond quickly in a thin **secondary market** (resale market). |
+
+**Where Credit Risk Lives Across a Bank's Three Books:**
+1. **Banking Book (On-Balance Sheet):** Loans, investment bonds, trade **acceptances / bills of exchange** (short-term written trade payment promises), and inter-bank loans held to maturity.
+2. **Off-Balance Sheet Commitments:** Guarantees, LCs, **underwriting commitments** (promises to buy unsold client bonds/shares), undrawn credit lines.
+3. **Trading Book:** Marketable FX, futures, **interest rate swaps** (swapping fixed for floating rates), and **options**—revalued daily at **mark-to-market (MTM)** (current market close-out price). **Key rule:** Counterparty default hurts the bank ONLY when the derivative's MTM is **positive** (they owe *us* net value!).
+
+**Governance & Origination:** Managed across **3 tiers** (**Individual** [covenants + **perfecting collateral**, i.e., finishing legal/lien filings so court priority holds] $\to$ **Portfolio** $\to$ **Systemic** central-bank caps) via a **6-step workflow**: `(1) Estimate PD → (2) Find EAD → (3) Assess LGD → (4) Price EL → (5) Check concentration caps → (6) Allocate equity for UL`.
+
+## Five Root Sources of Credit Risk (Why Loans Really Fail)
+
+A **Non-Performing Loan (NPL)** is a late symptom, not the disease. Creditworthiness requires both **ability to pay** (cash flow) and **willingness to pay** (integrity), driven by **five interacting dimensions**:
+1. **Borrower-Related (drives PD):** Weak **operating cash flow**, high **leverage** (debt vs. equity), shrinking profit margins, thin net worth; weak management/**corporate governance**, single-customer reliance, or **diversion of funds**.
+2. **Transaction-Related (100% in bank's control — drives LGD):** Broken legal titles blocking **foreclosure** (seizing/selling collateral), illiquid collateral, mismatched repayment schedules, sloppy **due diligence**, or ignoring post-disbursal **Early Warning Signals (EWS)**.
+3. **Industry / Sector-Level:** **Cyclical sectors** (real estate, textiles) swing wildly vs. **defensive** essentials; sudden tax/environmental rule shifts. Capped via **Sector Concentration Ratio** $= \text{Sector Exposure} / \text{Total Portfolio}$.
+4. **Macroeconomic / External:** Recessions, rate hikes, tariffs, **"black swan"** shocks (pandemics/wars), and **two-sided exchange-rate shocks**:
+   - *Rupee weakens* (USD 1 rises ₹80 $\to$ ₹92): crushes domestic firms with unhedged USD debt (USD 1M jumps ₹8.0 cr $\to$ ₹9.2 cr!).
+   - *Rupee strengthens* (USD 1 drops ₹85 $\to$ ₹72): squeezes **exporters** (USD 10 earns only ₹720 instead of ₹850 against fixed rupee wages!).
+5. **Off-Balance Sheet:** **Non-funded** guarantees/LCs **crystallize** into real funded cash payouts when clients fail!
+
+> [!warning] Golden Rule: Collateral NEVER Replaces Cash Flow!
+> **Operating cash flow is the primary repayment source; collateral is only a backup.** Foreclosure is slow and costly—and during recessions, collateral prices crash right when defaults spike!
+
+**Case Study — Compounding Risk in a USD 5M Textile Exporter Default:** Thin $5\%$ profit margins + high $3.5\times$ **Total Debt-to-EBITDA** *(EBITDA = pre-debt, pre-tax operating cash proxy; $3.5\times$ means 3.5 years of raw earnings just to cover debt)* (**Borrower**) + *cancellable* export orders and *specialized* textile inventory collateral (**Transaction**) + cyclical FX-sensitive sector (**Sector**) + $15\%$ domestic currency appreciation (**Macro**). Foreign buyers cancel orders, thin margins turn negative, and specialized stock sells for pennies ($\text{LGD} \to 100\%$) $\to$ near-total USD 5M loss!
+
+*Fraud & Operational Controls:* Pre-disbursal checklists, automated EWS dashboards, and anti-**malafide intent** (deliberate fraud/collusion) rules: **two random independent valuers** on large collateral, **two independent rating-agency viability reviews** before big corporate restructurings, and sharing fraud tactics (**modus operandi**) across banks via the **Indian Banks' Association (IBA)**.
+
+---
+
+# 3.2 Loan Classification & Impairment (RBI IRAC & IFRS 9)
+
+Leaving bad-loan labels to bank discretion invites **window-dressing** (hiding rotten loans to fake profits). RBI's **IRAC Norms** (*Income Recognition, Asset Classification, and Provisioning*)—aligned with global **IFRS** and **Ind AS** (**impaired assets**)—set strict calendar triggers acting as a **master switch** controlling **(1) income recognition**, **(2) provisioning**, and **(3) CAR**.
+
+## Standard Assets, SMAs & Objective NPA Triggers
+
+- **Standard Asset:** Performing normally (still carries a small **general provision** for hidden latent risk).
+- **Special Mention Accounts (SMAs — 90-Day Early Warning Runway inside Standard Assets):**
+  - **SMA-0** ($1\text{–}30$ days overdue): First alert; contact borrower.
+  - **SMA-1** ($31\text{–}60$ days): Persistent delay; intense cash-flow check.
+  - **SMA-2** ($61\text{–}90$ days): Final pre-NPA rescue/restructuring window.
+- **Non-Performing Asset (NPA) — Product-Specific Triggers:**
+  1. **Term Loans & Bills Purchased/Discounted:** Interest or principal overdue **$>90$ days**.
+  2. **Overdraft (OD) / Cash Credit (CC):** **"Out of order" for $>90$ days** (balance stays past sanctioned limit/**drawing power**, or deposited *credits* don't cover interest *debited*).
+  3. **Agricultural Crop Loans:** Overdue **2 crop seasons** (short-duration) or **1 crop season** (long-duration).
+
+**Two Must-Know Calendar Rules (Worked Examples):**
+1. **Entire Loan Turns NPA:** A ₹5 cr term loan misses its March 31 ₹15L interest installment $\to$ Apr 30 (30d), May 31 (61d), Jun 29 (90d), **Jun 30 / Jul 1 ($>90$d)**: the **entire ₹5 cr principal** (not just ₹15L!) turns NPA!
+2. **Partial Payment Trap:** Paying ₹50,000 of an overdue ₹1,00,000 installment on Day 75 does **NOT reset the 90-day clock!** Only paying **$100\%$ of overdue dues** cures the account!
+
+## Accrual-to-Cash Shift, Shadow Ledger & NPA Tiers
+
+When a loan turns NPA, **accrual accounting stops immediately**: interest switches to strict **cash basis** (counted ONLY when real cash arrives), and **all previously accrued unrealized interest is reversed** out of profit (e.g., ₹3L accrued during Jan–Mar SMA on a ₹1 cr $12\%$ loan is reversed on April 1).
+
+To protect legal claims without faking P&L profits, the bank moves billing to an off-P&L **shadow (subsidiary) ledger** tracking unpaid principal, normal/**compound interest** (interest on unpaid interest), and legal/auction fees while seizing collateral under India's **SARFAESI Act** (allowing secured banks to seize & auction property without waiting years in civil court). If an auction fetches ₹1.20 cr against ₹1.00 cr of total shadow-ledger dues, the bank keeps ₹1.00 cr and **legally refunds the ₹20 lakh surplus** to the borrower!
+
+> [!warning] Three Classic NPA Myths (All FALSE!)
+> 1. *"Government-guaranteed loans can't turn NPA."* **False!** They still turn NPA past 90 days, stop accrual, and reverse unrealized interest; guarantees reduce *provisioning*, not NPA status!
+> 2. *"Banks can pause the 90-day clock while negotiating restructuring."* **False!** The 90-day trigger is automatic and non-negotiable.
+> 3. *"NPAs earn zero income."* **False!** NPAs recognize interest strictly on a **cash basis** whenever actual cash arrives.
+
+**Three Progressive NPA Tiers (Automatic Aging vs. Formal Finding):**
+- **Substandard:** NPA for **$\le 12$ months** (illustrative ~70% recovery).
+- **Doubtful:** Stuck in Substandard for **$>12$ months** — splits by *time inside Doubtful*:
+  - **D1 ($\le 1$ yr in Doubtful):** Months 13–24 as NPA (Year 2).
+  - **D2 ($1\text{–}3$ yrs in Doubtful):** Months 25–48 as NPA (Years 3–4).
+  - **D3 ($>3$ yrs in Doubtful):** Beyond Year 4 as NPA.
+- **Loss Asset:** Formally declared uncollectible by **bank, auditors, or RBI** (no longer a **bankable asset** despite tiny **salvage value**). *Unlike automatic calendar aging from Substandard $\to$ D3, Loss requires formal identification—and can happen immediately on fraud or huge collateral overvaluation!* *(Example: A ₹10 cr loan turning NPA on Apr 1, 2023 ages automatically: Substandard [2023–24] $\to$ D1 [2024–25] $\to$ D2 [2025–27] $\to$ D3 [Apr 2027+] until formally tagged Loss.)*
+
+**Global Alignment (Basel III / IFRS 9 3-Stage Model):**
+- **Stage 1** (low risk) $\leftrightarrow$ **Standard Assets** | **Stage 2** (significant risk jump — *forward-looking even before missed payments!*) $\leftrightarrow$ **SMA / Early Substandard** | **Stage 3** (credit-impaired) $\leftrightarrow$ **Doubtful (D1–D3) & Loss** *(international tiers also track **charge-offs** [write-offs] and **partially charged-off** loans)*.
+
+---
+
+# 3.3 Provisioning, Write-Off Tax Shields & the CAR Dual Squeeze
+
+## Escalating Provisioning Rules & PCR
+
+A **loan loss provision** charges expected bad-loan losses against today's profit so the bank doesn't pay out fake profits as **dividends**. Crucially, booking a provision causes **ZERO cash outflow**: on the P&L it lowers net profit & Retained Earnings (Equity), and on the Balance Sheet it adds to **Accumulated Provisions** (a contra-asset shrinking Net Loans).
+
+| Asset Category | Condition | RBI Minimum Provision | Key Rule |
+| :--- | :--- | :---: | :--- |
+| **Standard** | Agri & SME / General / Commercial Real Estate | **$0.25\%$ / $0.40\%$ / $1.00\%$** | Held as **contingent provisions** — **NOT** deducted from GNPA to get Net NPA! |
+| **SMA (0–2)** | $1\text{–}90$ days overdue | **$0\%$ NPA-specific** | Still Standard; no extra NPA reserve yet |
+| **Substandard** | Secured / Unsecured / Escrow Infrastructure | **$15\%$ / $25\%$ / $20\%$** | Unsecured if **realizable security $\le 10\%$**; **escrow** ring-fences infra cash flows |
+| **Doubtful** | **Unsecured portion** (always!) | **$100\%$** | Split loan into unsecured ($100\%$) + secured slices! |
+| **Doubtful** | **Secured portion:** D1 / D2 / D3 | **$25\%$ / $40\%$ / $100\%$** | E.g., ₹100L D1 with ₹60L security = $100\%(40) + 25\%(60) = \mathbf{\text{₹}55\text{L}}$ |
+| **Loss** | Identified uncollectible / fraud | **$100\%$** (or write off) | Full loss recognized immediately |
+
+*Worked Sequential Example (₹1 cr fully secured housing loan):* **Cumulative** vs. **Incremental** P&L charges: Substandard ₹15L (**+₹15L**) $\to$ D1 ₹25L (**+₹10L**) $\to$ D2 ₹40L (**+₹15L**) $\to$ D3 ₹100L (**+₹60L**) — total charges = ₹100L!
+
+- **Floating Provisions:** Voluntary boom-time cushions; **banned from earnings smoothing**; usable *only* in systemic crises with Board + RBI sign-off.
+- **Accelerated Provisioning:** Punitive step-up charged when RBI catches concealed stress or **evergreening** (giving fresh top-up loans right before Day 90 so the borrower pays old interest with the bank's own cash!).
+- **Provisioning Coverage Ratio (PCR — RBI minimum $\ge 70\%$):** Countercyclical safety cushion (excludes Standard contingent provisions!):
+  $$
+  \text{PCR} = \frac{\text{Specific Provisions} + \text{Floating Provisions}}{\text{Gross NPAs}} \times 100\% \ge 70\%
+  $$
+  *(Bank Z Check: ₹700 cr specific + ₹50 cr floating on ₹1,000 cr GNPA $\to \text{PCR} = 750/1{,}000 = \mathbf{75\%} \ge 70\%$ — compliant!)*
+
+## Write-Offs vs. Waivers & The Huge Tax Shield
+
+- **Write-Off $\neq$ Loan Waiver!** A **waiver** legally cancels the debt; a **write-off** only cleans the balance sheet while moving the claim into an off-balance-sheet **memorandum recovery pool** (borrower still legally owes $100\%$, CIBIL stays flagged, and later cash collections enter taxable **Other Income**).
+  - *Already $100\%$-provisioned loan:* Writing off ₹10 cr shrinks Gross Loans & Accumulated Provisions by ₹10 cr each — **zero extra P&L hit**, lowers headline Gross NPA!
+  - *Unprovisioned direct write-off:* Hits P&L directly for ₹10 cr.
+- **The Tax Asymmetry (Exam Favorite!):** Tax rules view provisions as guesses, so **NPA provisions are NOT tax-deductible**, whereas **qualifying loan write-offs ARE tax-deductible**, creating a real cash **tax shield**:
+  $$
+  \text{Tax Shield} = \text{Write-Off} \times \text{Tax Rate}
+  $$
+  *(Guardrails stopping premature Day-91 tax-harvesting write-offs: Income Tax statutory limits + RBI/auditor proof of uncollectibility!)*
+
+**Worked Tax Example (Bank Y: ₹500 cr Operating Profit, $30\%$ Tax Rate, ₹250 cr NPA Hit):**
+
+| Line Item (₹ crore) | Baseline (No NPA) | Option 1: ₹250 cr Provision | Option 2: ₹200 cr Provision + ₹50 cr Write-Off |
+| :--- | :---: | :---: | :---: |
+| **Profit Before Tax (PBT)** | $500$ | $250$ | $250$ |
+| **Taxable Income** *(Provisions added back!)* | $500$ | $500$ | $500 - 50 = \mathbf{450}$ |
+| **Corporate Tax ($30\%$)** | $(150)$ | $(150)$ *(effective $60\%$!)* | **$(135)$** *(saves ₹15 cr!)* |
+| **Profit After Tax (PAT)** | **$350$** | **$100$** *(down $71.4\%$!)* | **$115$** *(+₹15 cr core equity saved!)* |
+
+## Financial Statement Ripple & The CAR Dual Squeeze
+
+Because **customer deposits stay fixed**, losses hit owners' equity hard! On a ₹100 cr bank (₹90 cr deposits, ₹10 cr equity), a ₹0.5 cr interest reversal + ₹2.0 cr provision ($2.5\%$ asset drop) wipes out **$25\%$ of equity** (₹10 cr $\to$ ₹7.5 cr)!
+
+**Gross vs. Net Asset Quality Ratios:**
+$$
+\text{Net NPA} = \text{Gross NPA} - \text{NPA Provisions}, \qquad \text{Gross NPA Ratio} = \frac{\text{Gross NPA}}{\text{Gross Advances}}, \qquad \text{Net NPA Ratio} = \frac{\text{Net NPA}}{\text{Gross Advances} - \text{NPA Provisions}}
+$$
+*Worked Check (Bank Y — ₹10,000 cr Gross Advances, ₹500 cr GNPA, ₹300 cr Provisions):* Net NPA = **₹200 cr**, Net Advances = **₹9,700 cr**, **GNPA Ratio = $5.00\%$**, **NNPA Ratio = $200/9{,}700 = 2.06\%$**.
+
+**The CAR Dual Squeeze (Worked Example):** NPAs hit $\text{CAR} = \text{Capital} / \text{RWA}$ from **both sides at once**:
+- Starting Tier 1 = ₹1,000 cr, RWA = ₹10,000 cr $\to \text{CAR} = \mathbf{10.00\%}$.
+- ₹150 cr provisioning charge cuts **numerator** to ₹850 cr ($-150\text{ bps}$), while higher risk weights on bad loans inflate **denominator** to ₹10,500 cr ($-40\text{ bps}$) $\to \text{CAR}_{\text{post}} = 850/10{,}500 = \mathbf{8.10\%}$ (**$-190\text{ bps}$ crash**, just $10\text{ bps}$ above the $8\%$ global floor!).
+
+Low CAR forces banks to freeze lending, buy govt bonds, **securitize** (pool & sell) loans, or sell discounted shares—and triggers RBI **PCA** curbs. Outside, rating downgrades make **wholesale funding** costlier, squeezing **Net Interest Margin (NIM)** and feeding a **macro slowdown loop**.
+
+> [!warning] Two Provisioning Myths (All FALSE!)
+> 1. *"Provisioning is just a harmless paper entry."* **False!** It shrinks retained earnings & Tier 1 rupee-for-rupee, crashing CAR and raising borrowing costs!
+> 2. *"$100\%$ PCR means the bank was unharmed."* **False!** It only means no *future* surprises on current NPAs—reaching $100\%$ confirms equity was *already burned*!
+
+*(4-Step Executive NPA Playbook: track GNPA & NNPA $\to$ forecast tax-inefficient P&L $\to$ stress-test CAR both sides $\to$ write off truly dead loans to capture the tax shield.)*
+
+---
+
+# 3.4 Applied Lab: Catching Disguised Stress Before an AQR
+
+Harsh NPA penalties tempt weak banks into **forbearance** (endless schedule extensions) and **evergreening**—which created India's **Twin Balance Sheet Problem** (debt-choked corporations + NPA-choked banks). Central banks break this cycle via an **Asset Quality Review (AQR)**: deep audits checking borrower cash flows directly, cross-checking shared borrowers across banks, exposing hidden evergreening, and forcing catch-up provisions.
+
+## Unsupervised Autoencoder Workflow (`corporate_financials_preaqr.csv`)
+
+We score $N = 500$ firms across **6 financial ratios**—scoring **ONLY** borrowers currently labeled `"Standard"` (`pre_aqr_classification`):
+1. `ebitda_margin` (operating profit cushion)
+2. `debt_to_ebitda` (overall debt load)
+3. `interest_coverage` ($\text{EBIT}/\text{Interest}$ — **$\le 1\times$ screams evergreening!**)
+4. `current_ratio` (short-term liquidity)
+5. `revenue_growth` (top-line sales momentum)
+6. `promoter_pledge_pct` (% of founding owners' shares pledged as loan collateral — signals cash desperation & forced-sale risk!)
+
+**Why Unsupervised (Not Supervised)?** Before a bank's *first* AQR: **(1) ground truth (`post_aqr_classification`) doesn't exist yet**, and **(2) internal `pre_aqr` tags are contaminated by the very evergreening we want to expose!** Assuming most `"Standard"` firms are genuinely healthy, an **autoencoder** learns the normal 6-ratio blueprint and flags weird mismatches via **MSE reconstruction error**:
 $$
 \text{Reconstruction Error}_i = \frac{1}{p} \sum_{j=1}^{p} \left(x_{ij}^{\text{scaled}} - \hat{x}_{ij}^{\text{scaled}}\right)^2
 $$
 
-In plain English, this is just the *average squared gap between a borrower's actual standardized ratios and what the model thinks a normal firm with that profile should look like.*
+**4-Step `scikit-learn` Pipeline & Two Critical Rules:**
+1. Filter strictly to `pre_aqr_classification == "Standard"`.
+2. Apply **`StandardScaler`** (so wide-range `promoter_pledge_pct` $[0,100]$ doesn't drown out small `current_ratio` $[0.5,3]$ in MSE!).
+3. Train **`MLPRegressor(hidden_layer_sizes=(4,), activation="tanh", alpha=1e-3)`** mapping scaled inputs back to themselves through a **compressed $h = 4 < p = 6$ bottleneck**.
+4. Score **in-sample** MSE across the same `"Standard"` pool to rank audit priority.
 
-```mermaid
-flowchart LR
-    A["Filter: Standard Book Only"] --> B["StandardScaler (6 Ratios)"]
-    B --> C["MLPRegressor Bottleneck (h=4 < p=6)"]
-    C --> D["MSE Reconstruction Error"]
-    D --> E["Human Forensic Credit Review"]
-```
+- **Rule 1 (Must Compress, $h < p$):** If you set `hidden_layer_sizes=(6,)`, the network learns a lazy copy (**identity mapping**, $\hat{\mathbf{x}} \approx \mathbf{x}$) with near-zero error for *everyone*, ruining anomaly detection!
+- **Rule 2 (Human Triage Only):** MSE is **two-sided**—super-healthy zero-debt superstars also look unusual! Always send high-MSE accounts to **human forensic review**, never auto-downgrade!
 
-Two design traps matter for the exam. First, **keep the bottleneck tight ($h < p$):** if you widen `hidden_layer_sizes` to `(6,)`, the network memorizes a lazy **identity mapping** ($\hat{\mathbf{x}} \approx \mathbf{x}$) and gives stressed firms near-zero error too. Second, **MSE is two-sided:** a freakishly *strong* hyper-growth, zero-debt superstar can also look "abnormal" and score high error—so high MSE routes accounts to **human forensic review**, never automatic NPA downgrades. (And `StandardScaler` is mandatory so big-scale variables like `promoter_pledge_pct` in $[0, 100]$ don't drown out tight ratios like `current_ratio`.)
-
-## Checking If Complexity Actually Pays Off
-
-Once AQR results arrive post-hoc (`reclassified_at_aqr`), the lab evaluates scores using **ROC-AUC** (threshold-free ranking power), **top-decile lift** (downgrade rate in the top $10\%$ riskiest scores versus the other $90\%$, proving audit efficiency), and overlaid **density histograms**—and tests them against a dead-simple baseline: just sorting `"Standard"` firms by **`debt_to_ebitda`**.
-
-The takeaway is refreshingly honest: **a fancy neural net doesn't automatically beat one smart ratio.** When hidden stress stems mostly from one dominant driver like leverage, ranking by `debt_to_ebitda` can match or outperform the autoencoder. Multivariate anomaly detection earns its keep when distress shows up as *moderate, simultaneous mismatches across several ratios* that slip quietly past single-ratio alarms.
+**Post-Hoc Validation & Single-Ratio Benchmark:** Evaluated against `reclassified_at_aqr` via **ROC-AUC**, **Top-Decile Lift** (downgrade rate in top $10\%$ vs. bottom $90\%$), and density histograms—then benchmarked against simply sorting by **`debt_to_ebitda`**. *Key insight:* If one factor (like raw leverage) drives hidden stress, a simple ratio can match or beat the autoencoder; the autoencoder adds real value when sneaky distress hides across *multiple* moderately distorted ratios at once!
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# Quick Exam Cheat Sheet
 
-## Key Terms & Plain-English Meanings
+## Plain-English Word List
 
-| Term / Acronym | Plain-English Meaning |
+| Term | Simple Meaning |
 | :--- | :--- |
-| **$\text{EL}$ / $\text{UL}$** | Predictable average loss priced into rates & provisions ($\text{EL} = \text{PD} \times \text{EAD} \times \text{LGD}$) vs. recession tail loss absorbed by equity capital ($\text{UL}$). |
-| **$\text{PD}$ / $\text{EAD}$ / $\text{LGD}$** | Default probability (borrower-driven) / amount owed at default / fraction permanently lost ($1 - \text{Recovery Rate}$, structure-driven). |
-| **$\text{MTM}$ (Mark-to-Market)** | Daily close-out market value of derivatives; counterparty default hurts only when bank's $\text{MTM}$ is **positive**. |
-| **RBI IRAC Norms** | Objective calendar-based rules for Income Recognition, Asset Classification, and Provisioning (aligned with IFRS / Ind AS). |
-| **SMA-0 / 1 / 2** | Early-warning Standard Asset buckets: $1\text{–}30$, $31\text{–}60$, and $61\text{–}90$ days overdue (pre-NPA intervention zone). |
-| **Shadow Ledger & SARFAESI** | Off-P&L ledger tracking legal dues after NPA accrual halts; SARFAESI lets secured banks seize/auction collateral without waiting for civil courts. |
-| **Substandard / D1–D3 / Loss** | NPA $\le 12$ mos / Doubtful yrs 2, 3–4, >4 (automatic aging) / Loss (requires formal identification). |
-| **PCR ($\ge 70\%$)** | `(Specific + Floating Provisions) / Gross NPAs` — excludes Standard general contingent provisions. |
-| **Write-Off vs. Waiver** | Write-off = accounting derecognition (legal claim stays alive, **tax-deductible**); waiver = legally cancels debt. |
-| **PCA** | RBI's Prompt Corrective Action—lending, branch, and dividend curbs triggered when capital/asset quality breaches red lines. |
-| **Evergreening & Forbearance** | Extending weak schedules or lending fresh money right before Day 90 to reset the clock—driving the twin balance sheet problem. |
-| **AQR & Autoencoder** | Central-bank Asset Quality Review auditing true loan health; bottleneck neural net flagging multivariate anomalies via MSE reconstruction error. |
+| **Expected vs. Unexpected Loss** | Average predictable loss ($\text{PD}\times\text{EAD}\times\text{LGD}$, covered by pricing/provisions) vs. crisis tail spikes (covered by **equity**). |
+| **Credit Migration / MTM** | Downgrade cutting bond resale price before default / daily **mark-to-market** value (default hurts when MTM $> 0$). |
+| **5 Risk Sources** | Borrower (PD), Transaction (LGD — bank-controlled!), Sector, Macro (FX asymmetry!), Off-Balance Sheet (crystallization). |
+| **IRAC & Shadow Ledger** | RBI objective 90-day NPA rules / off-P&L ledger tracking legal dues & SARFAESI auction costs without faking profit. |
+| **SARFAESI Act** | Indian law letting secured banks seize & auction collateral directly without years of civil-court delay. |
+| **Substandard / D1–D3 / Loss** | NPA $\le 12$m / Doubtful ($\le 1$yr, $1\text{–}3$yrs, $>3$yrs in Doubtful) / formally identified uncollectible asset. |
+| **Floating / Accelerated Prov.** | Voluntary boom buffer (crisis-only, no smoothing) / punitive RBI penalty for hiding stress or evergreening. |
+| **PCR ($\ge 70\%$)** | $(\text{Specific} + \text{Floating Provisions}) \div \text{Gross NPAs}$ — excludes Standard contingent provisions! |
+| **Write-Off Tax Shield** | Write-offs (unlike NPA provisions!) are tax-deductible, saving $\text{Write-Off} \times \text{Tax Rate}$ in cash taxes! |
+| **CAR Dual Squeeze** | NPAs shrink Tier 1 (numerator) AND swell RWA (denominator) at the exact same time. |
+| **Twin Balance Sheet & AQR** | Over-indebted firms + NPA-choked banks / central-bank deep audit exposing forbearance & evergreening. |
+| **Autoencoder Bottleneck ($h<p$)** | Neural net compressing 6 ratios into 4 to learn normal structure; high MSE flags multivariate anomalies for human audit. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **"Explain Expected Loss vs. Unexpected Loss and how banks price/absorb each."**
-   Open with asymmetric lending payoffs (thin $2\%$ margin $\implies$ 1 default erases 50 good loans). Quote $\text{EL} = \text{PD} \times \text{EAD} \times \text{LGD}$, contrast borrower-specific $\text{PD}$ vs. facility-specific $\text{LGD}$ (secured vs. unsecured to same borrower), explain base rate + $\text{EL}$ spread pricing, and contrast right-skewed credit losses where equity capital absorbs $\text{UL}$ (plus AAA vs. BBB risk-weight efficiency).
-2. **"Trace what happens when a loan misses payments past 90 days."**
-   Walk through SMA-0/1/2 (still Standard, accrual on, partial payments never reset the clock), exact Day >90 triggers (term loans/bills, $\text{OD}/\text{CC}$ "out of order," 1–2 crop seasons), accrual-to-cash flip with unrealized interest reversal and shadow ledger, automatic aging (Substandard $\to$ D1 $\to$ D2 $\to$ D3) vs. formally identified Loss, and contrast with forward-looking **IFRS 9 Stage 2**.
-3. **"Compare provisions vs. write-offs and explain the dual squeeze on CAR."**
-   Give key RBI provision tiers (Standard $0.25\text{–}1.00\%$, Substandard $15/20/25\%$, Doubtful $100\%$ unsecured & $25/40/100\%$ secured, Loss $100\%$), emphasize the **tax asymmetry** (provisions non-deductible vs. write-offs tax-deductible $\implies$ cash tax shield, Bank Y PAT ₹100 cr vs. ₹115 cr), clarify write-off $\neq$ waiver, and explain $\text{CAR}$'s numerator shrink + $\text{RWA}$ expansion (plus PCA & macro feedback loop).
-4. **"Why use an unsupervised autoencoder before an AQR instead of supervised ML—and what are its limits?"**
-   Hit both blockers (missing `post_aqr_classification` + biased `pre_aqr_classification`), explain the $h = 4 < p = 6$ bottleneck and `StandardScaler` necessity, describe the MSE credit-committee intuition, flag the identity-mapping trap ($h = p$) and two-sided MSE (route to *human forensic review*), and cite ROC-AUC, top-decile lift, and the `debt_to_ebitda` baseline trade-off.
-5. **"Why can't collateral rescue a badly underwritten loan? Analyze compounding credit risk sources."**
-   Use the 5 dimensions (Borrower, Transaction, Sector, Macro, Off-Balance Sheet), stress that cash flow is primary and collateral is secondary (losing value in downturns), and illustrate with the textile exporter ($5\%$ margin + $3.5\times$ Debt/EBITDA + cancellable orders + specialized inventory + $15\%$ currency appreciation).
-
-## Common Traps to Avoid
-
-- **Assuming partial payments reset the 90-day clock—or that guaranteed loans dodge NPA status:** Neither is true. Only $100\%$ overdue repayment cures delinquency; government guarantees cut *provisioning*, not NPA classification (and restructuring talks never pause the clock).
-- **Saying NPAs earn zero income or that provisions are "just a paper entry":** NPAs *do* recognize income on a **cash basis** when cash actually arrives. Provisions require no cash outflow, yet slash retained earnings and Tier 1 capital rupee-for-rupee—and even a **$100\%$ PCR** only prevents *future* surprises, proving the bank already burned equity on the loss.
-- **Confusing Gross/Standard provisions with Net NPA and PCR:** Standard-asset contingent provisions sit separately and are **excluded** from both the Net NPA deduction and the PCR numerator.
-- **Treating high autoencoder MSE as an automatic downgrade:** MSE is unsigned/two-sided (ultra-healthy outliers trigger it too), and single-ratio baselines like `debt_to_ebitda` can rival it when one factor dominates—so always position the model as a **human-in-the-loop forensic triage tool**.
+1. **"Explain asymmetric lending payoffs, Expected vs. Unexpected Loss, and how five credit risk sources compound."** — Show capped interest upside vs. $100\%$ principal loss (1 full default = 50 good loans at $2\%$ margin). Contrast **EL** ($\text{PD}\times\text{EAD}\times\text{LGD}$ in spreads/provisions; ₹1,000 cr example $\to 10.50\%$ rate) vs. **UL** (right-skewed tail in equity). Map all 5 sources (stress **cash flow $>$ collateral** & FX asymmetry) using the **USD 5M textile exporter** case study.
+2. **"Explain RBI's 90-day NPA triggers, partial-payment rule, cash-basis switch, and progressive impairment tiers."** — Give triggers (Term/Bills $>90$d, OD/CC out of order $>90$d, Crop 2 short/1 long), prove partial payment on Day 75 doesn't reset the clock, explain accrual-to-cash shift + interest reversal + **shadow ledger/SARFAESI**, trace automatic aging (**Substandard $\to$ D1 $\to$ D2 $\to$ D3**) vs. formal **Loss** identification, and map to **IFRS 9 Stages 1–3**.
+3. **"Compare loan provisions vs. write-offs—including legal liability, tax asymmetry, and impact on Bank Y's PAT."** — Stress **Write-off $\neq$ Waiver** (legal claim stays alive in memorandum pool; recoveries = taxable Other Income). Prove **provisions are NOT tax-deductible** while **write-offs ARE** using **Bank Y** (₹500 cr profit, $30\%$ tax: ₹250 cr provision gives ₹100 cr PAT vs. ₹200 cr prov + ₹50 cr write-off gives ₹115 cr PAT via **₹15 cr tax shield**!), and note the two anti-abuse tax/RBI guardrails.
+4. **"How do rising NPAs trigger a 'dual squeeze' on CAR and create a macroeconomic feedback loop?"** — Walk through the ₹100 cr balance-sheet proof (fixed deposits amplify equity loss $10\times$) and the **CAR Dual Squeeze** example (Tier 1 ₹1,000 $\to$ ₹850 cr [$-150\text{ bps}$] + RWA ₹10,000 $\to$ ₹10,500 cr [$-40\text{ bps}$] $\to$ CAR $10.00\% \to 8.10\%$). Connect to **PCA** curbs, costlier **wholesale funding**, thinner **NIMs**, credit contraction, and debunk both provisioning myths.
+5. **"Why use an unsupervised bottleneck autoencoder (rather than supervised ML) ahead of an RBI AQR, and what are its key safeguards?"** — Explain **forbearance/evergreening** $\to$ **Twin Balance Sheet Problem** $\to$ AQR. Justify unsupervised learning (missing post-AQR ground truth + biased pre-AQR tags). Detail `StandardScaler`, $h=4 < p=6$ bottleneck (avoiding identity copying), **two-sided MSE** requiring **human forensic review**, validation via ROC-AUC/Top-Decile Lift, and benchmarking against single-ratio **`debt_to_ebitda`**.

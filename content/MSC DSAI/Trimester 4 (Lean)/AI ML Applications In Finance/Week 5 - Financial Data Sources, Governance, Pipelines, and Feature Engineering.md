@@ -1,206 +1,219 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Great financial AI fails or succeeds long before you choose an algorithm—it lives on finding the right data, proving it is trustworthy and legal to use, moving it through auditable pipelines, and engineering features that never peek into the future.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/AI ML Applications In Finance/Week 5 - Financial Data Sources, Governance, Pipelines, and Feature Engineering.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** Before any AI model predicts a loan default or catches fraud, where does financial data actually come from, how do we clean and legally govern it in India, and how do we build features without accidentally "cheating" with future information?
+> **Read Time:** ~9 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/AI ML Applications In Finance/Week 5 - Financial Data Sources, Governance, Pipelines, and Feature Engineering.md>)
+> *(Currency key: **₹** = Indian Rupees; 1 lakh = 100,000; 1 crore = 100 lakh = 10 million.)*
 
----
+# The Big Picture: Why Clean Data Beats Fancy AI in Finance
 
-# The Big Picture: What This Week Is Really About
+Weeks 1–4 toured how financial institutions work. **Week 5 is the bridge into real machine learning (ML).** In regulated banking and investing, picking a trendy AI algorithm is the *smallest* part of the job—**sourcing, auditing, governing, and engineering data** takes far more effort. If messy or illegal data enters a model, even the smartest AI produces dangerous decisions.
 
-Think of Weeks 1–4 as a tour of the financial building—digital public infrastructure, cloud and distributed ledgers, capital markets, investment management, and insurance. Before Week 6 throws you into actual machine learning models, Week 5 pauses to give you a dose of reality: in regulated finance, **sourcing, auditing, governing, and engineering data takes far more effort than picking models or tuning hyperparameters.** Every model you build from here on assumes five habits: picking the right sources, fixing quality systematically, obeying privacy and regulatory boundaries, building auditable pipelines, and engineering features grounded in real-world causality.
-
-The chapter unfolds as a clean four-stage assembly line. First, you map out **what financial data exists**—public market feeds, quirky alternative proxies, and your own internal transactional logs—and how to vet each one before trusting it (**Section 5.1**). Once you bring data in the door, reality bites: legacy exports are messy, regulators are watching, and personal data is radioactive, so you learn **data quality checks and Indian governance rules** (**Section 5.2**). Next, you move from one-off spreadsheets to **production pipelines and point-in-time feature engineering**, keeping an iron wall against data leakage (**Section 5.3**). Finally, you put all three layers together in an **NBFC loan-origination lab**, turning a broken legacy dump into a modeling-ready table (**Section 5.4**).
-
----
-
-# 5.1 Financial Data Sources: Market, Alternative, and Transactional Data
-
-If you ask a room of finance students where data comes from, most point straight to stock tickers. That is only one of three distinct universes—and understanding where each shines (and where it bites back) is the foundation of the whole week.
-
-## Market Data and the Curse of Being Public
-
-**Market data** is the clean, structured stuff: execution **prices**, **trading volumes** (how many shares or contracts changed hands, signaling liquidity and conviction), and live **quotes** (highest active **bid** and lowest active **ask**). It comes from regulated exchanges like **NSE** and **BSE**, vendors, and APIs, alongside **quarterly and annual financial statements** from listed firms. Whenever those disclosures surprise investors—say, unexpected loan losses—buyers and sellers reprice the stock immediately, a process called **price discovery**.
-
-Here is the catch: because everyone sees the same public feeds at the same time, any obvious pattern gets traded away almost instantly. Finance calls this **signal decay** (or **alpha decay**).
-
-> [!note] Don't Mix Up "Alpha" in an Exam
-> In statistics and ML, $\alpha$ is a significance level, learning rate, or regularization weight. In investment finance, **alpha** means risk-adjusted excess return above a market benchmark—and once a crowd trades a signal, its alpha decays toward zero.
-
-## Alternative Data: Hunting Outside the Exchange
-
-Once public price feeds get picked clean, analysts go looking for real-economy clues nobody else has priced in yet. **Alternative data** covers non-traditional sources outside standard exchange feeds and statutory filings—think **satellite imagery** (counting cars in retail parking lots or measuring shadows on oil storage tanks), **social/news/print sentiment**, **aggregated web traffic**, and **anonymized credit card spend panels**.
-
-Two forces drove this boom: fading informational edge in traditional feeds, and cheap elastic cloud compute (from Module 2) that finally makes chewing through terabytes of daily images or clickstreams affordable. Still, alternative data is usually unstructured or semi-structured, noisy, and carries three major headaches:
-- **Silent methodological drift:** Unlike normal ML *data drift* (the world changing), a vendor might quietly swap satellite sensors or change sampling rules, breaking your numbers without warning.
-- **Licensing limits:** Using a research-only feed for live trading or redistribution creates legal liability.
-- **Privacy and compliance hazards:** Behavioral traces (card panels, geolocation) raise consent risks, and mishandled non-public feeds can cross into insider-trading territory—which is why course labs stick to public, licensed, or synthetic data.
-
-## Transactional Data: What Only You Can See
-
-Unlike external feeds you buy, **transactional data** is the granular, timestamped exhaust of your own business—payments, transfers, card swipes, loan repayments. It comes with three defining traits: **high volume and velocity**, **event-level granularity** (growing huge, fast), and **extreme sensitivity** because it is tied directly to **PII** (names, account numbers, tax IDs, phones, geolocation).
-
-That proprietary depth powers three headline applications: **fraud detection** (scoring a transfer via real-time APIs after **OTP** authentication, triggering automated voice-call checks for anomalies, and balancing blocks against annoying **false positives**), **credit risk modeling** (repayment history predicts **credit default risk**—missing a legal debt obligation, not a Python default parameter!), and **customer segmentation**.
-
-On Indian stock exchanges, specialized transactional disclosures also carry predictive weight: **bulk deals** (one client's daily on-screen trade exceeding a threshold like $0.5\%$ of listed shares, disclosed post-market), **block deals** (privately negotiated high-value institutional trades through a dedicated window so they do not shock screen prices), **promoter buying and corporate buybacks** (insider confidence, whereas sustained promoter selling flags caution), and **promoter share pledging** (using equity as loan **collateral**—if the stock drops, lender margin calls force collateral sales and accelerate the crash).
-
-## Comparing the Three Worlds (and Vetting Any Feed)
-
-| Dimension | Market Data | Alternative Data | Transactional Data |
-| :--- | :--- | :--- | :--- |
-| **Ownership** | External (exchanges, vendors); licensed | External (vendors, web, panels); licensed | Internal byproduct; owned outright |
-| **Structure** | Highly structured, standardized | Unstructured or semi-structured | Structured, event-level, timestamped |
-| **Velocity** | Real-time to scheduled | Periodic, delayed, or irregular | Very high volume & near-real-time |
-| **Coverage** | Broad traded securities | Broad external economic context | Deep on own customers; blind outside |
-| **Main Risks** | Licensing; rapid **alpha decay** | **Methodological drift**, licensing, privacy | Severe **PII** and confidentiality risk |
-
-Strong production systems combine internal transactional depth (invisible to rivals) with external market and alternative context (invisible in internal logs). Before trusting *any* dataset, run the **four-point due diligence checklist**: **provenance** (how was it collected—verified payroll vs. self-reported web form?), **timeliness** (does refresh speed match the decision horizon?), **coverage** (does it match your target population, dates, and geography?), and **known limitations** (gaps, biases, past methodology shifts).
-
-> [!warning] Silence Is a Red Flag
-> If a vendor or internal team has **no documentation** of gaps, biases, or methodology changes, assume the dataset has never been audited—and treat that missing documentation itself as a major risk flag.
-
----
-
-# 5.2 Data Quality Considerations and Data Governance Frameworks
-
-Great—you picked promising datasets. Now you open them and find they are pulled from legacy core systems, branch terminals, third-party payment switches, and manual desks. Things are broken.
-
-## Garbage In, Garbage Out—and the Three Quality Checks
-
-Financial datasets reliably suffer from **four classic defects**: **missing values**, **duplicate records** (retries, flawed merges), **inconsistent formats** (mixing `DD-MM-YYYY` and `YYYY-MM-DD`, free text inside date columns), and **outliers/impossible values** (age $0$ or $>120$, birth year $1700$, negative amounts).
-
-That matters because of the **GIGO (Garbage In, Garbage Out) principle**: no amount of algorithmic sophistication—classical stats, supervised ML, AutoML, or GenAI—rescues unverified inputs. Worse, finance has an **asymmetric cost of late detection**: catching a schema mismatch at ingestion takes minutes, while fixing it after it poisons scorecards, pricing engines, and RBI/SEBI regulatory filings means unwinding and restating everything downstream.
-
-To catch defects early, run **three foundational checks**—always applying domain judgment, never blind scripts:
-1. **Completeness checks:** Measure missingness and ask whether gaps are random or **systematic and informative** across cohorts or channels.
-2. **Consistency checks:** Enforce uniform date/currency formats, canonical category labels, and valid domain bounds.
-3. **Uniqueness checks:** Remove duplicate rows/entities—ideally prevented at onboarding via unique IDs like India's 12-digit **Aadhaar** and 10-character alphanumeric **PAN**.
-
-**Two Worked Examples in Plain English:** In an **NBFC** (a regulated lender without a full banking license that cannot take demand deposits), an analyst spots $15\%$ missing `income`—nearly all **self-employed** applicants who lack uniform payslips—plus ages of $0$ and $>120$. Dropping missing rows biases the model against self-employed borrowers, and global mean imputation blurs two distinct income worlds; the smart fix is cohort-specific imputation plus a binary missingness flag (while trapping impossible ages via consistency checks). In a **mutual fund SIP** distributor export (under **AMFI** rules and **NISM Series V-A** certification, where $40\%$–$50\%$ of new investors quit within $12$ months), uniqueness removes duplicate rows, consistency aligns mixed date formats, and completeness catches optional-field gaps in mobile signup flows versus mandatory branch forms.
-
-## Data Governance vs. Data Management
-
-Once quality rules exist, who sets them and who enforces them? **Data governance** is the institutional framework of policies, roles, and accountability; **data management** is the hands-on technical execution.
-
-| Dimension | Data Governance | Data Management |
-| :--- | :--- | :--- |
-| **Role** | Legislative / oversight layer (sets rules) | Operational / engineering layer (executes rules) |
-| **Activities** | Ownership, access policies, retention mandates, consent decisions | Quality checks, permissions, ETL pipelines, archival/deletion jobs |
-
-A working governance framework rests on **four core pillars**: **data ownership** (named accountability), **access controls** (**least-privilege** permissions on PII), **data lineage** (tracking origin, transforms, users, and timestamps—e.g., via **Apache Atlas** for audits), and **retention and disposal** (keeping records long enough for statutory audits, then securely deleting them). In practice, institutions split this into two tiers: a cross-functional **Data Governance Committee** (Legal, Compliance, IT, Business) setting policy and deciding consent reuse, and embedded **Data Stewards** enforcing masking, access, and retention day to day. This extends to **model governance** too—independent pre-launch validation, training data snapshots, and post-deployment drift monitoring.
-
-## India's Regulatory Triad: RBI, DPDP Act, and ULI
-
-Because you are studying finance in India, expect exam questions anchored in three regulatory pillars:
-
-- **RBI Data Localization & Residency:** Designated Indian payment/transaction records must stay physically in India. Under the **Shared Responsibility Model**, you can outsource cloud infrastructure, *never* regulatory accountability. For banking **LLMs/GenAI**, that translates into two hard guardrails: **private network mounting** (no sending customer data to public LLM endpoints) and **internal RAG + automated PII masking** (redacting names, accounts, and tax IDs before inference).
-- **DPDP Act (Digital Personal Data Protection):** Defines two statutory roles—the **data fiduciary** (the regulated institution deciding processing purposes and bearing legal duty) and the **consent manager** (an interoperable intermediary letting citizens grant, view, and revoke consent). Remember the phased timeline: **November 2025** (rules published, Data Protection Board established), **13 November 2026** (consent manager registration opens), and **13 May 2027** (core fiduciary obligations take full effect).
-- **RBI's Unified Lending Interface (ULI):** A consent-driven, UPI-like digital credit rail ($100$ lenders onboarded by **27 February 2026**). It sits alongside **Central KYC (CKYC)** (centralized verified identity/address proofs) and **credit bureaus** like **CIBIL** (tracking **delinquency buckets** of $0$–$30$, $30$–$60$, $60$–$90$ days past due; anything overdue $>90$ days becomes a **Non-Performing Asset [NPA]**). Because bureaus refresh roughly every ~$30$ days, they leave a dangerous blind window. ULI closes that gap with real-time, consent-based checks at underwriting—even unlocking assets like **Fixed Deposits (FDs)** stuck in cooperative banks.
-
-**The Loan-Stacking Example (Must-Know Story):** Suppose a borrower's **FOIR (Fixed Obligation to Income Ratio)** supports a safe **EMI** for just **₹$40\text{ lakh}$**. Exploiting the $30$-day bureau lag, they apply simultaneously at three lenders before the first **sanction** (approval) or **disbursement** (payout) hits CIBIL—and walk away with **₹$1.2\text{ crore}$** ($3\times$ their safe capacity; note $1\text{ lakh} = 10^5$, $1\text{ crore} = 10^7$). That **over-leveraged loan-stacking** practically guarantees rapid NPA default across all three lenders. ULI stops it by revealing concurrent obligations in real time. And if an error enters from SBI's feed, **ULI does not store customer data or consent**—so accountability is *shared*: **SBI** (data provider) owns source accuracy and correction; **ULI** (platform) owns uptime and unaltered transmission; and the **consuming lender** owns verifiable consent, downstream validation, grievances, and human-in-the-loop oversight.
-
----
-
-# 5.3 Financial Data Pipelines and Feature Engineering Basics
-
-Checking data once in a notebook is fine for a class project. Running a bank means data arrives nonstop—so you need an auditable pipeline that turns raw logs into clean, leakage-free model inputs.
-
-## From ETL to ELT and the Medallion Architecture
-
-Classic pipelines run **ETL** (**Extract** from core banking logs or legacy loan origination systems, **Transform** with Section 5.2 checks, **Load** into a warehouse). The flaw? Filtering before you load *permanently throws away raw attributes*, ruining audit replay and future feature ideas. Modern cloud finance stacks therefore flip the order to **ELT (Extract, Load, Transform)** paired with the three-tier **Medallion Architecture**:
+Every applied modeling week ahead relies on **five data skills** built across this note: **sourcing** the right datasets (`5.1`) → **cleaning quality bugs & obeying Indian data laws** (`5.2`) → **building audit-ready pipelines & leak-free features** (`5.3`) → **cleaning a real NBFC loan file end-to-end** (`5.4`).
 
 ```mermaid
 flowchart LR
-    Src["Core Banking & Legacy Logs"] --> B["Bronze (Immutable Raw Data)"]
-    B --> S["Silver (Cleaned & Validated)"]
-    S --> G["Gold (Features & BI / ML Ready)"]
+    S["5.1 Source Data (Market, Alt, Transactional)"] --> Q["5.2 Audit Quality & Govern (RBI, DPDP, ULI)"]
+    Q --> P["5.3 Medallion Pipeline & Point-in-Time Features"]
+    P --> L["5.4 Clean ML-Ready Table (Week 6+ Models)"]
 ```
 
-- **Bronze** keeps unaltered raw extracts forever (for regulatory replay).
-- **Silver** holds deduplicated, schema-validated, standardized records.
-- **Gold** serves aggregated, feature-engineered tables to dashboards, statutory filings, and ML models.
+---
 
-Finance adds **three non-negotiable pipeline rules**: **end-to-end sensitivity** (encryption, access control, and PII masking at *every* stage, not just Gold), **auditability** (tracing any Gold number back to exact Bronze rows and code), and **use-case-driven timeliness** (near-real-time streaming for card/UPI fraud *before* settlement vs. nightly/weekly **batch** jobs for portfolio reports).
+# 5.1 Three Types of Financial Data (and How to Vet Them)
 
-Never adopt a "build once and trust forever" mindset. Watch for **three classic failure modes**: **upstream schema changes** (e.g., $10$ expected columns suddenly becoming $15$), **volume spikes** (e.g., festival traffic pushing $80\text{M}$ records into a pipeline sized for $50\text{M}$ per $10\text{ min}$, causing overflow and drops), and **silent partial failures** (job reports "success" while quietly dropping one branch server and loading only $90\%$). Counter them with active monitoring: automated row-count reconciliations, schema assertions, and freshness SLAs.
+Financial AI pulls from three very different worlds of data. The strongest real-world systems blend **internal customer depth** (which rivals cannot see) with **external market and economic context** (which internal bank logs miss).
 
-## Feature Engineering and the Cardinal Sin of Data Leakage
+## 1. Market Data (Public Exchange Feeds)
 
-**Feature engineering** transforms cleaned records into numerical variables isolating behavioral or economic signals—and in financial ML, it typically moves the needle *more* than swapping model families. Four workhorse techniques cover most problems: **aggregations** (rolling baselines like $90$-day mean transaction size), **recency & frequency** (days since last event and rolling counts—great for spotting rapid micro-authorizations from stolen-card testing or sudden transfers after dormancy), **categorical encoding** (binary/one-hot flags for channel, merchant, employment), and **trend & seasonality** ($3$-month rising credit utilization hinting at liquidity stress, or festival and post-salary calendar spikes).
+**Market data** is the clean, standardized record of traded financial **securities** (transferable financial contracts like shares, bonds, or derivatives). It captures three core primitives: **prices** (e.g., minute or daily trade values), **trading volume** (how many shares changed hands—showing market activity and conviction), and **quotes** (highest active **bid** [buyer's offer] and lowest active **ask** [seller's price]).
 
-Now comes the single biggest trap in financial ML: **data leakage**—accidentally letting future information sneak into features used at decision time $t$. Every feature $x_j(t)$ must pass the strict **point-in-time** rule:
+It comes from regulated stock exchanges (like India's **NSE** and **BSE**), data vendors, and APIs, alongside companies' mandatory **quarterly and annual financial statements** (revenue, profit, debt, cash flows). When a bank suddenly reports high loan losses, traders instantly reprice its shares (**price discovery**).
 
-$$
-x_j(t) = f\!\left(\mathcal{I}_{\le t}\right)
-$$
+> [!warning] The Paradox of Market Data: Signal Decay (Alpha Decay)
+> Because market data is clean and available to *everyone* in milliseconds, any obvious pattern gets traded by hundreds of firms at once—pushing prices to equilibrium and wiping out the profit edge. Finance calls this **signal decay** or **alpha decay**.
+> *(Overloaded term alert: In statistics/ML, $\alpha$ is a significance cutoff or learning rate. In investing, **alpha** means extra risk-adjusted return above a market benchmark!)*
 
-In plain English, this just says: **at decision moment $t$, a feature may only use information ($\mathcal{I}_{\le t}$) that was genuinely recorded and observable on or before $t$.** Sneaking in post-origination EMI delays or total interest collected makes offline cross-validation and **backtesting** look brilliantly accurate—only for the model to collapse silently in live production where the future hasn't happened yet. Always ask: *"Was this exact value observable at time $t$?"*
+## 2. Alternative Data (Real-World Clues Outside Exchanges)
+
+When public exchange data stops giving an easy edge, analysts hunt for **alternative data**—non-traditional external clues not found in stock feeds or company reports:
+- **Satellite imagery:** Counting cars in retail parking lots or measuring shadows on oil tanks to guess sales/inventory *before* official earnings drop.
+- **Media & social sentiment:** Using text analysis (**NLP**) on news and investor forums to track reputation or demand shifts.
+- **Aggregated web traffic:** Watching visits to e-commerce, airline, or software sites as early revenue clues.
+- **Anonymized credit card spend panels:** Tracking real-time retail sales across millions of shoppers.
+
+**Why it exploded:** (1) Traditional exchange feeds lost easy predictive edge, and (2) cheap, scalable **cloud & big-data computing** made processing terabytes of daily images and web clicks affordable. Unlike tidy market data, alternative data is usually **unstructured** (images, text) or **semi-structured** (messy web logs), requiring heavy cleaning.
+
+**Three big risks of alternative data:**
+1. **Silent Methodological Drift:** A vendor secretly changes satellite sensors, image-processing code, or geographic coverage. *(Unlike ML **data drift**—where real people change habits—**methodological drift** happens because the measuring tool quietly changed!)*
+2. **Licensing Limits:** Contracts often restrict whether data can be used for internal research vs. live trading vs. sharing.
+3. **Privacy & Compliance Risk:** Consumer location or card logs create privacy hazards, and carelessly bought non-public feeds can trigger illegal **insider-trading** violations.
+
+## 3. Transactional Data (The Bank's Own Operational Goldmine)
+
+**Transactional data** is detailed, timestamped event data created naturally by everyday operations—card swipes, bank transfers, loan repayments, and exchange trade logs. Unlike bought external feeds, banks **generate and own this data outright**.
+
+Even on stock exchanges, special transactional disclosures carry strong signals in India:
+- **Bulk Deals & Block Deals:** A **bulk deal** is a regular-market trade where one client buys/sells over a set share limit (e.g., $0.5\%$ of a company's shares) in a day, disclosed after market close. A **block deal** is a single large, privately negotiated institutional trade executed in a special exchange window so it doesn't violently shake screen prices.
+- **Promoter Buying, Buybacks & Selling:** **Promoters** (company founders/controlling groups who know the business best) buying shares—or a company buying back its own shares (**share buyback**)—signals confidence; heavy promoter selling signals caution.
+- **Promoter Share Pledging:** When promoters use their own shares as **collateral** (pledged safety asset) for loans, a stock drop can force lenders to dump those shares on the open market (**margin calls**), crashing the price further!
+
+**Three defining traits of bank transactional data:** (1) **Huge volume & high speed** (continuous near-real-time streams), (2) **Structured yet hyper-granular** (every swipe/EMI is a timestamped row), and (3) **Extreme sensitivity**—packed with **PII** (Personally Identifiable Information: names, account numbers, tax IDs, phone numbers, GPS locations).
+
+**Three core uses:**
+- **Fraud detection (Week 8):** When a transfer happens (even after an **OTP** [One-Time Password]), a real-time API sends amount, location, and device details to a fraud model. A weird late-night transfer from an unfamiliar city triggers an automated verification call to the customer ($1$ = Yes / $0$ = No), blocking fraud or clearing legitimate payments while logging **false positives** (false alarms that annoy customers).
+- **Credit risk (Week 7):** Past repayment logs are the best predictor of **credit default** (breaking a legal promise to repay a loan—not a software default setting!).
+- **Customer segmentation:** Tailoring loan and wealth offers from real spending/saving habits.
+
+## Side-by-Side Comparison & The 4-Point Due Diligence Check
+
+| Dimension | Market Data | Alternative Data | Transactional Data |
+| :--- | :--- | :--- | :--- |
+| **Origin & Ownership** | External (exchanges, vendors); licensed | External (satellites, web, panels); licensed | Internal operational byproduct; **owned outright** |
+| **Structure** | Clean & standardized | Unstructured or semi-structured | Structured, timestamped, hyper-granular events |
+| **Speed** | Real-time to scheduled feeds | Periodic, delayed, or irregular | Continuous, very high volume & speed |
+| **Scope** | Broad market-wide security view | Broad outside economy/consumer view | Deep view of *own* customers; blind to outsiders |
+| **Cleaning Effort** | Low | **High** (heavy parsing & noise filtering) | **High engineering scale** (huge row volume) |
+| **Top Risk** | Licensing limits; fast **signal decay** | **Methodological drift**, licensing, privacy | Severe **PII** & financial confidentiality risk |
+
+> [!note] The 4-Point Source Due Diligence Checklist (Before Modeling Anything!)
+> Audit every external vendor feed *and* internal export on four points: **(1) Provenance** (how was it collected—verified payroll bank credits vs. self-typed web forms?), **(2) Timeliness** (does refresh speed match your decision speed?), **(3) Coverage** (does it match your real target customers—metro card users don't represent rural towns!), and **(4) Known Limitations** (gaps, biases, past rule changes).
+> **Red Flag:** If a vendor or internal team has *no* documentation on gaps or limitations, assume the data was **never audited**!
 
 ---
 
-# 5.4 Experiential Learning: Raw Loan Data Lab
+# 5.2 Data Quality, Governance & Indian Regulatory Rules
 
-Everything clicks together in the Week 5 lab (`Week5_ELC_Starter.ipynb`). You play a **Data Analyst / Data Engineer** at a mid-sized **NBFC** retiring its legacy loan origination system. Your job: turn a messy dump (`loan_applications.csv`, documented in `data_dictionary.md`) into a Silver/Gold-ready table for Module 7 credit risk modeling, plus a crisp **$150\text{--}250$ word executive data quality summary**. *(A companion "Data Detective" exercise applies the same playbook to a mutual fund SIP export for $12$-month churn prediction.)*
+Because bank data is stitched together from old core software, branch desks, and payment networks, four classic defects show up constantly: **(1) Missing values** (optional forms, missing papers), **(2) Duplicate records** (network retries, bad merges), **(3) Inconsistent formats** (`DD-MM-YYYY` mixed with `YYYY-MM-DD`, text notes inside date columns), and **(4) Outliers & impossible values** (age `0` or `> 120`, birth year `1700`, negative loan amounts).
 
-## The Seven-Step Cleaning & Engineering Workflow
+**Why poor data hurts so badly in finance:** Under **GIGO (Garbage In, Garbage Out)**, bad inputs ruin *every* model—classical stats, ML, or GenAI. Worse, finance has an **asymmetric cost of late detection**: fixing a column mismatch on Day 1 takes minutes, whereas bad data sneaking into loan scorecards or mandatory **RBI / SEBI** regulatory filings causes wrong pricing, money losses, audits, fines, and painful restatements.
 
-| Step | What You Actually Do | Key Lesson / Exam Takeaway |
+## The Three Foundational Data Quality Checks
+
+1. **Completeness Check:** Measure missingness—and always test whether missingness is random or **systematic and meaningful** across groups!
+2. **Consistency Check:** Enforce one format for dates/currencies, standardized category spellings, and realistic numeric bounds.
+3. **Uniqueness Check:** Catch and remove duplicate rows—best prevented upfront at signup using unique IDs like India's 12-digit **Aadhaar** (biometric ID) and 10-character **PAN** (Permanent Account Number tax ID).
+
+**Two Real-World Indian Audits (Why Domain Judgment Beats Blind Scripts):**
+- **NBFC Loan Applications:** *(An **NBFC** [Non-Banking Financial Company] is a regulated lender that gives loans without a full deposit-taking bank licence.)* Suppose `income` is missing in $15\%$ of applications—almost entirely among **self-employed** applicants (who lack standardized monthly payslips) rather than salaried staff—and a few rows show age `0` or `> 120`. Dropping missing rows unfairly biases the model against self-employed borrowers, while filling with the overall average blurs two totally different groups! Instead, keep the rows, fill with **group-specific medians**, and add a binary **missingness flag** (while consistency checks catch impossible ages).
+- **Mutual Fund SIP Export:** *(An **SIP** [Systematic Investment Plan] automates fixed monthly mutual fund investments; Indian distributors follow **AMFI** rules and **NISM Series V-A** certification, earning trail fees only while investors stay active—yet $40\%$–$50\%$ quit within 12 months!)* Before predicting dropouts, uniqueness checks drop duplicate investor rows, consistency checks unify mixed dates, and completeness checks spot channel-specific missing incomes (e.g., optional on mobile signup vs. mandatory in branches).
+
+## Data Governance vs. Data Management
+
+**Data governance** is the institution's system of rules, roles, and accountability keeping data safe, accurate, and legal across its entire life. Don't confuse it with **data management**:
+
+| Dimension | Data Governance ("The Lawmakers") | Data Management ("The Engineers") |
 | :--- | :--- | :--- |
-| **1. Inspect** | Load CSV; check shape, types, head, summary stats | Understand schema before touching a single value |
-| **2. Completeness** | Measure missingness overall and by raw `employment_type` | Spot *systematic* gaps early, before labels are cleaned |
-| **3. Consistency** | Standardize `employment_type` to **two** canonical labels (`Salaried`, `Self-Employed`); parse **two mixed** `application_date` formats; flag ages $<18$ or $>100$; inspect `loan_amount <= 0` | Minors cannot legally contract loans in India; **never run `abs()` on negative loan amounts**—they usually signal reversals, cancelled disbursements, or accounting adjustments |
-| **4. Uniqueness** | Detect and drop exact duplicate rows | Prevents double-counting borrowers or risk exposure |
-| **5. Re-Check & Impute** | Confirm `monthly_income` missingness concentrates in `Self-Employed` | Pair `income_missing_flag` ($0/1$) with **group-specific median imputation**—fit medians strictly on the **training split** in Module 7 |
-| **6. Feature Engineering** | Build $\ge 4$ point-in-time features from `application_date` and cleaned columns | Capture debt burden, brackets, seasonality, and segment flags with zero leakage |
-| **7. Executive Summary** | Write $150\text{--}250$ words on defects, fixes, and residual risks | Translate technical hygiene into business caveats (e.g., confirming negative principals with operations) |
+| **Role** | Sets rules, policies, standards, and accountability | Executes those rules in daily technical work |
+| **Activities** | Defining who can access what, naming owners, retention rules, approving consent reuse | Running quality scripts, setting database permissions, running pipelines, deleting expired archives |
 
-The star engineered feature measures how many years of gross annual income it takes to cover the requested principal (`loan_amount`, which is the lender's **credit exposure**):
+**Four Governance Pillars:** **(1) Data Ownership** (named accountable owner per dataset), **(2) Least-Privilege Access Controls** (only grant minimum PII access needed), **(3) Data Lineage** (tracking where every number started, every transformation, and who ran it—using tools like **Apache Atlas** for audits), and **(4) Retention & Disposal** (keeping records long enough for legal audits, then securely deleting them when required).
 
-$$
-\text{LTI} = \frac{\text{loan\_amount}}{\text{monthly\_income} \times 12}
-$$
+Banks organize this in two layers: a cross-department **Data Governance Committee** (Legal, Compliance, IT, Business) sets policy and approves consent reuse (e.g., *"Can old payment logs train a marketing model?"*), while **Data Stewards** enforce masking and access daily. This extends to **Model Governance**: independent pre-launch validation, saved training data snapshots, and post-launch drift tracking.
 
-In plain English, this just measures **repayment stretch**: a bigger **Loan-to-Income (LTI)** ratio means more years of income needed to repay the loan, echoing FOIR affordability stress. Alongside LTI, the lab adds **income brackets** (catching non-linear stress across tiers), **calendar seasonality features** (`app_month`, `app_quarter`, `is_quarter_end`), and **encoded flags** (`is_self_employed` / one-hot indicators).
+## Indian Regulatory Guardrails (RBI, DPDP Act & ULI)
 
-## Two Lab Design Questions Worth Remembering
+1. **RBI Data Localization & Banking GenAI Safeguards:** The **RBI** (Reserve Bank of India) mandates **data localization / residency** (Indian payment/transaction records must stay physically stored inside India) and strict outsourcing rules (**Shared Responsibility Model**: a bank can outsource cloud servers, *never* legal accountability!). Therefore, banking **LLMs** (Large Language Models) require two guardrails: **(a) Private Network Mounting** (host the LLM inside the bank's private network—never send customer data to public APIs) and **(b) Internal RAG + Automated PII Masking** (fetch context from an internal **RAG** [Retrieval-Augmented Generation] store and automatically scrub names/accounts/PANs before the prompt reaches the LLM).
+2. **Digital Personal Data Protection (DPDP) Act:** Sets India's privacy and consent rules via two roles: the **Data Fiduciary** (the bank/company legally responsible for processing data) and the **Consent Manager** (a registered platform letting citizens easily grant, check, or cancel data-sharing consent). **Key timeline:** **Nov 2025** (rules & Data Protection Board) → **13 Nov 2026** (consent manager registration opens) → **13 May 2027** (full fiduciary compliance takes effect).
+3. **RBI's Unified Lending Interface (ULI):** A real-time, consent-driven credit data highway (built like UPI; $100$ lenders onboarded by **27 Feb 2026**) that joins two older rails: **CKYC** (Central Know Your Customer ID vault avoiding repeated paperwork) and **Credit Bureaus** like **CIBIL** (tracking loan **delinquency buckets** of $0\text{–}30$, $30\text{–}60$, $60\text{–}90$ days overdue, with $>90$ days classed as an **NPA** [Non-Performing Asset — a loan no longer generating income]).
 
-- **Why not drop missing incomes or fill with the global mean? (Problem 5.1):** Dropping rows disproportionately deletes `Self-Employed` applicants (selection bias). Filling with the overall mean blurs two very different income cohorts, gets skewed by rich outliers, and erases the informative "income undisclosed" signal. **Group-specific median + binary missingness flag** wins—provided you compute the medians on the *training split only* so test statistics never leak back into training.
-- **Which date feature leaks the future? (Problem 5.2):** `app_month` and `app_quarter` depend solely on `application_date` $= t$—clean and point-in-time safe. By contrast, `days_since_application = max(application_date) - application_date` uses future applications to compute `max(application_date)`. Older loan **vintages** get larger values tied to longer **default maturation windows**, inflating historical metrics while collapsing to $0$ in live scoring.
-
-With clean, governed, leakage-free tables in hand, **Week 6** kicks off **supervised learning, model evaluation, and imbalanced data in finance**—where rare defaults and fraud make plain classification accuracy deeply misleading.
+> [!warning] Real-World Case: Loan-Stacking Fraud & Shared Accountability on ULI
+> Credit bureaus only refresh roughly every **$30$ days**. Suppose a borrower's safe monthly repayment limit—measured by **FOIR** (Fixed Obligation to Income Ratio, comparing monthly loan **EMIs** [Equated Monthly Installments] to income)—supports at most a **₹40 lakh** loan. Exploiting the 30-day blind window, they apply simultaneously at 3 lenders; all three **sanction** (approve) and **disburse** (pay out) ₹40 lakh = **₹1.2 crore** total! This **loan-stacking** leaves the borrower $3\times$ **over-leveraged**, guaranteeing rapid default across all three lenders.
+> - **How ULI fixes it:** Real-time, consent-based cross-lender queries at **underwriting** (vetting) expose concurrent approvals *before* money leaves, while also letting honest borrowers prove assets like **Fixed Deposits (FDs)** held in small cooperative banks.
+> - **Who is accountable if SBI sends a wrong record over ULI?** Because ULI is strictly a transport rail that **stores zero customer data or consent**, accountability is **shared**: **Data Provider (SBI)** = source accuracy & fast fixes; **Platform (ULI)** = uptime & unaltered secure delivery; **Consuming Lender** = valid consent, downstream underwriting checks, grievances, and human oversight.
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# 5.3 Financial Data Pipelines & Leakage-Free Features
 
-## Key Terms & Plain-English Meanings
+## From ETL to ELT and the Medallion Architecture
 
-| Term / Acronym | Plain-English Meaning |
+Old pipelines used **ETL (Extract → Transform → Load)**: pull raw data from **core banking logs** (master deposit/transfer ledgers) or **loan origination systems** (application & approval systems), clean/filter it *first*, and load only the final table. The fatal flaw? Throwing away raw fields early makes regulatory audit replays or future feature ideas impossible!
+
+Modern cloud banks therefore use **ELT (Extract → Load → Transform)** with the three-layer **Medallion Architecture**:
+- **Bronze Layer:** Exact, untouched raw copies saved forever for regulatory audit replay.
+- **Silver Layer:** Cleaned, deduplicated, standardized tables passing all Section 5.2 quality checks.
+- **Gold Layer:** Aggregated, feature-engineered, business-ready tables feeding dashboards, statutory filings, and ML models.
+
+**Three finance-specific pipeline rules:** **(1) End-to-end security** (encryption, access controls, and PII masking at *every* stage, not just Gold), **(2) Full auditability** (tracing any Gold prediction right back to exact Bronze rows), and **(3) Use-case-matched speed** (**near-real-time** streaming for card/UPI fraud vs. scheduled **nightly/weekly batch** jobs for portfolio reports).
+
+> [!warning] Three Classic Pipeline Failures (Never "Build Once and Trust Forever"!)
+> 1. **Upstream Schema Changes:** A source table silently grows from $10$ columns to $15$, crashing loaders or scrambling column positions.
+> 2. **Volume Spikes:** Festival surges push $80\text{M}$ rows into a pipeline sized for $50\text{M}$ per $10$ minutes, causing overflows and dropped records.
+> 3. **Silent Partial Failures:** A job reports "Success" after loading only $90\%$ of rows while silently skipping one branch server!
+> **Fix:** Active monitoring—automated row-count reconciliations against source ledgers, strict schema checks, and freshness alerts.
+
+## Feature Engineering & Preventing Data Leakage
+
+**Feature engineering** turns cleaned raw records into smart numerical inputs (**features**) that capture real financial behavior—often delivering far bigger accuracy gains than switching ML algorithms:
+1. **Aggregation features:** Rolling averages (e.g., $90$-day average spend) to smooth noisy daily swings.
+2. **Recency & Frequency:** Days since last transaction (**recency**) and count over a recent window (**frequency**)—catching rapid tiny **card-testing** probes or sudden big transfers after dormancy (**account takeover**).
+3. **Categorical encoding:** Turning text labels (UPI/ATM/branch, salaried/self-employed) into `0/1` numeric flags.
+4. **Trend & Seasonality:** Direction of change (e.g., credit usage climbing for $3$ straight months = cash squeeze) and calendar cycles (festival spikes, payday bursts).
+
+> [!warning] The Cardinal Sin of Financial ML: Data Leakage
+> **Data leakage** happens whenever a feature sneaks in information that did **not yet exist** at the moment of the decision $t$. Every feature $x_j(t)$ must strictly obey the **point-in-time rule**:
+> $$
+> x_j(t) = f\!\left(\mathcal{I}_{\le t}\right)
+> $$
+> meaning it can ONLY use information $\mathcal{I}_{\le t}$ genuinely recorded on or before decision time $t$. Using post-approval EMI delays or total interest paid to predict default *at loan application* creates dazzling offline **backtesting** (historical test) scores that crash completely in live production! Always ask: *"Did we truly know this exact number at time $t$?"*
+
+---
+
+# 5.4 Week 5 Lab: Cleaning Legacy NBFC Loan Data (`loan_applications.csv`)
+
+Acting as a Data Engineer at a mid-sized **NBFC** retiring its legacy origination system (`Week5_ELC_Starter.ipynb`), you turn a messy export (`loan_applications.csv`) into a Silver/Gold table for Week 7 credit modeling—plus a **$150\text{–}250$ word executive data quality summary** (defects found, fixes chosen, residual risks). *(A matching "Data Detective" drill applies the exact same checks to a mutual fund SIP churn export.)*
+
+## Six Embedded Defects & The 7-Step Cleanup Workflow
+
+| Column / Scope | Business Meaning | Embedded Bug & Correct Domain Fix |
+| :--- | :--- | :--- |
+| `monthly_income` | Repayment capacity | Missing mostly in `Self-Employed` → **add `income_missing_flag` + group-specific median** *(fit medians strictly on training split!)* |
+| `employment_type` | Income stability | Messy spelling/casing variants → strip/lowercase & map into **exactly 2 categories** (`Salaried`, `Self-Employed`) |
+| `application_date` | Origination timestamp | **Two conflicting date formats** → unify cleanly to `datetime64` (check zero unintended `NaT` nulls!) |
+| `customer_age` | Demographic risk | Impossible ages (`< 18` minors cannot legally sign loan contracts in India, or `> 100`) → flag & drop/nullify with logged counts |
+| `loan_amount` | Principal (**credit exposure** = max loss if borrower defaults) | **Negative values** → **NEVER use `abs()`!** Negative principals in legacy dumps are usually **reversals or cancelled disbursements**—quarantine/drop with documentation! |
+| Full rows | Observation uniqueness | **Exact duplicate rows** → count & remove via `drop_duplicates()` |
+
+**The 7 Steps:** `(1) Load & inspect` (`shape`, `dtypes`, `describe`) → `(2) Initial completeness check` → `(3) Consistency & standardization` (categories, mixed dates, age bounds, negative loans) → `(4) Deduplication` → `(5) Re-check stratified missingness & fix missing income` → `(6) Engineer 4+ point-in-time features` → `(7) Write executive quality summary`.
+
+**Four Leakage-Free Engineered Features (all strictly known at `application_date`):**
+1. **Loan-to-Income Ratio (`LTI`):** Years of annual income needed to cover the loan (mirrors FOIR pressure):
+   $$
+   \text{LTI} = \frac{\text{loan\_amount}}{\text{monthly\_income} \times 12}
+   $$
+2. **Income Bracket (`income_bracket`):** Fixed tiers (`pd.cut`) to capture non-linear debt stress.
+3. **Origination Calendar Features (`app_month`, `app_quarter`, `is_quarter_end`):** Capture festival and March fiscal year-end cycles strictly from `application_date`.
+4. **Encoded Categorical Flags (`is_self_employed`):** Clean `0/1` numbers for ML models.
+
+> [!warning] Two Classic Exam Traps from the Lab (Problems 5.1 & 5.2)
+> 1. **Missing Income Trap:** Dropping missing rows creates **selection bias** against self-employed borrowers; filling with the **overall mean** mixes two different groups, gets pulled by rich outliers, and erases the non-disclosure clue. Use **missingness flag + group median**, and compute medians **only on `X_train`** (never on full data, or test stats leak into training!).
+> 2. **Date-Feature Leakage Trap:** `app_month` and `app_quarter` are $100\%$ point-in-time safe. By contrast, `days_since_application = max(application_date) - application_date` **violates point-in-time causality**! Using the dataset's maximum date peeks into future applications, unfairly correlates older loan **vintages** (origination cohorts) with longer windows to default, and collapses to `0` on every live loan!
+
+---
+
+# Quick Exam Cheat Sheet
+
+## Plain-English Word List
+
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Alpha / Signal Decay** | Risk-adjusted excess return over a benchmark; fades toward zero once everyone trades the same public signal |
-| **Methodological Drift** | Measurement shift caused by a vendor changing sensors/pipelines (distinct from real-world ML data drift) |
-| **Bulk / Block Deal** | Bulk: large on-screen daily trade (e.g., $>0.5\%$ shares), disclosed post-market. Block: private high-value institutional window trade |
-| **Promoter Share Pledging** | Founders using stock as loan collateral; sharp price drops trigger margin calls and forced selling |
-| **GIGO** | *Garbage In, Garbage Out*—corrupt inputs break every model regardless of algorithm sophistication |
-| **NBFC** | *Non-Banking Financial Company*—regulated lender that issues loans without a full banking license (no demand deposits) |
-| **SIP / AMFI / NISM V-A** | Automated periodic mutual fund plan; Indian distributor regulator (AMFI) and required certification (NISM Series V-A) |
-| **Data Lineage (Apache Atlas)** | Audit trail of where data came from, every transformation, and who/what ran it with timestamps |
-| **DPDP Act** | India's privacy law defining **data fiduciaries** and **consent managers** (rollout: Nov 2025 $\to$ 13 Nov 2026 $\to$ 13 May 2027) |
-| **ULI / CKYC / CIBIL / NPA** | Real-time consent lending rail (ULI), shared KYC vault (CKYC), credit bureau (CIBIL), loan overdue $>90$ days (NPA) |
-| **FOIR / EMI / Loan-Stacking** | Debt-to-income affordability check via monthly installment; grabbing simultaneous loans inside the $30$-day bureau lag |
-| **Medallion (ELT)** | Raw **Bronze** (immutable audit replay) $\to$ cleaned **Silver** $\to$ feature/BI-ready **Gold** |
-| **Data Leakage / Point-in-Time** | Letting post-decision info ($\mathcal{I}_{>t}$) enter a feature; violates $x_j(t)=f(\mathcal{I}_{\le t})$ and ruins live performance |
-| **LTI Ratio** | Loan principal divided by annual income; gauges repayment stretch and credit exposure pressure |
+| **Market / Alternative / Transactional Data** | Public exchange feeds / outside non-traditional clues (satellites, web) / bank's own customer event logs. |
+| **Signal Decay (Alpha Decay)** | Profit edge vanishing fast once everyone spots and trades the same public market signal. |
+| **Methodological Drift** | Vendor quietly changing how they measure/process alternative data (vs. real-world behavior change). |
+| **Bulk / Block Deal & Promoter Pledging** | Big daily exchange trade / private institutional window trade / founders pledging shares as loan safety (forced-sale risk). |
+| **GIGO (Garbage In, Garbage Out)** | Bad input data guarantees bad model output, no matter how fancy the AI algorithm is. |
+| **NBFC / SIP / FOIR / NPA** | Non-bank lender / automated monthly mutual fund plan / debt-to-income ratio / loan overdue $>90$ days. |
+| **Data Governance vs. Management** | Setting rules, ownership & compliance (Committee) vs. daily technical execution (engineers & Stewards). |
+| **Data Lineage (Apache Atlas)** | Full audit trail showing where a number came from, every edit applied, and who ran it. |
+| **RBI Localization & RAG/PII Masking** | Keeping Indian payment data inside India; hosting banking LLMs privately and scrubbing PII before prompting. |
+| **DPDP Act (Fiduciary / Consent Manager)** | India's data privacy law: accountable bank vs. citizen consent platform (full fiduciary compliance May 2027). |
+| **ULI & Loan-Stacking** | RBI's real-time consent lending highway stopping borrowers from grabbing multiple loans inside the 30-day bureau lag. |
+| **ELT & Medallion (Bronze/Silver/Gold)** | Load raw data first (**Bronze** for audits), clean (**Silver**), then engineer business features (**Gold**). |
+| **Data Leakage & Point-in-Time** | Accidentally feeding future info ($\mathcal{I}_{>t}$) into a time-$t$ decision—inflates backtests, fails live. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **Compare Market, Alternative, and Transactional Data:** Walk through ownership, structure, velocity, coverage, and governance risks (table above), mention **alpha decay** vs. **methodological drift** vs. **PII**, and close with the **four-point due diligence checklist** (provenance, timeliness, coverage, known limitations).
-2. **Design a Data Quality & Governance Plan for a Bank/NBFC:** Anchor on **GIGO** and asymmetric late-detection costs; list the **four defects** and **three checks** (completeness, consistency, uniqueness with Aadhaar/PAN); distinguish **Governance** (Committee, policy) from **Management** (Stewards, execution); cover the **four pillars** (ownership, least-privilege access, Apache Atlas lineage, retention/disposal).
-3. **Explain Indian Regulatory Safeguards for AI/GenAI & Lending:** Tie **RBI localization** and the **Shared Responsibility Model** to private LLM mounting + RAG + PII masking; give **DPDP Act** roles and the 2025–2027 dates; walk through **loan-stacking** (₹$40\text{ lakh}$ $\to$ ₹$1.2\text{ crore}$) and **ULI's shared accountability** across provider, platform, and consuming lender.
-4. **Architect an Auditable Financial Pipeline:** Contrast **ETL** (loses raw data) vs. **ELT + Bronze/Silver/Gold Medallion**; hit end-to-end sensitivity, lineage, and latency matching (streaming fraud vs. batch reporting); diagnose **schema changes, volume spikes, and silent partial failures** with active monitoring (row counts, schema assertions, freshness SLAs).
-5. **Prevent Leakage in Feature Engineering:** Name the four feature families (aggregation, recency/frequency, encoding, trend/seasonality); quote **$x_j(t)=f(\mathcal{I}_{\le t})$** in plain English; prove it using **group median imputation on the training split only** and why **`app_month` works while `max(application_date) - application_date` leaks future data**.
-
-## Common Traps to Avoid
-
-- **Never use `abs()` on negative loan amounts:** Negative principals in legacy dumps usually represent reversals, cancelled disbursements, or accounting adjustments—flag/drop/quarantine them with documentation, do not flip the sign.
-- **Don't confuse vendor methodological drift with ML data drift:** One is the instrument/vendor changing how it measures; the other is real-world behavior shifting.
-- **Don't skip cohort stratification on missingness:** Always test whether missing data is *systematic* (e.g., self-employed incomes, mobile signup flows) before dropping rows or imputing globally.
-- **Don't blame ULI as a data store or assume cloud outsources compliance:** ULI stores *neither* customer data nor consent (accountability is shared), and under RBI's Shared Responsibility Model, accountability is *never* outsourced.
+1. **"Compare Market, Alternative, and Transactional data—and explain what due diligence is needed before modeling."** — Contrast ownership, structure, speed, cleaning effort, and key risks (signal decay in market; methodological drift/licensing/privacy in alternative; PII & scale in transactional). Close with the **4-point Due Diligence Checklist** (Provenance, Timeliness, Coverage, Known Limitations—flagging missing docs as a major warning sign).
+2. **"How do you audit and fix financial data quality? Illustrate with NBFC loans and SIP data."** — State **GIGO** and the asymmetric cost of late detection, then walk through **Completeness** (test if missingness is systematic, e.g., self-employed income → group median + binary flag, never drop/global-mean), **Consistency** (mixed dates, impossible ages `<18`/`>100`, never `abs()` negative loans—they are reversals!), and **Uniqueness** (deduplication + Aadhaar/PAN checks).
+3. **"Distinguish Data Governance from Data Management, and explain RBI localization, DPDP Act, and ULI."** — Contrast policy/accountability (Committee + 4 pillars: ownership, least privilege, Apache Atlas lineage, retention) vs. technical execution (Stewards/management). Detail RBI localization + private LLM/RAG/PII masking, DPDP roles & 2025–2027 timeline, and how **ULI** stops **loan-stacking** (₹40L → ₹1.2 Cr across 3 lenders during 30-day bureau lag) under **shared accountability** (provider accuracy, rail transmission, consumer consent/oversight).
+4. **"Why do modern banks prefer ELT with Medallion Architecture over classic ETL, and what breaks pipelines?"** — Classic ETL permanently discards raw fields, breaking audit replay and future features; **ELT + Bronze/Silver/Gold** keeps immutable raw data for audits while securing PII end-to-end and matching speed to use case (real-time fraud vs. batch reporting). Name the **3 failure modes** (schema changes, volume spikes, silent partial failures) and active monitoring fixes.
+5. **"Explain Data Leakage using the point-in-time rule and give concrete examples of safe vs. leaky features."** — State $x_j(t) = f(\mathcal{I}_{\le t})$ and why leakage creates fake backtest accuracy that fails live. Contrast safe features (`LTI`, `app_month`, `app_quarter`, training-only medians) against leaky ones (post-disbursement EMI delays, full-dataset imputation medians, or `days_since_application` using `max(application_date)` which peeks into future rows and breaks across vintages).

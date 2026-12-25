@@ -1,225 +1,183 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Payment fraud detection is real-time, adversarial supervised-plus-unsupervised defence operating inside a $100\text{ ms}$ checkout window—where contextual features, graph networks, and cost-sensitive thresholds beat raw model accuracy.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/AI ML Applications In Finance/Week 8 - Fraud Detection Systems and Real-Time Scoring.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** When someone taps a credit card or clicks "Pay," how does a bank's AI catch smart, fast-adapting criminals in under **100 milliseconds**—without wrongly blocking honest shoppers or drowning fraud analysts in false alarms?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/AI ML Applications In Finance/Week 8 - Fraud Detection Systems and Real-Time Scoring.md>)
+> *(Currency key: **₹** = Indian Rupees; 1 lakh = 100,000; 1 crore = 100 lakh = 10 million.)*
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: Credit Scorecards vs. Real-Time Cyber-Defense
 
-Imagine you spent Week 7 building a calm, patient retail credit scorecard. You evaluate a borrower, approve a loan, and wait months to see if they default. Week 8 drops you into the exact opposite world: the same binary framing ($y = 0$ legitimate vs. $y = 1$ adverse), but now the bad guys are awake, clever, and attacking at checkout speed. Every time someone taps a card or hits "Pay Now," your bank has roughly **$1\text{–}2$ seconds** end to end to approve or decline—and your ML stack gets only about **$100\text{ milliseconds}$** of that budget.
+Week 7 built calm, long-horizon credit scorecards for borrowers who want to repay. **Week 8 steps into a real-time cat-and-mouse battle: payment fraud detection.** Even though both predict a binary outcome ($y = 0$ safe vs. $y = 1$ bad), fraud is completely different—smart attackers actively probe your defenses, change tactics in days, and strike during a $1\text{–}2$ second checkout where your AI gets **under $100\text{ milliseconds}$** to act!
 
-That single shift changes everything, and it gives this week a crystal-clear four-part story arc. First, you map the **fraud battlefield**—the payment rails, the main fraud types, and the four operational headaches that break textbook ML assumptions. Next, because a single transaction row rarely looks suspicious on its own, you build **context** through velocity counters, personalised baselines, and fraud-ring graphs. Then you assemble the **production engine**: pairing supervised and unsupervised models inside a $100\text{ ms}$ scoring stack, tuning thresholds by rupee cost rather than accuracy, and keeping the model fresh as fraudsters adapt. Finally, the **NovaCard Bank lab** puts every piece through its paces on $90$ days of card-not-present transactions under a strict $1.5\%$ analyst review budget.
-
----
-
-# 8.1 The Battlefield: Fraud Typologies and Why Standard ML Breaks
-
-Before talking models, you need to know where the money actually moves. A card payment travels across a multi-party **payment rail**: **cardholder** $\rightarrow$ **merchant** $\rightarrow$ **acquirer** (the merchant's bank) $\rightarrow$ **card network** (Visa, Mastercard, RuPay) $\rightarrow$ **issuer** (the cardholder's bank). Crucially, this happens in two distinct phases:
-
-- **Authorization (Real-Time):** Unlike software login *authorization*, payment authorization is a live financial commitment. Within $1\text{–}2$ seconds, the issuer validates the card, reserves funds or credit limit, scores fraud risk, and says yes or no.
-- **Settlement (Batched):** Actual inter-bank cash transfer happens hours or a day later in clearing cycles.
-
-Once fraud settles, the bank can only chase its money back through a **chargeback**—a formal cardholder-initiated dispute reversing payment between banks under network liability rules. That is why pre-authorization prevention is king: stop fraud *before* approval and cash never leaves the bank; catch it weeks later and you are fighting over settled losses.
-
-## Four Flavours of Fraud (and Why One Model Won't Cut It)
-
-Think of fraudsters like different kinds of burglars—some steal your key, some forge a brand-new ID, some rent an apartment planning to trash it, and some run a whole syndicate. Because each leaves a completely different trail in institutional logs, banks deploy **multiple specialized models** instead of one universal classifier.
-
-| Fraud Typology | Who & What Account | Core Footprint | Primary Detection Signals |
-| :--- | :--- | :--- | :--- |
-| **Transaction Fraud** | External attacker using stolen credentials on an existing genuine account (**CP**, **CNP**, or **ATO**) | Abrupt jump from the customer's normal **ticket size**, location, or cadence | Personalised baselines, rich per-customer history, real-time velocity |
-| **Identity Fraud (incl. Synthetic)** | External attacker opening a brand-new account using stolen or blended attributes | No internal history; months of patient **incubation** followed by sudden max-out | External cross-checks: credit bureaus, government IDs, bank-statement checks (e.g., Perfios, Novel Patterns) |
-| **First-Party Fraud** | Genuine customer using their real identity with deliberate intent to defraud (**friendly fraud**, **bust-out**) | Looks like ordinary credit default on the ledger; intentional non-repayment or false disputes | Hybrid of Week 7 credit risk scorecards + behavioural fraud cues |
-| **Organised Fraud Rings** | Coordinated syndicates operating across dozens or hundreds of accounts | Low per-account activity dodging single-card rules; shared infrastructure or chained transfers | Network/graph analytics (shared devices, addresses, geolocations, communities) |
-
-A few subtle nuances show up regularly in exams:
-
-- **Transaction fraud** spans **card-present (CP)** cloned/stolen cards, **card-not-present (CNP)** stolen card numbers used online, and **account takeover (ATO)** hijacked logins. Breached e-commerce portals dump stolen cards in bulk for parallel attacks. Risk is always *relative* to the person: a ₹$50{,}000$ charge is routine for a corporate traveller, screaming red flag for a student.
-- **Synthetic identity fraud** blends a real national ID—often from a child or someone with a **thin credit file** at a **credit bureau** (CIBIL, Experian, Equifax)—with fake names, phones, and addresses. Attackers **incubate** the profile with small on-time payments to win higher **credit limits**, then max out and vanish. Indian **NBFCs** (Non-Banking Financial Companies) fight this during onboarding with automated verification platforms like **Perfios** and **Novel Patterns** to check bank transaction trails and catch forged PDFs.
-- **First-party fraud** removes impersonation altogether. In **friendly fraud**, the customer buys goods and files a fake unauthorized-charge dispute for a refund; in a **bust-out**, they pay **instalments** cleanly for $1\text{–}2$ years before draining a large limit and disappearing. Spotting intent versus genuine distress requires mixing Week 7 credit scorecards with behavioural clues (like sudden cash advances or multi-lender applications).
-- **Internal manipulation** (insiders tweaking ledgers or approvals) is a fifth vector, handled by internal access-control and audit-log analytics rather than external payment models.
-
-## Four Headaches That Break Standard Supervised ML
-
-Even though fraud models estimate $P(y = 1 \mid X)$ just like credit scorecards, four real-world realities sabotage naive textbook pipelines:
-
-1. **Extreme Class Imbalance:** Retail default rates hover around $2\%\text{–}5\%$, whereas card fraud is usually **$<1\%$**—and in mature systems **$<0.1\%$**. Across $1{,}000{,}000$ daily swipes at $0.1\%$ fraud ($1{,}000$ frauds vs. $999{,}000$ legitimate), predicting "legitimate" every time gives **$99.9\%$ accuracy** and catches *zero* fraud. Week 6 fixes (**SMOTE**, **undersampling**, **class weighting**) are mandatory.
-2. **Adversarial, Moving-Target Drift:** Normal borrowers don't reverse-engineer credit scorecards just to default. Fraudsters *actively probe* your rules and mutate overnight—splitting ₹$25{,}000+$ attacks into smaller charges across cards. That creates **adversarial concept drift**: deliberate shifts in $P(X \mid y = 1)$ over days or weeks, demanding continuous monitoring and frequent retraining.
-3. **Label Uncertainty and Reporting Delay:** Credit defaults follow a neat delinquency clock (like $90+$ DPD). Fraud suffers from **label maturity lag** ($30\text{–}90$ days until billing-statement disputes and chargebacks flip a label from $y = 0$ to $y = 1$) and **unreported fraud** (tiny probes customers never notice). The result is **one-sided label noise**: real frauds masquerading as legitimate transactions, making the newest days look falsely clean.
-4. **Precision–Recall Pain at Operational Scale:** At millions of swipes a day, even $99\%$ precision leaves a mountain of **false declines** (**customer insult**). Every false positive hurts twice—**operational review cost** (analysts and call centers) plus **customer friction and attrition** (complaints, losing "top-of-wallet" status, **churn**). Every false negative leaves unrecovered **fraud exposure**. Accuracy or single counts can't settle close calls like Model 1 ($100\text{ FP}, 200\text{ TP}$) vs. Model 3 ($5\text{ FP}, 100\text{ TP}$); you must minimize total rupee cost (Section 8.3).
-
-> [!warning] EDA & Evaluation Guardrails
-> Always **benchmark your dataset's fraud rate** first: suspiciously *high* rates point to pre-filtered alert logs or labelling bugs; suspiciously *low* rates hint at underreporting or immature labels. Then enforce four non-negotiables: **split by time (never randomly)**, **account for label delay**, **evaluate at operational review capacity** (top-$k$ budget), and **inspect recall by fraud type** so a $0\%$ blind spot on a new attack can't hide inside an aggregate score.
-
----
-
-# 8.2 Seeing the Invisible: Context, Baselines, and Graph Networks
-
-Once you realize a single transaction payload ("₹$2{,}000$, online, electronics") rarely confesses to fraud, the game shifts from fancy algorithms to **contextual feature engineering**. In production fraud systems, predictive lift comes primarily from three escalating layers of context.
-
-## Layer 1: Velocity Features (Watching the Clock)
-
-Here, **velocity** means how fast transactions, money, or distinct entities pile up right before an incoming swipe at time $t$—always measured over a strictly past rolling window $[t - w, t)$. Why? Because once an SMS alert wakes the real cardholder, the card gets frozen—so attackers sprint to drain value fast. Four velocity signals anchor most engines:
-
-- **Transaction count** over short windows (e.g., $1\text{ h}$, $24\text{ h}$): spots sudden spending sprees.
-- **Cumulative spend** over a rolling window: catches split purchases ducking under single-transaction limits.
-- **Distinct merchant count** over a short window (e.g., $10\text{ min}$, $1\text{ h}$): nails **card testing**, where bots run tiny probes across unrelated merchants to find live cards from breach dumps.
-- **Distinct locations/coordinates**: flags **impossible travel** (Mumbai, then London $20$ minutes later).
-
-Choosing the window size $w$ is a classic trade-off: **short windows** (e.g., $5\text{ min}$) stop bots fast but annoy legitimate multi-stop shoppers; **long windows** (e.g., $7\text{ days}$) smooth normal bursts and catch slow drainage but react too slowly to live takeovers. So production teams compute the same stats across **multiple horizons simultaneously** ($1\text{ h}$, $24\text{ h}$, $7\text{ days}$) and let the model learn the right combination.
-
-## Layer 2: Behavioural Baselines and Personalised Ratios
-
-Raw counts still confuse high spenders with compromised students. So you profile each customer's own history—typical/max ticket size, usual **Merchant Category Codes (MCCs)** (four-digit industry codes), home geography, and registered devices—and divide live activity by personal expectation:
-
-$$
-\text{Amount Ratio}_{i,t} = \frac{\text{Current Transaction Amount}_{i,t}}{\text{Customer } i\text{'s Historical Rolling Average Transaction Amount}}
-$$
-
-In plain English, this puts every card on the same dimensionless ruler (defaulting to $1.0$ for brand-new cards): values near $1.0$ mean business as usual, while $5\text{–}20\times$ screams personal anomaly. The exact same idea gives **Velocity Ratio**, comparing the current-hour transaction count to that customer's typical hourly average.
-
-## Layer 3: Network and Graph Features (Exposing Rings)
-
-Now suppose a syndicate outsmarts Layers 1 and 2 by spreading small, completely ordinary purchases across dozens of breached or synthetic cards. Every individual card looks spotless. To catch them, you zoom out and model a **transaction network graph** $G = (V, E)$, where **nodes** $V$ are accounts, cards, **device fingerprints** (composite browser/OS/hardware signatures that survive cookie clearing), phones, IPs, geolocations, and shipping addresses, and **edges** $E$ link entities sharing an interaction or attribute (like **P2P** transfers or shared logins).
-
-Think of the worked example in the notes: **three separate accounts** opened on three different days place modest, unremarkable orders that pass every velocity and baseline rule. Zoom out to the graph, though, and all three connect to the **exact same device fingerprint** and **exact same shipping address**—a tight little cluster ordinary strangers almost never form. Three core graph metrics expose these clusters:
-
-1. **Degree centrality:** how many edges touch a node (e.g., one device or geolocation tied to $20$ cards).
-2. **Shared-attribute counts:** distinct cards/accounts sharing a device, phone, IP, geolocation, or address inside a lookback window.
-3. **Community detection:** unsupervised partitioning that flags dense colluding subgraphs whose members individually stay under the radar.
-
-Running multi-hop community detection over millions of nodes during a live checkout would obliterate the $100\text{ ms}$ SLA. So production stacks use a **hybrid split**: a **fast real-time layer** tracks streaming velocity counters, cached baselines, and lightweight shared-attribute counts in memory, while a **periodic batch layer** runs hourly/daily global community detection and writes flags back to fast lookup tables.
-
-> [!note] Beyond One Bank: Mule Accounts and `MuleHunter.ai`
-> Syndicates dodge single-bank graphs by **layering** stolen cash across **mule accounts**—real accounts opened using rented or coaxed credentials (**PAN** and **Aadhaar**, often from rural individuals)—bouncing money across banks before cashing out. Because each bank only sees its own slice, the **Reserve Bank of India Innovation Hub (RBIH)** built **`MuleHunter.ai`**, a shared cross-bank AI defence platform. It piloted on two large public-sector banks, gained a **12 May 2026** MoU between the Cybercrime Center and RBIH, and expanded by **28 July** to **29 banks**. Sharing data across banks solves the blind spot—while introducing three real governance headaches: **data privacy**, proving marginal **detection accuracy**, and **accountability** when an innocent account gets frozen.
-
----
-
-# 8.3 Catching Fraud in 100 Milliseconds: Models, Economics, and Drift
-
-With rich features ready, the next challenge is turning them into a live decision inside **$100\text{ milliseconds}$**—and choosing *where* to draw the block line so the bank saves money instead of infuriating its best customers.
-
-## Supervised, Unsupervised, Semi-Supervised, and Hybrid Stacks
-
-Relying purely on historical labels leaves a fatal blind spot: if fraudsters invent a brand-new attack, a supervised classifier assumes the future looks like training data and can score it near zero. That's why mature fraud teams layer paradigms instead of betting on one.
-
-| Paradigm | Needs Labels? | How It Works | Superpower | Catch |
-| :--- | :--- | :--- | :--- | :--- |
-| **Supervised** (LogReg, GBDTs) | Yes, lots | Learns decision boundaries from confirmed fraud vs. legit history | High precision & recall on known, recurring patterns | Blind to brand-new **zero-day** tactics |
-| **Unsupervised** (Isolation Forests, clustering) | None | Models normal density; flags sharp outliers (shorter random-split paths in Isolation Forests) | Catches unseen attacks immediately | Higher false positives (weddings, rare foreign trips look weird) |
-| **Semi-Supervised** | Few + big unlabelled pool | Combines sparse confirmed cases with unlabelled data structure | Bridges the gap right as a new attack starts | More algorithmic & operational complexity |
-| **Hybrid Production Stack** | History + live analyst feedback | Runs **supervised + unsupervised in parallel**, linked by a human investigation bridge | Best of both worlds: sharp on known fraud, alert to novel tactics | Needs analyst capacity and disciplined feedback loops |
-
-## The 100 ms Real-Time Scoring Pipeline
-
-Legacy overnight batch jobs only told you about stolen money *after* it settled. Modern synchronous authorization runs four sequential stages inside roughly **$100\text{ ms}$** using precomputed baselines and in-memory **online feature stores**:
+We cover the full defense stack: **how card rails work, 4 fraud types & why fraud is uniquely hard** (`8.1`) → **velocity, personalised baselines & fraud-ring graphs** (`8.2`) → **hybrid models, sub-$100\text{ ms}$ pipelines & 3-part cost math** (`8.3`) → **NovaCard Bank's review-budget fraud lab** (`8.4`).
 
 ```mermaid
 flowchart LR
-    A["1. Authorization Payload"] --> B["2. Online Feature Store (Baselines & Velocity)"]
-    B --> C["3. Model Scoring (Score s in 0..1)"]
-    C --> D["Low (s < low): Auto-Approve"]
-    C --> E["Medium (low..high): Step-Up Auth"]
-    C --> F["High (s >= high): Auto-Decline & Alert"]
+    C["Cardholder"] --> M["Merchant"] --> A["Acquirer (Merchant Bank)"] --> N["Card Network (Visa/RuPay)"] --> I["Issuer (Cardholder Bank: <100 ms Fraud AI)"]
 ```
 
-Notice the **graded response** using two policy thresholds, $\tau_{\text{low}} < \tau_{\text{high}}$. You don't have to swing a sledgehammer at every mildly suspicious purchase! Medium-risk transactions trigger **step-up authentication**—SMS/email **OTPs** (e.g., **3-D Secure / 3DS**), CAPTCHAs, **card-grid verification** (alphabet-indexed two-digit grids on Indian cards), WhatsApp prompts, or **outbound verification calls** pushed onto an agent's screen. That gives **defence-in-depth** beyond static controls like CVV or SMS OTPs (which can still be stolen via leaked images or **social engineering**).
+---
 
-Passing **User Acceptance Testing (UAT)** doesn't mean you're safe. Four post-deployment failure modes routinely bite live systems: **scalability bottlenecks** (payday or holiday bursts), **latency degradation** (feature bloat pushing tail times past $100\text{ ms}$), **data/concept drift** (e.g., Diwali spend spikes or new attacks), and **false-positive fallout** (tiny FPR bumps flooding call centers and driving churn).
+# 8.1 Card Rails, Fraud Typologies & Why Fraud Is So Hard
 
-## Cost-Sensitive Thresholding (Rupees, Not Accuracy)
+## Authorization vs. Settlement (Why Speed Saves Cash!)
 
-When you pick a single decision cutoff $\tau$ across $N$ transactions with $P$ true frauds, flagging $F = TP + FP$ transactions hits the bank with three additive bills:
+Every card payment runs in two very different phases across the **payment rail**:
+1. **Authorization ($1\text{–}2$ seconds, live):** The **issuer** (cardholder's bank) checks the card, reserves funds/limit, and scores fraud risk *before* saying Yes or No. Stopping fraud here keeps cash safely inside the bank!
+2. **Settlement (hours or a day later, batched):** Actual bank-to-bank cash transfer. Once fraud settles, getting money back requires a slow **chargeback** (formal customer dispute reversing payment under card-network liability rules), leaving the bank chasing already-gone cash!
 
-$$
-\text{Total Cost}(\tau) = FN \cdot C_{FN} + (TP + FP) \cdot C_{\text{rev}} + FP \cdot C_{FP}
-$$
+## Major Fraud Typologies (Why One Model Never Fits All)
 
-In plain English, total cost is **(missed fraud losses)** $+$ **(review cost paid on *every* flagged alert, right or wrong)** $+$ **(customer friction/churn cost on false declines)**. Raising $\tau$ trims review bills and friction but lets more fraud slip through; lowering $\tau$ catches more fraud but buries analysts and annoys shoppers.
+Because each scam leaves a totally different footprint, banks run **multiple specialized models** (real-time swipes, new-account onboarding, first-party abuse, and batch graph engines):
 
-Look how dramatically business context flips the "best" threshold in the worked **₹$10{,}000$ missed-fraud / ₹$100$ review-cost** example ($1\text{ lakh}$ transactions, $200$ real frauds):
+| Fraud Type | Who Does It & How | Signature Clue | Main Defenses |
+| :--- | :--- | :--- | :--- |
+| **1. Transaction Fraud** | Outsider hijacks a real customer's existing account: **CP** (stolen physical card), **CNP** (stolen online card details), or **ATO** (Account Takeover login hijack) | Sudden spike vs. *that user's* normal **ticket size** (single purchase value)—e.g., ₹1L or ₹70k/₹80k/₹55k bursts on a ₹5k–₹10k card! *(₹50k is normal for an executive, crazy for a student!)* | Personalised baselines + real-time velocity features |
+| **2. Identity & Synthetic Identity Fraud** | Outsider opens a *brand-new* account using a stolen ID or **synthetic identity** (real national ID—often a child or **thin-file** person nobody monitors—mixed with fake name/address) | Zero genuine internal history; attackers **incubate** the fake profile for months with tiny on-time payments to earn higher **credit limits**, then max out and vanish! | Cross-check credit bureaus, government IDs & bank-statement verifiers (**Perfios**, **Novel Patterns** used by Indian NBFCs to spot forged PDFs) |
+| **3. First-Party Fraud** | Real customer using their *own* real ID intentionally: **friendly fraud** (fake "unauthorized" chargeback for free goods) or **bust-out** (paying clean **instalments** for 1–2 yrs, then taking a big loan and vanishing) | Looks identical to genuine financial hardship default on accounting ledgers! | Hybrid blend of credit scorecards (Week 7) + behavioral fraud clues (sudden cash advances, multi-lender bursts) |
+| **4. Organised Fraud Rings** *(+ Internal Fraud)* | Coordinated syndicates spreading tiny, normal-looking charges across dozens/hundreds of cards *(Internal rogue staff need access/audit logs)* | Every single card stays quietly below individual alert rules—but accounts share devices, addresses, or chained money trails! | **Network & graph analytics** (Section 8.2) |
 
-| Threshold | Flagged | $TP$ | $FN$ | $FP$ | Total Cost ($C_{FP} =$ ₹$300$) | Total Cost ($C_{FP} =$ ₹$3{,}000$) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **A (Strict)** | $150$ | $90$ | $110$ | $60$ | ₹$11{,}33{,}000$ | **₹$12{,}95{,}000$** (winner) |
-| **B (Balanced)** | $600$ | $140$ | $60$ | $460$ | **₹$7{,}98{,}000$** (winner) | ₹$20{,}40{,}000$ |
-| **C (Loose)** | $2{,}500$ | $175$ | $25$ | $2{,}325$ | ₹$11{,}97{,}500$ | ₹$74{,}75{,}000$ |
+## Four Reasons Fraud Is Much Harder Than Credit Risk
 
-Threshold C boasts the highest recall ($87.5\%$) yet finishes dead last *both* times because of $2{,}325$ false declines. At moderate friction (₹$300$), **Balanced (B)** wins; when high-value customers churn (₹$3{,}000$ friction), **Strict (A)** immediately takes the crown. And crucially, who picks $C_{FP}$? **Not** regulators and **not** data scientists acting alone—it is a **business/management risk-appetite decision**, differentiated by segment profitability and estimated empirically from post-decline **complaints**, **attrition**, and lost **Customer Lifetime Value (CLV)**. Data science supplies the simulation curves; leadership picks the operating point.
+1. **Extreme Class Imbalance:** Credit defaults sit around $2\%$–$5\%$, whereas fraud is **$<1\%$** (often **$<0.1\%$**). Across $1{,}000{,}000$ daily swipes at $0.1\%$ fraud ($1{,}000$ frauds), predicting "legitimate" everywhere hits **$99.9\%$ accuracy** and catches **$0\%$ of fraud**!
+2. **Adversarial Concept Drift (Moving Target):** Normal borrowers don't reverse-engineer credit scorecards to default. Fraudsters *actively* probe rules (e.g., splitting ₹25,000+ attacks into smaller charges across cards), intentionally mutating $P(X \mid y = 1)$ in days or weeks!
+3. **Label Uncertainty & Reporting Delay:** Instead of a neat $90+$ DPD clock, unblocked fraud often surfaces **$30\text{–}90$ days later** via monthly billing disputes and chargebacks—and tiny probes go unreported forever. This causes **one-sided label noise** (real frauds sitting as $y = 0$), making the newest days look falsely clean!
+4. **False-Decline Pain at Scale:** At $1\text{M}$ daily swipes, even $99\%$ precision triggers heaps of **false declines** (**customer insult**), creating **(a) analyst/call-center review costs** and **(b) customer friction & churn** (losing "top-of-wallet" card preference).
 
-## Closing the Loop and Explaining the "Why"
-
-Because attackers adapt quickly, fraud systems live on a fast loop—**Deploy $\rightarrow$ Monitor $\rightarrow$ Investigate $\rightarrow$ Retrain $\rightarrow$ Redeploy**—monitoring rolling precision/recall (overall and by typology), feature drift, and emerging chargebacks, with retraining running up to **weekly** using fast analyst dispositions alongside slower dispute labels. And because top performers are usually non-linear tree ensembles (Gradient Boosted Decision Trees), teams attach **SHAP** to produce plain-English transaction **reason codes** (e.g., unfamiliar foreign country + elevated $1$-hour velocity) for fast investigator **adjudication** and customer/regulatory explanations.
+> [!warning] Benchmark Your Fraud Rate & Follow 4 Evaluation Guardrails!
+> Always check your dataset's fraud rate *first*: **suspiciously high** means biased sampling (e.g., pre-filtered alert logs) or a label bug; **suspiciously low** signals underreporting or immature recent labels!
+> 1. **Split by time, NEVER at random:** Random splits scatter the same attack burst across train and test (huge leakage!).
+> 2. **Account for label delay:** Recent immature labels mislabel caught-but-unreported frauds as "false positives," making recent precision look artificially bad!
+> 3. **Grade at fixed daily review capacity:** Fixed investigator headcount caps daily alerts (**top-$k$**), so prioritize **Precision@Budget** and **Recall@Budget** over accuracy or ROC-AUC.
+> 4. **Slice Recall by Fraud Type:** High overall recall can hide **$0\%$ recall** on a brand-new attack!
 
 ---
 
-# 8.4 Lab Walkthrough: NovaCard Bank Under a 1.5% Review Budget
+# 8.2 Fraud Feature Engineering: Velocity, Baselines & Graphs
 
-The experiential lab (`Week8_ELC_Starter.ipynb`) brings Sections 8.1–8.3 to life on $90$ days of synthetic online CNP transactions at **NovaCard Bank** (`card_transactions.csv`, $\approx 118{,}000$ rows). Five strict rules mirror real banking ops: chronological splits (Train days $0\text{–}44$, Val $45\text{–}59$, Test **once** on $60\text{–}89$), strictly causal past-only features, a hard **$1.5\%$ daily analyst review budget**, a $\approx 100\text{ ms}$ latency SLA, and dropping prohibited post-investigation fields (`fraud_type` and `fraud_reported_at`, keeping `fraud_type` strictly for post-hoc slicing).
+A single swipe (`₹4,500`, `11:15 PM`, `Online`) rarely screams "fraud." Predictive power comes from **three layers of context**:
 
-Instead of accuracy, the lab grades models at fixed queue capacity using **PR-AUC**, **Recall@Budget** (fraction of true frauds captured inside top-$k$), **Precision@Budget** (hit rate inside that top-$k$ queue), **Value Caught (%)** (share of fraudulent rupee exposure captured), and **Recall by Fraud Type** (`A`, `B`, `C`). Anti-leakage helper functions (`add_past_window` and `add_past_distinct`) sort rows per key and slice strictly before row `i`, letting `add_past_distinct` safely include the incoming transaction's own merchant/device because that field *is* known at checkout.
+## 1. Velocity Features (Strictly Past Sliding Windows $[t - w, t)$)
 
-## How the 9 Steps Unfold (Key Takeaways)
+Stolen cards get frozen fast once SMS alerts ping the victim—so criminals sprint! **Velocity features** count how fast activity piles up *strictly before* timestamp $t$:
+1. **Transaction Count** ($1\text{ h}$, $24\text{ h}$): catches rapid spending sprees.
+2. **Cumulative Spend** over a rolling window: catches attacks split below single-swipe rules.
+3. **Distinct Merchant Count** ($10\text{ min}$, $1\text{ h}$): catches automated **card testing** (tiny ₹10–₹50 probes across random shops to find live cards from data-breach dumps!).
+4. **Distinct Geographic Locations / GPS** over a short window: catches **impossible travel** (Mumbai then London $20$ minutes later!).
 
-- **Steps 1–2 (Audit & Raw Baseline):** Time-ordered splits keep attack bursts from leaking across folds. A class-weighted Logistic Regression on stateless raw fields (`log_amount`, `hour`, `is_night`, `online`, `is_foreign`, `merchant_category`) sets the floor—omitting accuracy because approving everything at $\sim 1\%$ prevalence looks $\sim 99\%$ accurate.
-- **Step 3 (Causal Velocity & Baselines):** Adding nine past-only `VEL` features—`1 h`/`24 h` counts and sums, `merch_1h`, `amount_ratio` (vs. $30$-day mean, capped at $50$), `mins_since_last`, `new_merchant`, and `new_device`—sharply lifts capture metrics. Checkpoint `T0004114` nails a textbook card-testing burst: $6$ prior swipes in $1$ hour (`c1h_count = 6`, `c1h_sum = 1048.48`), $7$ distinct merchants (`merch_1h = 7`), at just **$1\%$** of normal ticket size (`amount_ratio = 0.01`).
-- **Step 4 (GBDT vs. LogReg):** `HistGradientBoostingClassifier` captures non-linear interactions (like `amount_ratio` $\times$ `new_device` $\times$ `is_night`), creating the need for SHAP reason codes. `permutation_importance` checks which features hurt PR-AUC when scrambled—remember it signals sensitivity, not causality, and understates correlated twins like `c1h_count` and `merch_1h`.
-- **Steps 5–6 (The Type `C` Blind Spot & Network Fix):** Opening `TEST` once exposes a classic surprise: overall metrics drop because a **novel fraud type (`C`)** emerges after day $44$. Neither the supervised model nor an unlabelled `IsolationForest` reliably catches coordinated multi-card rings whose single-card stats look normal! The lab introduces causal **`cards_per_device_24h`**, sweeps a quick **interim rule** ($\ge k$ for $k \in \{2,3,4,5\}$) to stop the bleeding immediately (noting rigid rules are brittle and easily gamed by rotating devices), and then **retrains** on matured labels through day $74$ to close the feedback loop on days $75\text{–}89$.
-- **Step 7 (Latency Reality Check):** Benchmarking single-row inference (mean and **p99** latency) proves model math takes well under a few milliseconds. At $1\text{M}$ daily transactions, a slow $1\%$ tail breaches SLAs for $10{,}000$ checkouts a day—confirming that **distributed stateful online feature stores**, not model inference, are the real bottleneck:
+**Multi-Horizon Trick:** Short windows ($5\text{ min}$) react fast to bursts but trigger false alarms during normal mall trips; long windows ($7\text{ days}$) stay calm and spot slow drains but react too late. Production systems therefore compute **multiple windows simultaneously** ($1\text{ h}$, $24\text{ h}$, $7\text{ d}$) so the model learns patterns per attack!
 
-| Feature Group | Where It Lives at Checkout Time | Why |
-| :--- | :--- | :--- |
-| **Raw fields** (`log_amount`, `hour`, `is_foreign`, etc.) | Inside the live request payload | Available immediately; sub-millisecond stateless transforms |
-| **Short-horizon velocity & streaming network** (`c1h_*`, `c24h_*`, `merch_1h`, `mins_since_last`, `cards_per_device_24h`) | Fast in-memory online store (streaming updates) | Needs seconds-old freshness without scanning raw DBs |
-| **Long-horizon baselines & history sets** ($30$-day mean, seen merchants/devices, deep graphs) | Periodic batch / cached store (hourly or daily) | Evolves slowly; too costly to recompute live |
+## 2. Personalised Behavioural Baselines & Ratios
 
-- **Step 8 (Stretch: Label Delay):** Simulating observed labels known by day $d$,
-  $$
-  \tilde{y}^{(d)}_i = \mathbb{I}\!\left(\text{is\_fraud}_i = 1 \;\land\; \text{report\_day}_i \le d\right)
-  $$
-  simply marks a fraud as "known" only once it has been reported by day $d$. Testing `VAL` against premature snapshots (days $60$, $75$, $90$) makes **Precision@Budget and PR-AUC look artificially worse**, because the model's genuine catches on unreported fraud get wrongly counted as false positives—and immature training labels sneak disguised frauds into recent negatives.
-- **Step 9 (Executive Memo & Safeguards):** Before switching on automated declines, recommend the hybrid GBDT + unsupervised layer inside the $1.5\%$ budget, state the Type `C` caveat, interim rule, and label-delay warning clearly, and require **shadow-mode testing** (silent live scoring), graded step-up auth, executive sign-off on $C_{FP}$, human override/appeal flows, SHAP reason codes, and deterministic fallback rules if the feature store degrades.
+Profile each card's own normal ticket size, **MCCs** (Merchant Category Codes—4-digit merchant industry tags), home city, and devices, then divide live activity by *that card's* history (defaulting to `1.0` for brand-new cards):
 
-*(And looking ahead: after cross-sectional classification across credit in Week 7 and real-time fraud in Week 8, **Week 9** shifts to Time Series Forecasting, Volatility Modelling / GARCH, and Backtesting.)*
+$$
+\text{Velocity Ratio}_{i,t} = \frac{\text{Current-Hour Tx Count}_{i,t}}{\text{Customer } i\text{'s Typical Hourly Average}}, \qquad \text{Amount Ratio}_{i,t} = \frac{\text{Current Amount}_{i,t}}{\text{Customer } i\text{'s Rolling Average Amount}}
+$$
+
+Values near $1.0$ look routine; spikes of $5\text{–}20\times$ put students and executives on one unified anomaly scale!
+
+## 3. Network & Graph Features (Catching Fraud Rings & Mules)
+
+Represent transactions as a **graph $G = (V, E)$** where **nodes ($V$)** are cards, accounts, **device fingerprints** (hardware/OS/browser signatures that survive cookie deletion), phones, IPs, and addresses, and **edges ($E$)** link shared attributes or **P2P** transfers.
+- *Fraud-Ring Example:* Three "unrelated" accounts opened on 3 different days make small, boring purchases that easily pass every single-card velocity and baseline check—yet all three share the exact same **device fingerprint** and **delivery address**! In the graph, they collapse into one tight, suspicious cluster!
+
+**Three Core Graph Metrics:** **(1) Degree Centrality** (edges per node—e.g., 1 device tied to $20$ cards), **(2) Shared Attribute Counts** (distinct cards on one device/IP/address in a lookback window), and **(3) Community Detection** (finding hidden colluding clusters).
+- **Hybrid Real-Time + Batch Serving:** Global multi-hop community detection over millions of nodes is way too slow for a $100\text{ ms}$ swipe! Banks compute **lightweight shared-attribute counts** in real-time memory, while running **heavy community detection hourly/daily in batch** and caching risk flags for fast lookup!
+
+> [!note] Cross-Bank Mule Accounts & RBIH's `MuleHunter.ai`
+> Syndicates dodge single-bank graphs by **layering** stolen cash across **mule accounts**—real bank accounts opened using rented or coaxed rural **PAN** and **Aadhaar** IDs—bouncing funds across multiple banks before cashing out. Because each bank only sees its own slice, the **RBI Innovation Hub (RBIH)** launched **`MuleHunter.ai`** (piloted on $2$ public sector banks $\to$ **12 May 2026** MoU with the Cybercrime Center $\to$ **28 July** expanded to **$29$ banks**!). Sharing cross-bank intelligence requires balancing three governance pillars: **data privacy**, proving **marginal accuracy**, and **accountability** for wrongful account freezes.
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# 8.3 Hybrid Models, Sub-100 ms Pipelines & Cost Economics
 
-## Key Terms & Plain-English Meanings
+## Four Learning Paradigms (Why Mature Banks Run a Hybrid Stack)
 
-| Term / Acronym | Plain-English Meaning |
+| Paradigm | Labels Needed | How It Works | Superpower & Catch |
+| :--- | :--- | :--- | :--- |
+| **Supervised** *(LR, Gradient Boosting)* | Lots of confirmed fraud labels | Learns boundaries separating known fraud from legit swipes | Sharp precision/recall on *known* tactics—**blind to zero-day attacks!** |
+| **Unsupervised** *(Isolation Forest, Clustering)* | **None!** | Learns normal behavior (**Isolation Forests** isolate weird points in *fewer* random splits / shorter paths; clustering flags points far from dense normal centers) | Catches brand-new tactics immediately—*but* high false alarms on rare legit events (foreign trips, wedding jewelry)! |
+| **Semi-Supervised** | Tiny set of labels + huge unlabelled stream | Blends early confirmed cases with unlabelled structure | Bridges early onset of a new attack; more complex to run. |
+| **Hybrid Stack (Gold Standard!)** | Historical labels + live analyst feedback | Runs **Supervised + Unsupervised in parallel**, with human investigator decisions feeding **weekly retraining**! | Combines high precision on known fraud with fast discovery of new attacks! |
+
+## The Sub-100 ms Real-Time Pipeline & Graded Responses
+
+Inside a $1\text{–}2$ second checkout, fraud scoring gets **$\approx 100\text{ milliseconds}$**—impossible for legacy **overnight batch jobs** (which only spot already-settled losses!) or slow database scans. Production systems use fast in-memory **online feature stores** across 4 millisecond stages:
+1. **Ingestion:** Live payload arrives (amount, time, MCC, channel, card ID, device ID).
+2. **Feature Retrieval:** Instant lookup of streaming velocity counters, cached baselines, and graph flags.
+3. **Model Scoring:** Output fraud score $s \in [0, 1]$ (paired with **SHAP reason codes** so investigators see exact triggers like foreign city + 1h velocity burst!).
+4. **Graded Routing ($\tau_{\text{low}} < \tau_{\text{high}}$):**
+   - **Low ($s < \tau_{\text{low}}$):** Seamless auto-approve.
+   - **Medium ($\tau_{\text{low}} \le s < \tau_{\text{high}}$):** **Step-up verification**—SMS/email **OTP** (**3-D Secure / 3DS**), CAPTCHA, Indian **card-grid**, WhatsApp prompt, or an auto-triggered outbound verification call!
+   - **High ($s \ge \tau_{\text{high}}$):** Auto-decline & alert customer/ops.
+
+*(Defense-in-depth: Static tools like CVV or OTPs fail against leaked card photos or **social engineering** [tricking victims into sharing OTPs]—real-time behavioral ML still catches them!)*
+
+**Four Post-UAT Production Traps:** Passing **UAT** (User Acceptance Testing) won't stop (1) **Scalability bursts** (payday/festival sales), (2) **Latency creep** ($> 100\text{ ms}$), (3) **Data/Concept drift** (Diwali spending or adaptive criminals $\to$ run continuous loop `Deploy → Monitor → Investigate → Retrain → Redeploy` up to **weekly**!), and (4) **False-positive queue meltdowns**.
+
+## Three-Part Threshold Cost Math (and Who Picks Friction Cost!)
+
+Across $N$ swipes with $P$ true frauds, flagging $F = TP + FP$ alerts incurs **three additive costs**:
+
+$$
+\text{Total Cost}(\tau) = \underbrace{FN \cdot C_{FN}}_{\text{Missed Fraud}} + \underbrace{(TP + FP) \cdot C_{\text{rev}}}_{\text{Analyst Review}} + \underbrace{FP \cdot C_{FP}}_{\text{Customer Friction}}
+$$
+
+*Worked Showdown ($1\text{ lakh}$ swipes, $200$ real frauds; $C_{FN} = ₹10,000$ missed fraud, $C_{\text{rev}} = ₹100$ review per alert):*
+
+| Threshold | Flagged | $TP$ | $FN$ | $FP$ | Missed Fraud + Review | Total Cost ($C_{FP} = ₹300$) | Total Cost ($C_{FP} = ₹3,000$, VIP Churn!) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **A (Strict)** | $150$ | $90$ | $110$ | $60$ | $₹11.00\text{L} + ₹0.15\text{L}$ | $₹11,33,000$ | **$₹12,95,000$ (WINNER!)** |
+| **B (Balanced)** | $600$ | $140$ | $60$ | $460$ | $₹6.00\text{L} + ₹0.60\text{L}$ | **$₹7,98,000$ (WINNER!)** | $₹20,40,000$ |
+| **C (Loose)** | $2,500$ | $175$ | $25$ | $2,325$ | $₹2.50\text{L} + ₹2.50\text{L}$ | $₹11,97,500$ | $₹74,75,000$ |
+
+**Key Lesson:** Threshold C catches the most fraud ($87.5\%$ recall!) yet is **always the most expensive** because $2,325$ false declines destroy economics! When friction rises from ₹300 (normal segment) to ₹3,000 (high-value clients who churn), the optimal setting flips from **B** to **A**!
+- **Who sets $C_{FP}$?** **Business leadership / risk management** (NOT regulators or data scientists alone!)—estimated from post-decline **complaints**, **attrition rates**, and lost **CLV (Customer Lifetime Value)**, using data-science cost tables!
+
+---
+
+# 8.4 Week 8 Lab: NovaCard Fraud Under a 1.5% Budget (`card_transactions.csv`)
+
+**Scenario:** **NovaCard Bank** scores $90$ days of synthetic online CNP swipes ($\approx 118{,}000$ rows) under **5 production constraints**: (1) Chronological splits (`TRAIN` days $0\text{–}44$, `VAL` $45\text{–}59$, `TEST` $60\text{–}89$ touched **once**!), (2) Strictly causal past-only features (`add_past_window` sums strictly over `[lo, hi)`, excluding current/future rows; `add_past_distinct` safely includes current merchant/device known at time $t$), (3) Fixed **$1.5\%$ daily review budget** (top-$k$ alerts), (4) $\approx 100\text{ ms}$ latency SLA, and (5) **Never feed post-investigation columns** (`fraud_type`, `fraud_reported_at`).
+
+**Budget-Aligned Metrics:** **PR-AUC** (random baseline $\approx 0.01$), **Recall@Budget** (share of frauds caught in top-$k$), **Precision@Budget** (hit rate inside queue), **Value Caught (%)** (share of fraudulent *rupees* caught in top-$k$), and **Recall by Fraud Type** (`A`, `B`, `C`).
+
+## Key Takeaways Across the 9 Lab Steps
+
+- **Steps 1–3 (Raw Baseline $\to$ 9 Causal `VEL` Features):** Stateless Logistic Regression on raw fields (`log_amount`, `is_night`, `online`, `is_foreign`, `merchant_category`, `hour`) gives the baseline. Adding 9 causal `VEL` features (`c1h/c24h` count & sum, `merch_1h`, `amount_ratio` [30-day average, capped at $50$], `mins_since_last`, `new_merchant`, `new_device`) drives massive lift! *(Checkpoint **`T0004114`**: `c1h_count=6`, `c1h_sum=1048.48`, `merch_1h=7`, `amount_ratio=0.01` = textbook multi-merchant card testing at $1\%$ of normal ticket size!)*
+- **Step 4 (Gradient Boosting vs. LR):** `HistGradientBoostingClassifier` outperforms LR by capturing non-linear combos (`amount_ratio × new_device × is_night`), needing SHAP for transparency. *(Caution: `permutation_importance` measures PR-AUC drop when shuffled—not causality—and understates correlated twins like `c1h_count` and `merch_1h`!)*
+- **Step 5 (The Plot Twist — Unseen Type `C`!):** On `TEST` (days $60\text{–}89$), overall metrics drop sharply because a brand-new coordinated multi-card ring (**Type `C`**) appears *after* day $44$! Neither single-card Gradient Boosting nor unlabelled `IsolationForest` catches it because every single card looks completely normal on its own!
+- **Step 6 (Network Feature, Interim Rule & Retraining):** Adding causal **`cards_per_device_24h`** exposes Type `C` immediately! Deploy a quick **interim rule** ($\text{cards\_per\_device\_24h} \ge k$) for immediate containment while labels mature (warning: rigid integer rules are brittle and easily gamed by rotating devices every $k - 1$ cards!), then **retrain** through day $74$ with the network feature to close the feedback loop.
+- **Step 7 (Latency Benchmark — Where Bottlenecks Actually Live):** Benchmarking single-row mean and **99th-percentile (p99)** latency *(at $1\text{M}$ swipes/day, a slow $1\%$ tail fails SLAs for $10{,}000$ shoppers/day!)* proves model inference takes **under a few milliseconds**! The *real* bottleneck is the **3-tier feature-serving stack**: **(1) Live payload** (`log_amount`, `is_foreign`) $\to$ **(2) In-memory streaming store** (`c1h/c24h`, `merch_1h`, `cards_per_device_24h`) $\to$ **(3) Cached periodic batch store** (30-day baselines, seen-device sets, deep community graphs).
+- **Step 8 (Label Delay Simulation):** Filtering labels by $\tilde{y}^{(d)}_i = \mathbb{I}(\text{is\_fraud}_i = 1 \land \text{report\_day}_i \le d)$ shows immature recent labels depress measured Precision@Budget and PR-AUC (unfairly scoring caught unreported frauds as $FP$!) and poison recent training windows with hidden frauds.
+- **Step 9 (Pre-Deployment Safeguards):** Executive memo + **shadow-mode testing** (scoring live traffic silently), graded step-up before hard declines, executive sign-off on $C_{FP}$, customer appeal workflows, SHAP reason codes, and deterministic fallback rules if the feature store slows down!
+
+---
+
+# Quick Exam Cheat Sheet
+
+## Plain-English Word List
+
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Authorization vs. Settlement** | Real-time yes/no commitment ($1\text{–}2\text{ s}$) vs. batched inter-bank cash transfer hours/day later |
-| **Chargeback** | Formal cardholder dispute reversing settled payment between banks under network liability rules |
-| **CP / CNP / ATO** | Card-Present (physical card), Card-Not-Present (online details), Account Takeover (hijacked login) |
-| **Synthetic Identity & Incubation** | Blending a real ID (often thin-file) with fake details, then building credit patiently before maxing out |
-| **First-Party / Bust-Out / Friendly Fraud** | Real customer intentionally defrauding: building credit to abandon debt (bust-out) or false dispute for refund (friendly) |
-| **Adversarial Concept Drift** | Attackers intentionally mutating $P(X \mid y = 1)$ to dodge deployed rules/models |
-| **Label Maturity Lag** | $30\text{–}90$ day delay before disputes flip true frauds from $y = 0$ to $y = 1$ (causes one-sided label noise) |
-| **False Decline (Customer Insult)** | Legitimate transaction wrongly blocked—triggers review costs, lost top-of-wallet status, and churn |
-| **Card Testing** | Automated tiny probes across many distinct merchants to see which breached cards still work |
-| **Device Fingerprint** | Composite browser/OS/hardware signature that persists even after clearing cookies |
-| **Mule Account & Layering** | Rented/coaxed real account (PAN/Aadhaar) used to bounce stolen funds across banks; defended via **`MuleHunter.ai`** (RBIH) |
-| **Step-Up Authentication (3DS / Card Grid)** | Extra verification (OTP, 3-D Secure, two-digit grid, outbound call) for medium-risk scores |
-| **PR-AUC / Recall@Budget / Value Caught %** | Ranking quality and fraud/rupee capture strictly inside a fixed top-$k$ daily analyst review queue |
-| **CLV (Customer Lifetime Value)** | Net present value of a customer's future revenue—anchors business estimation of friction cost $C_{FP}$ |
-| **Shadow Mode** | Running a new model silently on live traffic to check latency and false declines before blocking real payments |
+| **Authorization vs. Settlement** | Live $1\text{–}2\text{ s}$ approval + fraud check (stops cash leaving!) vs. batched next-day bank transfer. |
+| **Chargeback** | Formal cardholder dispute reversing a settled payment after fraud slipped through. |
+| **Ticket Size / MCC** | Rupee value of one swipe / 4-digit Merchant Category Code tagging store industry. |
+| **CP / CNP / ATO** | Card-Present (physical), Card-Not-Present (online), Account Takeover (hijacked login). |
+| **Synthetic Identity & Incubation** | Real ID + fake info patiently building clean credit for months before maxing out and vanishing. |
+| **First-Party Fraud (Friendly / Bust-Out)** | Real customer cheating with their own ID via fake disputes or planned loan abandonment. |
+| **Adversarial Concept Drift** | Smart criminals actively probing rules and mutating fraud patterns over days/weeks. |
+| **One-Sided Label Noise & Label Delay** | Unreported or 30–90-day delayed chargebacks sitting falsely as $y = 0$ in recent data. |
+| **False Decline (Customer Insult)** | Wrongly blocking an honest shopper—causes call-center cost, friction, and CLV churn. |
+| **Velocity & Card Testing** | Rolling past swipe/spend/merchant/GPS counts catching rapid bursts or tiny multi-store probes. |
+| **Device Fingerprint & MuleHunter.ai** | Persistent device ID linking fraud rings / RBIH's 29-bank shared AI catching cross-bank mule accounts. |
+| **Isolation Forest** | Unsupervised detector isolating anomalies via *fewer* random splits (shorter tree paths). |
+| **Step-Up Authentication (3DS / OTP)** | Extra verification challenge for medium-risk swipes before resorting to hard decline. |
+| **Recall@Budget / Precision@Budget / p99** | Fraud capture & hit rate inside fixed top-$k$ analyst queue / 99th-percentile tail latency SLA. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **"Why can't we just reuse a credit scorecard / standard ML pipeline for fraud?"**
-   - Hit the four breaks: extreme imbalance ($<1\%$ / $<0.1\%$), adversarial concept drift, $30\text{–}90$ day label maturity lag (one-sided noise), and massive absolute false-decline volume at scale. Contrast credit's long horizon and fixed $90+$ DPD clock with fraud's $100\text{ ms}$ pre-authorization window.
-2. **"Compare fraud typologies and design the right detection features for each."**
-   - Contrast transaction (baselines + velocity), synthetic/identity (external bureau/ID/bank-statement checks like Perfios/Novel Patterns), first-party (credit scorecard + behavioural blend), and fraud rings/mules (graph features: degree centrality, shared attributes, community detection, plus cross-bank sharing like `MuleHunter.ai` and its privacy/accuracy/accountability trade-offs).
-3. **"Why do fraud systems combine supervised and unsupervised models—and how do they run in $100\text{ ms}$?"**
-   - Supervised nails known patterns but misses zero-days; unsupervised (e.g., Isolation Forests) spots novel outliers at higher FP rates; hybrid runs both in parallel with analyst feedback feeding weekly retraining. Sketch the 4-stage pipeline, hybrid real-time/batch feature store, and graded $\tau_{\text{low}}/\tau_{\text{high}}$ routing with step-up auth + SHAP reason codes.
-4. **"How should a bank pick its fraud threshold $\tau$?"**
-   - Quote $\text{Total Cost}(\tau) = FN \cdot C_{FN} + (TP + FP) \cdot C_{\text{rev}} + FP \cdot C_{FP}$. Explain why highest recall can still lose (threshold C example), why raising $C_{FP}$ from ₹$300$ to ₹$3{,}000$ shifts optimum from Balanced (B) to Strict (A), and why setting $C_{FP}$ is a **management risk-appetite decision** tied to segment CLV—not a DS or regulatory formula.
-5. **"How do you evaluate a fraud model honestly in production (and in the NovaCard lab)?"**
-   - Chronological splits, strictly causal past-only features (no `fraud_type` / `fraud_reported_at`, no future rows), capacity-aware metrics (`Recall@Budget`, `Precision@Budget`, `Value Caught %`), slicing recall by fraud type (to catch emerging blind spots like Type `C`), checking p99 latency and online feature-store bottlenecks, and warning dashboards about immature-label distortion.
-
-## Common Traps to Avoid
-
-- **Reporting global accuracy (or ignoring capacity):** At $0.1\%$ fraud, "approve all" gets $99.9\%$ accuracy and $0\%$ recall; even strong ROC-AUC ignores a fixed daily analyst review cap.
-- **Random train/test splits or non-causal features:** Random splits leak contemporaneous attack bursts; including the current transaction's amount in `c1h_sum` or using a $90$-day global mean poisons validation with lookahead leakage.
-- **Treating recent precision dips or "clean" days as ground truth:** Immature dispute labels make recent windows look artificially fraud-free while punishing genuine catches of unreported fraud as false positives.
-- **Assuming model math is the latency bottleneck:** Single-row inference is tiny; **stateful online feature stores** and tail **p99** bursts break the $100\text{ ms}$ SLA.
+1. **"Compare the four major fraud typologies and explain why banks never rely on one universal fraud model."** — Contrast **Transaction Fraud** (CP/CNP/ATO: sudden jump vs. personal baseline), **Identity/Synthetic Fraud** (no internal baseline, incubation $\to$ bureaus + Perfios/Novel Patterns), **First-Party Fraud** (friendly/bust-out looks like default $\to$ blend credit + fraud signals), and **Organised Fraud Rings** (calm per-card activity $\to$ graph analytics + `MuleHunter.ai`). Each leaves a totally different data signature!
+2. **"Why is fraud detection harder than credit risk modelling, and what four evaluation guardrails are required?"** — Detail the 4 hurdles: **extreme imbalance** ($<0.1\%$–$1\%$), **adversarial concept drift**, **30–90 day label delay / one-sided noise**, and **massive false-decline friction** at scale. State the 4 guardrails: chronological splits (never random!), adjusting for label delay, grading at **fixed review capacity** (Precision@Budget, Recall@Budget, Value Caught %), and slicing **Recall by Fraud Type** (e.g., NovaCard's unseen Type `C`).
+3. **"Explain the three families of fraud features (velocity, personalised baselines, graphs) and how they are served under 100 ms."** — Define multi-horizon causal velocity ($[t-w, t)$: counts, spend, distinct merchants for card testing, GPS for impossible travel), personalised ratios (`amount_ratio`, `velocity_ratio`), and graphs (`cards_per_device_24h`, degree centrality, community detection). Map the **3-tier serving stack**: live payload $\to$ in-memory streaming counters $\to$ cached periodic batch baselines/communities (explaining why feature stores—not model math—are the real p99 latency bottleneck!).
+4. **"Why do mature fraud platforms run a Hybrid (Supervised + Unsupervised) stack with graded responses and weekly retraining?"** — Contrast Supervised (high precision on known tactics, blind to zero-day attacks) vs. Unsupervised (**Isolation Forest**/clustering catches novel tactics, high false alarms on rare legit events) $\to$ run both in parallel with analyst feedback feeding **weekly retraining** (`Deploy → Monitor → Investigate → Retrain → Redeploy`) and SHAP reason codes. Describe **graded routing** ($\tau_{\text{low}}, \tau_{\text{high}}$: Approve / Step-Up 3DS-OTP-Call / Auto-Decline) + defense-in-depth against social engineering.
+5. **"Write the 3-part fraud threshold cost formula and explain how customer friction shifts the optimal cutoff."** — State $\text{Total Cost}(\tau) = FN\cdot C_{FN} + (TP+FP)\cdot C_{\text{rev}} + FP\cdot C_{FP}$. Cite the $1\text{ lakh}$-swipe example: Loose Threshold C ($87.5\%$ recall) is costliest due to $2,325$ false declines; Balanced **B** wins at $C_{FP} = ₹300$ (₹7.98L), while Strict **A** wins when VIP churn raises $C_{FP} = ₹3,000$ (₹12.95L). Conclude that **business leadership** sets $C_{FP}$ via complaints, attrition, and lost **CLV**.

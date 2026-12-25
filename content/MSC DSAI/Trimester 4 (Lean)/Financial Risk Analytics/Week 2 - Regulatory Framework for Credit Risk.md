@@ -1,246 +1,251 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Because banks run on ~90% borrowed money, Week 2 explains how global **Basel rules** force owners to keep real loss-absorbing capital scaled to asset risk—and how that capital ratio dictates lending limits, loan pricing, downturn survival, and stress-test analytics.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Financial Risk Analytics/Week 2 - Regulatory Framework for Credit Risk.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** Why do global regulators force banks to hold minimum owner money (**capital**), how did the **Basel I, II, and III** safety rules evolve, how do banks calculate **Risk-Weighted Assets (RWA)** and **Capital Adequacy Ratio (CAR)**, and how does CAR steer lending, loan pricing, and crisis survival?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Financial Risk Analytics/Week 2 - Regulatory Framework for Credit Risk.md>)
+> *(Currency key: **₹** = Indian Rupees; 1 lakh = 100,000; 1 crore = 100 lakh = 10 million.)*
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: Putting Owners' Own Money Ahead of Depositors
 
-Week 1 looked *inside* a bank at how loans are underwritten, monitored, and classified as NPAs. Week 2 zooms out to the **referee's playbook**: the global **Basel Accords** and India's **RBI rules** that stop banks from blowing up the economy.
+Ordinary companies fund themselves heavily with owners' money. Banks are the extreme opposite: roughly **$90\%$ borrowed money** (customer deposits plus **wholesale borrowings** — big short-term loans from other banks and funds) and only **$\approx 10\%$ shareholders' equity** (owners' money). That tiny cushion makes banks fragile:
 
-Why do banks need special rules at all? Imagine running a shop where 90% of the money is borrowed from customers who can demand it back *tonight*, while your assets are locked up in multi-year loans. That extreme **leverage** (~10% equity, ~90% deposits and wholesale debt) means even a modest wave of bad loans wipes out owners' equity overnight. The story of Week 2 is how regulators spent four decades plugging one loophole after another:
+Imagine a bank with **₹100 cr** in loans funded by **₹90 cr** in deposits and **₹10 cr** in equity. If just **₹12 cr** of loans fail permanently, assets drop to **₹88 cr** while depositors are still owed **₹90 cr**—equity plunges to **−₹2 cr** (**insolvent!**). Panic triggers a **bank run** (everyone yanking cash out at once) that freezes the whole banking system!
 
-1. **Historical evolution (2.1):** From pre-1988 chaos to **Basel I** (blunt buckets), **Basel II** (risk sensitivity & three pillars), and **Basel III** (capital quality, buffers, leverage, liquidity, systemic risk).
-2. **The Basel III Safety Stack (2.2):** Making sure the *numerator* (capital) is truly loss-absorbing and backed by buffers, a leverage cap, and liquidity ratios.
-3. **Risk-weight engines (2.3):** Computing the *denominator* (**RWA**) via external ratings (**Standardised Approach**) or internal statistical models (**IRB**).
-4. **CAR as a steering wheel (2.4):** Seeing how **CAR/CRAR** caps lending, prices loans via **RAROC**, amplifies recessions (**procyclicality**), and triggers **PCA** intervention.
-5. **Applied stress testing (2.5):** Moving from one hand-calculated shock to 3,000 **Monte Carlo** scenarios modeled with **logistic regression**.
+Week 2 explains the global safety net built to stop this: how **Basel I, II, and III** evolved (`2.1`) → **Basel III's 6-layer Stability Stack** (`2.2`) → measuring loan riskiness via **Standardised vs. Internal Ratings-Based (IRB)** models (`2.3`) → how **CAR** caps lending, sets loan interest rates, and handles downturn stress (`2.4`) → predicting CAR breaches with **Monte Carlo logistic regression** (`2.5`).
 
 ---
 
-# 2.1 From Fragmented Rules to Basel III: How We Got Here
+# 2.1 Why Capital Rules Exist & Evolution of Basel I, II, and III
 
-## Why Banks Need Capital Regulation
+Central banks already require cash reserves—like India's **CRR** (Cash Reserve Ratio — cash parked at RBI) and **SLR** (Statutory Liquidity Ratio — mandatory holdings in safe **sovereign/government bonds**). Those guard *cash withdrawals*, **not** bad-loan losses! **Capital adequacy** forces bank owners to put enough of their own money (**share capital** + **retained profits**) on the line to absorb **Unexpected Losses** and deter reckless lending.
 
-Under the balance-sheet identity $\text{Assets} = \text{Liabilities} + \text{Equity}$, a bank with ₹100 crore in loans funded by ₹90 crore in deposits and ₹10 crore in equity becomes **insolvent** the moment ₹12 crore of loans default—assets drop to ₹88 crore while deposits stay ₹90 crore, leaving equity at $-\text{₹}2$ crore. Because **maturity transformation** pairs long, illiquid loans with on-demand deposits and short-term **wholesale borrowings**, even *rumors* of insolvency trigger a **bank run** across interbank markets.
+Before 1988, mismatched national rules created **two fatal loopholes**:
+1. **The Parity Paradox:** Under flat rules, a bank holding ₹1,000 cr of rock-safe government bonds had to hold the *same* capital as a bank holding ₹1,000 cr of risky unsecured loans (made worse by global loans and **derivatives** — financial contracts whose value swings with interest/exchange rates).
+2. **Regulatory Arbitrage:** Exploiting loopholes—shifting risky loans to lax countries, hiding guarantees/derivatives **off-balance-sheet** (obligations not listed as normal assets until triggered), or pushing lending into unregulated **shadow banking** (non-bank lenders outside bank capital rules)—triggering a dangerous race to the bottom.
 
-Traditional reserve rules like India's **CRR** (cash parked at the central bank) and **SLR** (mandatory sovereign bonds) protect *liquidity*, not owner discipline—they don't force shareholders' equity to grow when loans get riskier. Before 1988, flat national rules tied only to raw asset size created two disasters:
-- **The Parity Paradox:** A bank holding ₹1,000 crore of safe government bonds needed the exact same capital as one lending ₹1,000 crore unsecured to shaky firms.
-- **Regulatory Arbitrage:** Banks pushed risky deals into looser jurisdictions, **off-balance-sheet exposures** (guarantees/derivatives hidden until triggered), or unregulated **shadow banking**, triggering a global race to the bottom.
+After a 1974 German bank collapse froze international interbank lending, central banks formed the **BCBS** (*Basel Committee on Banking Supervision*) at the **BIS** (*Bank for International Settlements*) in Basel, Switzerland to set uniform global floors.
 
-After a 1974 cross-border German bank collapse froze international interbank liquidity, central banks created the **Basel Committee on Banking Supervision (BCBS)** at the **BIS** in Basel, Switzerland, to set common minimum standards.
+## Basel I (1988): The First Risk-Weighted Floor
 
-## Three Generations of Basel
+Basel I invented **Risk-Weighted Assets (RWA)** (scaling every loan by a preset risk weight) and the **8% Cooke Ratio**:
+$$
+\text{RWA} = \sum_i (\text{Risk Weight}_i \times \text{Exposure}_i), \qquad \frac{\text{Total Capital}}{\text{RWA}} \ge 8\%
+$$
+Basel I sorted assets into **4 blunt buckets** (relying on **OECD** rich-nation membership): **$0\%$** domestic/OECD govt bonds, **$20\%$** OECD banks, **$50\%$** residential mortgages, and **$100\%$** all corporate loans.
+- *Quick Check:* ₹100 cr corp loans ($100\%$) + ₹10 cr govt bonds ($0\%$) + ₹50 cr home loans ($50\%$) $\to \text{RWA} = 100 + 0 + 25 = \mathbf{\text{₹}125\text{ cr}}$ $\to$ Required capital $= 8\% \times 125 = \mathbf{\text{₹}10\text{ cr}}$.
+- *Fatal Flaw:* Treating an ultra-safe **AAA** giant identically to a risky **B**-rated startup ($100\%$ weight each!) ignored diversification/concentration and nudged banks to dump safe low-margin loans for high-yield risky loans inside the same bucket!
 
-**Basel I (1988)** introduced the breakthrough idea of **Risk-Weighted Assets ($\text{RWA}$)**—scaling each asset's face value by a risk weight—and the **Cooke Ratio**, requiring total capital to be at least $8\%$ of $\text{RWA}$. It used four crude fixed buckets anchored on OECD membership: $0\%$ domestic/OECD sovereigns, $20\%$ OECD banks, $50\%$ residential mortgages, and $100\%$ corporate loans. That worked cleanly on paper (e.g., ₹160 crore of mixed loans, bonds, and mortgages shrank to ₹125 crore of $\text{RWA}$, requiring ₹10 crore of capital), *but* treating an $\text{AAA}$ multinational and a risky startup identically at $100\%$ tempted banks to dump low-margin safe loans for high-yield risky ones inside the same bucket—while ignoring diversification and concentration.
+## Basel II (2004): Risk Sensitivity & The Three Pillars
 
-**Basel II (2004)** fixed the bluntness with **Three Pillars**: **Pillar 1** (minimum capital expanded to cover **credit, market, and operational risk**, replacing flat corporate weights with **SA** and **IRB**), **Pillar 2** (supervisory review and bank-specific add-ons), and **Pillar 3** (public disclosures for market discipline). Then the **2007–2009 Global Financial Crisis** hit banks boasting $>8\%$ capital ratios and forced taxpayer bailouts, exposing four blind spots: flawed ratings on complex **securitised MBS tranches**, **hybrid debt-like capital** that couldn't absorb losses while a bank stayed open, massive **leverage** atop thin equity, and **zero liquidity rules** (solvency alone couldn't stop overnight wholesale funding freezes).
+Basel II aligned capital with actual credit quality through **Three Pillars**:
+1. **Pillar 1 — Minimum Capital:** Covered **Credit Risk**, **Market Risk** (price swings in traded securities), and added **Operational Risk** (IT crashes, human error, fraud, lawsuits). Replaced flat corporate weights with **Standardised Approach (SA)** (external ratings) or **IRB** (internal models).
+2. **Pillar 2 — Supervisory Review:** Regulators audit bank risk governance and slap on extra capital charges for hidden risks.
+3. **Pillar 3 — Market Discipline:** Mandatory public risk disclosures so investors can police banks.
 
-**Basel III (2010 onwards)** kept the Three Pillars but bolted on a **macroprudential** lens (guarding the whole system against contagion, fire sales, and **procyclicality**—not just one bank at a time). It demanded purer **$\text{CET1}$** equity, added **CCB** and **CCyB** buffers, enforced **Point of Non-Viability (PONV)** write-downs to kill moral hazard, capped model gaming with a **revised output floor** and a **$3\%$ Leverage Ratio**, expanded risk coverage (**CVA**, **CCR/CCPs**, reformed securitisations, fund equity, **IRRBB**), added **$30$-day $\text{LCR}$** and **$1$-year $\text{NSFR}$** liquidity ratios, and introduced **G-SIB/D-SIB surcharges** plus a **Large Exposures** cap.
+**Why Basel II Failed in the 2007–2009 Global Financial Crisis:** Banks boasting $>8\%$ capital still needed taxpayer **bailouts** due to **4 blind spots**: **(1) Flawed models & ratings** (banks bundled mortgages via **securitisation** into tiered **MBS** [Mortgage-Backed Securities] **tranches** wrongly rated AAA), **(2) Weak capital quality** (debt-like hybrids couldn't absorb live losses), **(3) Extreme leverage** (tiny risk weights hid giant balance sheets), and **(4) Zero liquidity rules** (solvent-looking banks died overnight when wholesale lenders refused to roll over cash!).
+
+## Basel III (2010+): Multi-Layered Micro- & Macroprudential Safety
+
+Basel III kept the Three Pillars and added a **macroprudential** lens (guarding the *whole financial system* against contagion and **procyclicality** — rules accidentally worsening boom-bust cycles) alongside **microprudential** (single-bank) safety:
 
 | Feature | Basel I (1988) | Basel II (2004) | Basel III (2010 & Reforms) |
 | :--- | :--- | :--- | :--- |
-| **Core Focus** | First global credit floor | Risk sensitivity & 3 pillars | Capital quality, macroprudential buffers, liquidity, systemic risk |
-| **Credit Weights** | Fixed ($0\%, 20\%, 50\%, 100\%$) | External ratings (SA) or models (IRB) | Revised SA, constrained IRB, output floor, reformed securitisation/CCR |
-| **Risks Covered** | Credit (later market) | Credit, market, operational | + CVA, CCR, IRRBB, liquidity, systemic risk |
-| **Capital & Buffers** | $8\%$ Cooke Ratio | $8\%$; weak equity definition | $\text{CET1} \ge 4.5\%$, T1 $\ge 6\%$, Total $\ge 8\%$ + CCB + CCyB + PONV |
-| **Backstops & Liquidity** | None | None | Leverage Ratio ($\ge 3\%$), LCR ($30$-day), NSFR ($1$-year) |
-| **Systemic Oversight** | None | Microprudential only | G-SIB / D-SIB HLA surcharges & Large Exposures regime |
+| **Core Focus** | First global credit floor | Risk-sensitive capital + 3 Pillars | High-quality equity, buffers, leverage, liquidity, systemic risk |
+| **Credit Weights** | Fixed ($0\%, 20\%, 50\%, 100\%$) | External ratings (SA) / internal (IRB) | Revised SA, tighter IRB, **output floor** (caps model RWA cuts), reformed securitisation & **CCR** (counterparty credit risk) / **CCPs** (central clearinghouses) |
+| **Risks Covered** | Credit (+ market later) | Credit, market, operational | + **CVA** (derivative counterparty downgrade risk), **IRRBB** (banking-book rate risk), liquidity, systemic risk |
+| **Capital & Buffers** | $8\%$ Cooke Ratio | $8\%$ (weak equity quality) | **CET1 $\ge 4.5\%$**, **Tier 1 $\ge 6\%$**, Total $\ge 8\%$ + **CCB ($2.5\%$)** + **CCyB ($0\text{–}2.5\%$)** + **PONV** (write-off/convert non-equity capital at Point of Non-Viability, ending bailout moral hazard!) |
+| **Backstop & Liquidity** | None | None | **Leverage Ratio ($\ge 3\%$)**, **LCR** (30-day), **NSFR** (1-yr) + intraday liquidity |
+| **Systemic Rules** | None | Microprudential only | **G-SIB / D-SIB** ("too-big-to-fail") **HLA** (Higher Loss Absorbency) surcharges, **supervisory colleges**, **Large Exposures** caps |
 
-> [!warning] Three Persistent Limits of Basel
-> Risk weights always suffer **historical lag** behind new crises; tougher bank rules push lending into **shadow banking**; and BCBS rules are **non-binding soft law**—each country implements them at its own pace and stringency.
+> [!warning] Three Persistent Limits of Basel Rules
+> 1. **Historical Lag:** Risk weights look backward at past crises and lag new financial inventions.
+> 2. **Shadow Banking Arbitrage:** Tougher bank rules push risky lending into less-regulated non-banks.
+> 3. **Non-Binding Soft Law:** BCBS sets global guidelines, but individual nations decide timing and strictness.
 
 ---
 
-# 2.2 The Basel III Stability Stack: Capital Quality, Buffers & Liquidity
+# 2.2 Capital Quality, Buffers & the Basel III Stability Stack
 
-First, kill a classic confusion: **cash is NOT capital**. Cash sits on the *Assets* side (liquidity governed by CRR, SLR, LCR, NSFR). **Capital** sits on the *Liabilities & Equity* side—non-deposit funding from owners and subordinated investors that shrinks rupee-for-rupee whenever loans are written off, keeping depositors whole.
+> [!note] Never Confuse Cash with Capital!
+> - **Cash** sits on the **Assets** side (liquid money owned, governed by CRR, SLR, LCR, NSFR).
+> - **Capital** sits on the **Liabilities & Equity** side (owners' & subordinated funding absorbing loan write-offs rupee-for-rupee so depositors stay untouched!).
 
-## Capital Tiers: Who Takes the Hit First?
+## Three Tiers of Capital (Loss-Absorption Order)
 
-Basel III ranks capital into three tiers based on **going-concern** (absorbing losses while the bank stays open) versus **gone-concern** (only upon insolvency/liquidation/PONV):
+1. **Common Equity Tier 1 (CET1) — Highest Quality ("Going-Concern"):** Common shares + retained profits minus intangibles (like goodwill). Has **no maturity date** (never has to be paid back) and **optional dividends** (skipping them causes zero default). Absorbs **first losses live** while the bank stays open!
+2. **Additional Tier 1 (AT1) — Secondary "Going-Concern":** Qualifying preferred shares or **CoCos** (contingent convertible bonds) that are *perpetual* (no due date), *non-cumulative* (skipped crisis coupons are cancelled forever), and automatically convert to shares or write down if CET1 drops too low. $\text{CET1} + \text{AT1} = \text{Total Tier 1}$.
+3. **Tier 2 — "Gone-Concern" Cushion:** **Subordinated debt** (fixed maturity, mandatory interest — skipping interest causes default, so it CANNOT absorb losses while the bank is alive!). It sits behind depositors in the **liquidation queue** to protect depositors if the bank fails or hits **PONV**.
 
-- **Common Equity Tier 1 ($\text{CET1}$):** Common shares plus retained profits (net of deductions like goodwill). No maturity date, optional dividends—absorbs **first losses** in real time.
-- **Additional Tier 1 ($\text{AT1}$):** Going-concern backup (e.g., CoCos or preferred shares) that must be *preferred, non-cumulative* (skipped crisis coupons are cancelled forever), *perpetual* (no redemption date), and *contingent* (writes down or converts to equity at a trigger/PONV). $\text{CET1} + \text{AT1} = \text{Tier 1}$.
-- **Tier 2:** Supplementary **gone-concern** subordinated debt. Fixed maturity and mandatory coupons mean missing a payment on a live bank causes default—so it only shields depositors in the liquidation queue *after* failure.
+**Why Capital Quality Beats Quantity (Worked Example):** Bank A ($3\%$ CET1 + $5\%$ Tier 2 = $8\%$) and Bank B ($7\%$ CET1 + $1\%$ Tier 2 = $8\%$) both suffer a sudden **$4\%$ RWA loss**. Because Tier 2 cannot absorb live losses:
+- **Bank A:** $\text{CET1} = 3\% - 4\% = \mathbf{-1\%}$ $\to$ **Insolvent / fails!**
+- **Bank B:** $\text{CET1} = 7\% - 4\% = \mathbf{+3\%}$ $\to$ **Survives and stays open!**
 
-*Key takeaway from the Bank A vs. Bank B example:* Two banks can both boast an **$8\%$ Total Capital Ratio**, yet when a $4\%$-of-$\text{RWA}$ loss hits, Bank A ($3\%$ $\text{CET1}$, $5\%$ Tier 2) plunges to $-1\%$ $\text{CET1}$ and fails, while Bank B ($7\%$ $\text{CET1}$, $1\%$ Tier 2) survives at $3\%$ $\text{CET1}$. **Composition beats headline quantity.**
+## Nested Floors, the Cliff-Edge Problem & Buffers
 
-## Nested Floors, Buffers & the Cliff-Edge Fix
+Basel III sets **nested** base floors: **$\text{CET1} \ge 4.5\%$**, **$\text{Tier 1} \ge 6.0\%$** (so AT1 can fill at most $1.5\%$), and **$\text{Total Capital} \ge 8.0\%$** (so Tier 2 fills at most $2.0\%$; **RBI sets a stricter $9.0\%$ base CRAR**!). Extra CET1 can substitute upward freely.
 
-Basel III sets nested minimums: **$\text{CET1} \ge 4.5\%$**, **Tier 1 $\ge 6.0\%$**, and **Total Capital $\ge 8.0\%$** of $\text{RWA}$ (so lower tiers are capped—at most $1.5\%$ $\text{AT1}$ and $2.0\%$ Tier 2 inside the $8\%$ floor—while excess $\text{CET1}$ substitutes upward freely). In India, the **RBI** sets a stricter base **CRAR** floor of **$9\%$**.
+Having only a hard floor creates the **cliff-edge problem**: one tiny dip below $4.5\%$ turns a bank legally dead overnight, causing panic. Basel III solves this with **compressible $100\%$-CET1 buffers** stacked on top:
+- **Capital Conservation Buffer (CCB = $+2.5\%$ CET1):** Lifts normal CET1 to **$7.0\%$** and Total Capital to **$10.5\%$** (**RBI: $11.5\%$**). Dipping into the CCB doesn't shut the bank—it triggers automatic 4-quartile restrictions on **dividends, share buybacks, and executive bonuses** so retained profits rebuild equity! *(Example: At $5.5\%$ CET1, $1.0\%$ of the $2.5\%$ buffer remains [$40\%$, 2nd quartile] $\to$ bank must retain **$80\%$** of profits, paying out at most $20\%$!)*
+- **Countercyclical Capital Buffer (CCyB = $0\%\text{–}2.5\%$ CET1):** Macroprudential shock absorber—raised during frothy credit booms and cut to $0\%$ in recessions so banks keep lending!
 
-Why not stop at a single hard floor? Because of the **cliff-edge problem**: a tiny loss knocks a borderline bank from "compliant" to "failing" overnight, sparking panic and credit freezes. Basel III stacks two **$100\%$-$\text{CET1}$ buffers** on top:
-- **Capital Conservation Buffer (CCB — permanent $2.5\%$):** Lifts normal-times $\text{CET1}$ to **$7.0\%$** (total **$10.5\%$** globally; **$11.5\%$** under RBI). Dipping inside doesn't close the bank—four quartiles progressively restrict **dividends, share buybacks, and bonuses** so earnings rebuild equity (e.g., $5.5\%$ $\text{CET1}$ leaves $40\%$ of the buffer span, forcing **$80\%$ earnings retention**).
-- **Countercyclical Capital Buffer (CCyB — variable $0\%$–$2.5\%$):** Macroprudential lever raised by regulators during runaway credit booms and released back toward $0\%$ in recessions to keep credit flowing.
+## Leverage Backstop & Global Liquidity Standards
 
-## Leverage Backstop & Liquidity Ratios
+To stop clever models from shrinking RWA and stop overnight cash runs, Basel III adds three ratios:
+- **Leverage Ratio ($\ge 3\%$):** Completely **ignores risk weights**!
+  $$
+  \text{Leverage Ratio} = \frac{\text{Tier 1 Capital}}{\text{Total Exposure (On- and Off-Balance Sheet)}} \ge 3\%
+  $$
+  *(Caps total assets + off-balance-sheet commitments at $\approx 33.3\times$ Tier 1 capital!)*
+- **Liquidity Coverage Ratio (LCR $\ge 100\%$ — 30-Day Crisis Survival):**
+  $$
+  \text{LCR} = \frac{\text{High-Quality Liquid Assets (HQLA)}}{\text{30-Day Stressed Net Cash Outflows}} \ge 100\%
+  $$
+  *(HQLA = cash & **unencumbered** [unpledged] government bonds to survive 30 days of heavy withdrawals.)*
+- **Net Stable Funding Ratio (NSFR $\ge 100\%$ — 1-Year Structural Match):**
+  $$
+  \text{NSFR} = \frac{\text{Available Stable Funding (ASF)}}{\text{Required Stable Funding (RSF)}} \ge 100\%
+  $$
+  *(Stops funding long-term loans with flighty short-term money by matching equity/stable retail deposits to illiquid loans.)*
 
-To close the remaining gaps—model-driven $\text{RWA}$ shrinking and short-term funding runs—Basel III wraps capital in three model-free safeguards:
-- **Leverage Ratio ($\ge 3\%$):** Ignores risk weights completely: $\text{Tier 1} / \text{Total Exposure (on- and off-BS)} \ge 3\%$. In plain English, total exposure can never exceed roughly **$33.3\times$** Tier 1 capital, no matter how rosy a model looks.
-- **LCR ($30$-day stress, $\ge 100\%$):** High-Quality Liquid Assets (**HQLA**—unencumbered cash and sovereign bonds) must cover 30 days of stressed net cash outflows.
-- **NSFR ($1$-year structural, $\ge 100\%$):** Available Stable Funding (**ASF**) must match Required Stable Funding (**RSF**) to cure chronic maturity mismatch.
+**The 6-Layer Basel III Stability Stack:**
 
-| Stability Stack Layer | Requirement | Core Purpose |
+| Layer | Requirement | Core Job |
 | :--- | :--- | :--- |
-| **1. Base Minimum Capital** | $\text{CET1} \ge 4.5\%$, T1 $\ge 6\%$, Total $\ge 8\%$ (RBI: $9\%$) | Hard solvency floor prioritizing pure equity |
-| **2. CCB** | $+2.5\%$ $\text{CET1}$ (Total $10.5\%$; RBI $11.5\%$) | Eliminates cliff-edge via graduated payout curbs |
-| **3. CCyB** | $0\%$–$2.5\%$ $\text{CET1}$ (variable) | Builds buffer in booms; releases in downturns |
-| **4. Leverage Ratio** | $\text{Tier 1} / \text{Total Exposure} \ge 3\%$ | Model-free cap on balance-sheet size / $\text{RWA}$ gaming |
-| **5. Liquidity (LCR / NSFR)** | $\text{LCR} \ge 100\%$ ($30$-day), $\text{NSFR} \ge 100\%$ ($1$-yr) | Stops sudden runs and structural maturity mismatch |
-| **6. Systemic & Concentration** | G-SIB / D-SIB HLA + Large Exposures | Contains "too-big-to-fail" & single-name contagion |
+| **1. Base Minimums** | CET1 $\ge 4.5\%$, T1 $\ge 6\%$, Total $\ge 8\%$ *(RBI $9\%$)* | Hard solvency floor prioritizing real equity |
+| **2. CCB** | $+2.5\%$ CET1 *(Total $10.5\%$; RBI $11.5\%$)* | Kills cliff-edge failures via payout curbs |
+| **3. CCyB** | $0\%\text{–}2.5\%$ CET1 | Builds cushions in booms; releases in recessions |
+| **4. Leverage Ratio** | $\text{Tier 1} / \text{Total Exposure} \ge 3\%$ | Model-free cap against RWA gaming |
+| **5. Liquidity** | LCR (30-day) & NSFR (1-year) $\ge 100\%$ | Stops sudden cash freezes & funding mismatches |
+| **6. Systemic Caps** | G-SIB / D-SIB surcharges & Large Exposures | Stops "too-big-to-fail" & single-client blowups |
 
 ---
 
-# 2.3 Measuring Risk Weights: Standardised vs. Internal Models (IRB)
+# 2.3 Measuring Risk-Weighted Assets: Standardised (SA) vs. IRB
 
-Section 2.2 fixed the *numerator*; now we build the *denominator*: **$\text{RWA}$**. Under Basel II/III, banks choose between two engines.
+Every capital ratio has Capital on top and **RWA** on the bottom. Banks measure credit-risk RWA in two ways:
 
-## The Standardised Approach (SA)
+## 1. The Standardised Approach (SA)
 
-Used widely by small and mid-sized banks without decades of default data, SA multiplies each exposure by a **regulator-prescribed risk weight** (then multiplies total $\text{RWA}$ by the statutory minimum ratio—$8\%$ globally, $9\%$ RBI). For rated corporates, weights map from **external credit rating agencies** (India: **CRISIL, ICRA**; global: **Fitch, S&P, Moody's**) across eight tiers from $\text{AAA}$ (safest) to $\text{C/D}$ (default), where **$\text{AAA}$–$\text{BBB}$** is *investment grade* and **$\text{BB}$–$\text{D}$** is *speculative / high-yield*:
+Used by small/mid-sized banks without decades of default data: **(1)** $\text{RWA} = \text{RW} \times \text{Exposure}$, **(2)** $\text{Capital} = \text{Min CAR} \times \text{RWA}$. For rated corporates, weights come from **external credit rating agencies** (India: **CRISIL, ICRA**; Global: **S&P, Moody's, Fitch**), grading borrowers across 8 tiers (`AAA` to `C/D`, with `+`/`-` **notches**; **AAA–BBB = investment grade**, below BBB = **speculative / high-yield**):
 
-| Exposure / Corporate Rating | Typical SA Weight | Why It's Weighted That Way |
-| :--- | :---: | :--- |
-| **Cash / domestic sovereign bonds** | $0\%$ | No default risk in local currency (foreign holders still face default risk, e.g., Sri Lanka) |
-| **$\text{AAA}$ to $\text{AA}-$ corporates** | $20\%$ | Highest credit quality |
-| **Residential mortgages** | $35\%$ | Stable home collateral (cut from Basel I's $50\%$) |
-| **$\text{A}+$ to $\text{A}-$ corporates** | $50\%$ | Strong investment grade |
-| **Individual retail loans** | $75\%$ | Diversified small-ticket households |
-| **$\text{BBB}+$ to $\text{BB}-$ / unrated corp. & SME / CRE** | $100\%$ | Moderate risk, opaque SMEs, or cyclical commercial property |
-| **Credit card receivables (RBI)** | $125\%$ | Unsecured, pre-default drawdowns; raised to cool rapid growth |
-| **Below $\text{BB}-$ corporates** | $150\%$ | Speculative, elevated default risk |
+| Corporate Rating | SA Weight | Non-Corporate Asset Class | SA Weight & Why |
+| :--- | :---: | :--- | :--- |
+| **AAA to AA−** | $20\%$ | Cash & **Domestic** Govt Bonds | **$0\%$** *(govt prints local currency; foreign-currency bonds can still default, e.g., Sri Lanka!)* |
+| **A+ to A−** | $50\%$ | Residential Mortgages | **$35\%$** *(stable home collateral; lowered from Basel I's $50\%$)* |
+| **BBB+ to BB−** | $100\%$ | Retail Personal Loans | **$75\%$** *(diversified small-ticket households)* |
+| **Below BB−** | $150\%$ | Commercial Real Estate / Unrated SME | **$100\%$** *(cyclical property / info gaps)* |
+| **Unrated Corporate** | $100\%$ | **Credit Card Receivables (RBI)** | **$125\%$** *(unsecured + borrowers max cards before default; raised from $100\%$)* |
 
-*Portfolio takeaway:* Shifting a ₹160 crore mix of $\text{A}$-rated corporates, domestic government bonds, and mortgages from Basel I to SA cuts $\text{RWA}$ from ₹125 crore to **₹67.5 crore**—lowering required capital from ₹10 crore to **₹6.075 crore** even under RBI's stricter $9\%$ floor (vs. ₹12.8 crore unweighted).
+*Worked Check (SA vs. Basel I):* ₹100 cr A-rated corporate ($50\%$) + ₹10 cr govt bonds ($0\%$) + ₹50 cr home loans ($35\%$) $\to \text{RWA}_{\text{SA}} = 50 + 0 + 17.5 = \mathbf{\text{₹}67.5\text{ cr}}$ $\to$ RBI $9\%$ capital = **₹6.075 cr** (global $8\%$ = ₹5.4 cr) — saving nearly ₹4 cr vs. Basel I's ₹10 cr and ₹6.725 cr vs. flat unweighted $8\%$ (₹12.8 cr)!
 
-Eligible **collateral and guarantees** lower $\text{RWA}$ further via **Credit Risk Mitigation (CRM)**: the **Simple Approach** swaps the collateral's lower risk weight onto the secured slice (e.g., ₹70 crore of $\text{A}$-rated bonds backing an ₹80 crore $\text{B}+$ loan cuts $\text{RWA}$ from ₹120 crore to ₹50 crore), while the **Comprehensive Approach** applies **volatility haircuts** to guard against price swings. Overcollateralised **gold loans**, cash, and FX reserves act as near-$0\%$-RW offsets, letting capital-tight banks earn interest and rebuild $\text{CET1}$ without inflating $\text{RWA}$.
+**Credit Risk Mitigation (CRM — Cutting RWA with Collateral/Guarantees):**
+- **Simple Approach:** Swap the collateral's lower risk weight onto the covered slice. *(Example: ₹80 cr B+ loan [$150\%$ RW, unmitigated RWA ₹120 cr] backed by ₹70 cr A-rated bonds [$50\%$ RW] $\to \text{RWA} = 0.50(70) + 1.50(10) = 35 + 15 = \mathbf{\text{₹}50\text{ cr}}$!)*
+- **Comprehensive Approach:** Applies **volatility haircuts** (safety percentage discounts, e.g., $10\%$ off ₹100 cr bonds $\to$ ₹90 cr offset) to guard against price drops during sale.
+- *Strategic Tip (Gold Loans):* Ultra-liquid **overcollateralised** assets (e.g., ₹10L lent against ₹15L pledged gold) or cash act as offsets pushing effective risk weight toward **$0\%$**, letting capital-tight banks earn profits and build CET1 without inflating RWA!
 
-**Why SA still frustrates regulators:** (1) the **Unrated Borrower Puzzle** (unrated gets $100\%$ while weak rated below $\text{BB}-$ gets $150\%$, encouraging risky firms to stay unrated), (2) wide **rating-band heterogeneity** ($\text{A}+$ equals $\text{A}-$ at $50\%$), (3) **lagging** downgrade signals, and (4) **incomplete coverage** (most developing-market SMEs lack ratings).
+**4 SA Flaws:** **(1) Unrated Borrower Puzzle** (risky weak firms get $150\%$ if rated, so they stay unrated for $100\%$!), **(2) Wide buckets** (A+ and A− get identical $50\%$), **(3) Lagging downgrades**, and **(4) Sparse SME ratings** in developing markets.
 
-## The Internal Ratings-Based (IRB) Approach
+## 2. The Internal Ratings-Based (IRB) Approach
 
-If two lenders both carry unrated corporates at $100\%$ SA weight, a disciplined $0.5\%$-default bank is punished just like a reckless $5\%$-default bank. **IRB** lets approved banks estimate borrower-level risk using four parameters: **$PD$** (1-year default probability), **$LGD$** ($1 - \text{Recovery Rate}$), **$EAD$** (balance owed at default—tricky for revolving cards/overdrafts), and **$M$** (remaining maturity).
+Approved sophisticated banks use internal statistical/ML models to estimate **four parameters**:
+1. **PD** (*Probability of Default* — 1-year default chance).
+2. **LGD** (*Loss Given Default* = $1 - \text{Recovery Rate}$ — % lost if default hits).
+3. **EAD** (*Exposure at Default* — balance owed at default; fixed for term loans, tricky for credit cards/ODs).
+4. **M** (*Maturity* — remaining life in years).
 
-Here is the crucial mental distinction from Week 1: **IRB capital does NOT cover Expected Loss.**
-
+**Expected Loss vs. IRB Capital:**
+- **$\text{EL} = \text{EAD} \times \text{PD} \times \text{LGD}$** is a routine cost built into the loan's **interest rate spread** and provisions — **NOT covered by capital!**
+- **Regulatory Capital ($K$)** covers **Unexpected Loss (UL)** — rare crisis tail losses at the **$99.9\%$ confidence level** ($1$-in-$1,000$-year **Worst-Case Default Rate, WCDR**, driven upward by systemic **asset correlation $\rho$**):
 $$
-EL = EAD \times PD \times LGD
+K = \text{EAD} \times \text{LGD} \times (\text{WCDR} - \text{PD}) \times \text{MA}, \qquad \text{RWA}_{\text{IRB}} = 12.5 \times K
 $$
+*(Here $\text{MA}$ adjusts for longer maturities [$=1$ at 1 year], and $12.5 = 1/0.08$ converts capital into RWA units!)*
 
-In plain English, $EL$ is the *routine cost of doing business*—priced into the **interest rate spread** and absorbed by accounting provisions. Regulatory capital exists strictly for **Unexpected Loss ($UL$)**: extreme 1-in-1,000-year recessionary tail losses ($99.9\%$ confidence), captured by the **Worst-Case Default Rate ($WCDR$)**. The gap $(WCDR - PD)$ expands with **asset correlation ($\rho$)**—how tightly borrowers default *together* in a downturn (firm-specific idiosyncratic risk averages out).
+*Worked IRB Example (₹10 cr loan, PD $1\%$, LGD $70\%$, WCDR $5\%$, MA $=1$):*
+- **$\text{EL}$** $= 10 \text{ cr} \times 0.70 \times 0.01 = \mathbf{\text{₹}7\text{ lakh}}$ (covered by loan interest spread & provisions).
+- **$K$** $= 10 \text{ cr} \times 0.70 \times (0.05 - 0.01) \times 1 = \mathbf{\text{₹}28\text{ lakh}}$ ($\text{RWA}_{\text{IRB}} = 12.5 \times 0.28 = \text{₹}3.5\text{ cr}$, effective $35\%$ RW!).
 
-$$
-K = EAD \times LGD \times (WCDR - PD) \times MA, \qquad \text{RWA}_{\text{IRB}} = 12.5 \times K
-$$
+**F-IRB vs. A-IRB:** Under **Foundation IRB (F-IRB)**, the bank models **PD only** while regulators prescribe LGD (e.g., $45\%$), EAD, and M. Under **Advanced IRB (A-IRB)**, the bank models **all four**. To stop **moral hazard** (gaming internal models to artificially shrink RWA), Basel III enforces **(1) continuous validation & backtesting**, **(2) the SA-pegged output floor**, and **(3) the $3\%$ Leverage Ratio backstop**.
 
-In plain English, **$K$** is the unexpected-loss slice per rupee of exposure adjusted for loan life ($MA$), and multiplying by $12.5$ ($= 1/0.08$) converts $K$ into $\text{RWA}$ units compatible with SA. On the ₹10 crore manufacturing loan example ($PD=1\%$, $LGD=70\%$, $WCDR=5\%$, $MA=1$), $EL$ is a routine **₹7 lakh** (spread/provisions), while IRB capital $K$ is **₹28 lakh** (equivalent to ₹3.5 crore $\text{RWA}$, or a $35\%$ effective risk weight).
-
-| Feature | Standardised Approach (SA) | Foundation IRB (F-IRB) | Advanced IRB (A-IRB) |
-| :--- | :--- | :--- | :--- |
-| **Who estimates $PD$?** | External rating / fixed table | Bank internal model | Bank internal model |
-| **Who estimates $LGD, EAD, M$?** | Embedded in fixed weights | Regulator-prescribed (e.g., $45\%$ $LGD$) | Bank internal models |
-| **Cost & Comparability** | Low cost, highly comparable | Moderate data/validation burden | Heavy data, governance & audit burden |
-
-Because banks face **moral hazard** to understate model parameters and lower $\text{RWA}$, Basel III wraps IRB in three safeguards: (1) a **continuous validation and backtesting loop** (under-prediction triggers add-ons or license loss), (2) the **Basel III output floor** pegged to SA plus model restrictions, and (3) the unweighted **$3\%$ Leverage Ratio**.
+> [!warning] Three Classic IRB Myths
+> 1. *"IRB capital covers Expected Loss."* **False!** Capital covers *Unexpected* Loss $(\text{WCDR} - \text{PD})$; spreads/provisions cover EL.
+> 2. *"Higher PD always means higher capital."* **False!** A lower-PD cyclical borrower with high economy correlation $\rho$ can require more capital than a higher-PD independent borrower!
+> 3. *"IRB always gives lower capital than SA."* **False!** Risky books can get *higher* RWA, plus output floors and backtesting limit relief.
 
 ---
 
-# 2.4 CAR in Action: Lending Limits, Pricing, Stress & Procyclicality
+# 2.4 How CAR Governs Lending, Pricing & Crisis Survival
 
-Put Section 2.2's numerator over Section 2.3's denominator and you get the **Capital Adequacy Ratio ($\text{CAR}$)**—called **$\text{CRAR}$** in India—covering credit (including credit-equivalent off-balance-sheet guarantees and letters of credit), market, and operational $\text{RWA}$:
-
+Putting Capital (Section 2.2) over RWA (Section 2.3) gives **CAR** (called **CRAR** in India):
 $$
 \text{CAR} = \frac{\text{Tier 1} + \text{Tier 2}}{\text{RWA}_{\text{Credit}} + \text{RWA}_{\text{Market}} + \text{RWA}_{\text{Operational}}} \times 100
 $$
+*(Note: $\text{RWA}_{\text{Credit}}$ includes **off-balance-sheet credit equivalents**—scaling guarantees and **letters of credit** by conversion factors and risk weights!)*
+*Quick Check:* ₹600 cr assets (₹200 cr AAA [$20\%$], ₹300 cr SME [$100\%$], ₹100 cr homes [$35\%$]) $\to \text{RWA} = 40 + 300 + 35 = \text{₹}375\text{ cr}$. With ₹34 cr capital (₹30 cr T1 + ₹4 cr T2), $\text{CAR} = 34/375 = \mathbf{9.07\%}$ — just **7 basis points** *(1 bp = $0.01\%$; 100 bps = 1 percentage point)* above RBI's $9\%$ floor and *below* $11.5\%$ CCB!
 
-In plain English, it measures how many rupees of loss-absorbing owner/subordinated funding sit behind every ₹100 of risk-weighted exposure. Tiny cushions are quoted in **basis points** ($1\text{ bp} = 0.01\%$): a bank at $9.07\%$ sits just **$7\text{ bps}$** above RBI's $9\%$ floor—one small hit from trouble.
+## Capital as a Lending Ceiling & RAROC Loan Pricing
 
-## Lending Ceiling & RAROC Pricing
-
-Deposits grow fast; capital grows slowly (only via retained profits or costly, dilutive share issues). That turns capital into a hard **lending capacity ceiling**: $\text{RWA}_{\max} = \text{Total Capital} / \text{CAR}_{\min}$. On ₹9 crore of spare capital under RBI's $9\%$ floor, a bank can fund **five** ₹100 crore $\text{AAA}$ loans ($20\%$ RW, ₹1.8 crore capital each = ₹500 crore credit) versus **just one** ₹100 crore unrated SME loan ($100\%$ RW, ₹9 crore capital)—a **$5\times$ volume gap**.
-
-To compensate shareholders for locking up that scarce capital at their **Target ROE**, **RAROC loan pricing** adds a capital-cost spread on top of funding cost, overhead, and expected-loss spread:
-
+Deposits grow fast, but equity grows slowly (via retained profits or costly/dilutive **fresh share issues** that split existing owners' voting/earnings share — **shareholder dilution**). Thus capital caps total RWA:
 $$
-\text{Extra Margin} = \text{RW} \times \text{CAR}_{\min} \times \text{Target ROE}
+\text{RWA}_{\max} = \frac{\text{Total Capital}}{\text{CAR}_{\min}}
 $$
+*Capacity Example (₹9 cr spare capital at RBI $9\%$):* A ₹100 cr AAA loan ($20\%$ RW) uses $9\% \times 20 = \mathbf{\text{₹}1.8\text{ cr}}$ capital, whereas a ₹100 cr unrated SME loan ($100\%$ RW) uses **₹9.0 cr**! The same ₹9 cr lets the bank lend **₹500 cr (5 AAA loans)** vs. **only ₹100 cr (1 SME loan)** — a **$5\times$ capacity gap!**
 
-In plain English, higher risk weights tie up more equity per rupee lent, forcing higher loan rates. At $9\%$ $\text{CAR}_{\min}$ and $15\%$ target ROE, that adds **$0.27\%$** for $\text{AAA}$ corporates, **$0.47\%$** for home loans, and **$1.35\%$** for unrated SMEs—explaining both pricing gaps and why central banks tweak risk weights (e.g., mortgages $50\% \to 35\%$, credit cards $100\% \to 125\%$) as a **sectoral policy lever**.
+Because shareholders demand a **Target ROE** (e.g., $15\%$), **RAROC** (*Risk-Adjusted Return on Capital*) pricing adds a **capital-cost spread** on top of funding cost, overhead, and EL:
+$$
+\text{Extra Capital-Cost Margin} = \text{RW} \times \text{CAR}_{\min} \times \text{Target ROE}
+$$
+At $\text{CAR}_{\min} = 9\%$ and $\text{Target ROE} = 15\%$: **AAA ($20\%$ RW) = $0.27\%$** | **Home ($35\%$ RW) = $0.47\%$** | **Unrated SME ($100\%$ RW) = $1.35\%$**. *(Note: Recorded slides showed $\text{Target ROE} \times \text{RW}/\text{CAR}$, but capital consumed per rupee lent is $\text{RW} \times \text{CAR}_{\min}$, making the multiplicative formula financially exact!)* Central banks also tweak risk weights as a **sectoral lever** (cutting home RW $50\% \to 35\%$ boosts housing; raising credit-card RW $100\% \to 125\%$ cools unsecured debt).
 
-> [!warning] Exam Formula Trap (Lecture Slides vs. Exact Economics)
-> Recorded Lesson 3 Video 2 wrote the extra margin as $\text{Target ROE} \times \text{RW}/\text{CAR}$ (giving $5.8\%$ vs. $16.7\%$). Capital consumed per rupee lent scales *multiplicatively* with $\text{CAR}_{\min}$, not inversely—so $\text{RW} \times \text{CAR}_{\min} \times \text{Target ROE}$ is the economically correct formula.
+## Full Bank Case Study: Headroom, Downturn Stress & Recovery Levers
 
-## Balance-Sheet Case Study & The Procyclicality Loop
+Consider a **₹1,000 cr bank** with **₹65 cr capital**, ₹200 cr Cash/G-Secs ($0\%$), ₹200 cr Homes ($35\%$), ₹200 cr AAA Corporates ($20\%$), ₹300 cr Unrated SMEs ($100\%$), and ₹100 cr Other Assets ($100\%$); RBI CCB threshold = **$11.5\%$**:
+1. **Baseline:** $\text{RWA}_0 = 0 + 70 + 40 + 300 + 100 = \mathbf{\text{₹}510\text{ cr}}$ $\to \text{CAR}_0 = 65/510 = \mathbf{12.75\%}$. Minimum capital $= 11.5\% \times 510 = \text{₹}58.65\text{ cr}$, leaving **₹6.35 cr capital headroom** (spare cushion).
+2. **Adding ₹100 cr New Loans:** Into **AAA ($20\%$)** $\to$ CAR $12.26\%$ ($+\text{₹}4.05\text{ cr}$ headroom); **Homes ($35\%$)** $\to$ CAR $11.93\%$ ($+\text{₹}2.33\text{ cr}$); **Unrated SMEs ($100\%$)** $\to$ CAR **$10.66\%$** (**−₹5.15 cr CCB breach** $\to$ dividend/bonus curbs!).
+3. **Recession Stress Test (From Baseline):** $5\%$ of ₹300 cr SMEs (**₹15 cr**) fail and are **written off** (Capital drops $65 \to \text{₹}50\text{ cr}$; RWA drops $15\text{ cr}$), **AND** the ₹200 cr AAA book is **downgraded to A** ($20\% \to 50\%$, adding $+₹60\text{ cr}$ RWA without lending a single new rupee!):
+   - $\text{RWA}_{\text{stress}} = 510 - 15 + 60 = \mathbf{\text{₹}555\text{ cr}}$ $\to \text{CAR}_{\text{stress}} = 50/555 = \mathbf{9.01\%}$ (just **1 bp** above RBI's $9\%$ floor!).
+4. **4 Recovery Levers (From $50/555 = 9.01\%$):**
+   - *Numerator (add capital):* **(i) Retain ₹5 cr earnings** $\to 55/555 = \mathbf{9.91\%}$ (non-dilutive, hard in recessions); **(ii) ₹10 cr Rights Issue** (selling new shares to existing owners) $\to 60/555 = \mathbf{10.81\%}$ (costly/dilutive).
+   - *Denominator (cut RWA):* **(iii) Securitise/sell SME loans** (sheds $100\%$-RW risk); **(iv) Cover ₹60 cr SMEs with CGTMSE sovereign guarantees** (swaps $100\% \to 0\%$ RW via CRM!) $\to \text{RWA} = 495 \to 50/495 = \mathbf{10.10\%}$ with **zero new capital!**
 
-Take Section 2.4's ₹1,000 crore bank (₹65 crore capital, ₹510 crore $\text{RWA}$, baseline $\text{CAR} = 12.75\%$, leaving **₹6.35 crore of headroom** above RBI's $11.5\%$ CCB-inclusive threshold). Lending ₹100 crore more into $\text{AAA}$ corporates or home loans keeps it compliant ($12.26\%$ and $11.93\%$), *but* lending ₹100 crore to unrated SMEs drops $\text{CAR}$ to **$10.66\%$**—a **₹5.15 crore shortfall** triggering payout restrictions.
-
-Now hit the baseline bank with a downturn: a $5\%$ SME **write-off** (₹15 crore) *and* a corporate **downgrade** ($\text{AAA} \to \text{A}$ on ₹200 crore, adding ₹60 crore $\text{RWA}$). Capital shrinks $65 \to 50$ while $\text{RWA}$ swells $510 \to 555$, slamming $\text{CAR}$ down to **$9.01\%$**—barely $1\text{ bp}$ above RBI's hard minimum. Notice how the bank can recover via **numerator levers** (retain ₹5 crore earnings $\to 9.91\%$; dilutive ₹10 crore **rights issue** $\to 10.81\%$) or **denominator levers** (**securitise/sell** $100\%$-RW SME loans; cover ₹60 crore of SME loans with sovereign/**CGTMSE** guarantees at $0\%$ RW $\to 10.10\%$ with zero fresh capital).
-
-That double whammy reveals **procyclicality**—risk-sensitive capital rules mechanically amplify recessions:
-
-```mermaid
-flowchart LR
-    A["Economic Downturn"] --> B["Loan Write-Offs (Numerator Falls)"]
-    A --> C["Credit Downgrades (Denominator Rises)"]
-    B --> D["Sharp CAR Drop"]
-    C --> D
-    D --> E["Banks Tighten Lending"]
-    E --> F["Credit Crunch Deepens Recession"]
-```
-
-Basel III fights this loop with the **CCyB** and forward-looking **stress testing**. Supervisors also watch $\text{CAR}$'s *level and speed of decline* as a bank-level **early warning signal** (it flashes before cash runs dry). In India, breaching progressive thresholds triggers RBI's **Prompt Corrective Action (PCA)**—escalating automatically from **dividend curbs** to **branch-expansion freezes** to strict **lending-growth caps**.
+**Procyclicality, EWS & RBI PCA:** Step 3 proves **procyclicality**—downturn write-offs shrink capital *while* rating downgrades inflate RWA, forcing banks to slash lending right when the economy needs credit most (countered by **CCyB** & stress tests!). Because CAR falls *before* cash runs out, supervisors track both its **level and speed of drop** as a bank-level early warning signal. Breaching thresholds triggers RBI's **Prompt Corrective Action (PCA)**—automatic escalating curbs starting with **dividend bans**, then **branch freezes**, and finally **hard caps on new lending**!
 
 ---
 
-# 2.5 Applied Stress Testing: Predicting CAR Breaches
+# 2.5 Applied Lab: Predicting CAR Breaches with Logistic Regression
 
-Instead of testing one hand-calculated shock at a time, treasury desks simulate thousands of scenarios. The Week 2 notebook (`w2_Live_LendingRWA_CapitalAdequacy1.ipynb`) analyzes `capital_stress_scenario_grid.csv`: **$3{,}000$ Monte Carlo scenarios** across $7$ predictors grouped into starting balance-sheet state (`starting_rwa_cr`, `tier1_ratio_start_pct`, `total_car_start_pct`), proposed new lending (`new_lending_cr`, `new_lending_risk_weight`), and macro backdrop (`gdp_growth_pct`, `policy_rate_pct`). The binary target **`car_breach_flag`** equals $1$ whenever post-lending $\text{CAR} < 11.5\%$ (RBI's $9\%$ base + $2.5\%$ CCB).
+A bank's **treasury & capital-planning desk** tests thousands of joint lending + economy shocks at once. The Week 2 notebook (`capital_stress_scenario_grid.csv`) runs **3,000 Monte Carlo scenarios** across **7 inputs** (starting RWA/Tier 1/CAR, new loan size & SA risk weight, GDP growth, central-bank policy rate) to predict `car_breach_flag = 1` if post-lending $\text{CAR} < 11.5\%$.
 
-Exploratory checks confirm the theory: breach rates are **$0\%$** at $0\%$ RW, rising monotonically to **$\approx 2.3\%$** at $75\%$ RW and **$\approx 13.8\%$** at $150\%$ RW.
-
-The pipeline keeps it strictly **leakage-free**: a **$70\%/30\%$ stratified split** (preserving the rare-event breach rate), **`StandardScaler`** fit *only* on training data so log-odds coefficients compare per $1$-SD shock, and **`LogisticRegression(max_iter=1000)`** evaluated via **ROC / ROC-AUC**. Good model governance means checking whether every coefficient sign makes banking sense:
-
-| Predictor | Sign on Breach Risk | Why It Makes Sense |
-| :--- | :---: | :--- |
-| `total_car_start_pct` / `tier1_ratio_start_pct` | **Negative ($-$)** | Bigger starting cushion makes breaching $11.5\%$ far harder |
-| `new_lending_cr` / `new_lending_risk_weight` | **Positive ($+$)** | Bigger loans and heavier risk weights inflate $\text{RWA}$ faster |
-| `policy_rate_pct` | **Positive ($+$)** | Tighter monetary rates raise funding/debt-service stress |
-| `starting_rwa_cr` | **Negative ($-$)** | *Subtle:* for a fixed loan size, a larger base suffers less proportional dilution |
-| `gdp_growth_pct` | **Mildly Positive ($+$)** | *Subtle:* rapid booms fuel aggressive lending & procyclical build-up |
-
-> [!note] Companion Lab Extension & Bridge to Week 3
-> The companion lab extends this linear classifier to a multi-bank, multi-year **XGBoost** regression predicting **$\text{RWA}$ density** ($\text{RWA} / \text{Total Assets}$—e.g., $510/1{,}000 = 51\%$ for Section 2.4's bank). Next week (**Week 3**) returns to the loan book: formal classification, impairment accounting, provisioning, write-offs, and **Asset Quality Reviews (AQR)**.
+- **Exploratory Proof:** Breach rate is **$0\%$** at $0\%$ RW, rising steadily to **$\approx 2.3\%$** at $75\%$ RW and **$\approx 13.8\%$** at $150\%$ RW.
+- **Leakage-Free Pipeline:** Stratified $70/30$ train/test split $\to$ `StandardScaler` fit on train only (so crores and percentages share equal scale for comparing standardized log-odds) $\to$ `LogisticRegression` scored by **ROC-AUC**.
+- **Sanity-Checking Signs Against Banking Economics:**
+  - **Negative ($-$) (lowers breach risk):** `total_car_start_pct`, `tier1_ratio_start_pct` (bigger starting cushion), and **`starting_rwa_cr`** *(surprising but logical: adding ₹50 cr new RWA dilutes a tiny ₹500 cr base by $10\%$, vs. only $1\%$ on a huge ₹5,000 cr base!)*.
+  - **Positive ($+$) (raises breach risk):** `new_lending_cr`, `new_lending_risk_weight`, `policy_rate_pct` (tighter rates squeeze borrowers), and **`gdp_growth_pct` (mildly $+$)** *(overheating booms encourage reckless risk-taking — the exact cycle CCyB fights!)*.
+- **Companion Lab Extension:** Uses **XGBoost** on multi-bank panel data to predict **RWA Density** ($\text{RWA} / \text{Total Assets}$ — e.g., $510/1{,}000 = 51\%$ for our Section 2.4 bank), measuring average balance-sheet riskiness.
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# Quick Exam Cheat Sheet
 
-## Key Terms & Plain-English Meanings
+## Plain-English Word List
 
-| Term / Acronym | Plain-English Meaning |
+| Term | Simple Meaning |
 | :--- | :--- |
-| **$\text{RWA}$** | Risk-Weighted Assets: exposure face values scaled by risk weights to standardize solvency |
-| **Regulatory Arbitrage** | Gaming rule gaps (off-BS items, shadow banking, weaker jurisdictions) to cut capital without cutting risk |
-| **$\text{CET1}$ / $\text{AT1}$ / Tier 2** | Pure going-concern equity / contingent going-concern backup / gone-concern subordinated debt |
-| **PONV** | Point of Non-Viability trigger forcing non-common instruments to write down or convert to equity |
-| **CCB / CCyB** | Permanent $2.5\%$ $\text{CET1}$ buffer (payout curbs) / variable $0\%$–$2.5\%$ boom-bust buffer |
-| **LCR / NSFR** | $30$-day liquid-asset survival ratio ($\text{HQLA}$) / $1$-year stable-funding match ($\text{ASF}/\text{RSF}$) |
-| **SA vs. F-IRB / A-IRB** | External ratings & fixed weights vs. bank-estimated $PD$ (F-IRB) or all 4 parameters (A-IRB) |
-| **CRM & Haircut** | Reducing $\text{RWA}$ via eligible collateral/guarantees; safety discount for market-price swings |
-| **$EL$ vs. $UL$ / $WCDR$** | Expected loss ($EAD \times PD \times LGD$, spread/provisions) vs. $99.9\%$ tail loss ($WCDR - PD$, capital) |
-| **$\text{CAR}$ / $\text{CRAR}$** | Total regulatory capital $\div$ total $\text{RWA}$ (credit + market + operational); RBI floor $9\%$ ($11.5\%$ w/ CCB) |
-| **RAROC / Basis Point** | Pricing loans for equity return on locked capital; $1\text{ bp} = 0.01\%$ |
-| **Procyclicality / PCA** | Rules amplifying boom-bust cycles / RBI's automatic escalating curbs on weak banks |
+| **Regulatory Arbitrage** | Dodging capital rules by shifting risky loans to lax countries, off-balance-sheet, or **shadow banks**. |
+| **RWA & Cooke Ratio** | Loans scaled by risk weight; Basel I required $\text{Total Capital} / \text{RWA} \ge 8\%$. |
+| **CET1 / AT1 / Tier 2** | Pure equity (live first-loss) / perpetual contingent capital (live backup) / subordinated debt (only at failure/PONV). |
+| **CCB & CCyB** | Permanent $+2.5\%$ CET1 cushion (payout curbs if dipped) & variable $0\text{–}2.5\%$ boom/bust buffer. |
+| **PONV** | Point of Non-Viability — forces private AT1/Tier 2 investors to absorb losses before taxpayers. |
+| **Leverage Ratio / LCR / NSFR** | Model-free $\ge 3\%$ Tier 1 floor / 30-day cash-crisis shield (HQLA) / 1-yr stable-funding match. |
+| **SA vs. F-IRB / A-IRB** | External rating weights vs. internal models (F-IRB: bank models PD only; A-IRB: bank models PD, LGD, EAD, M). |
+| **CRM & Haircut** | Using eligible collateral/guarantees (e.g., CGTMSE) to cut RWA; haircut = safety discount for price drops. |
+| **WCDR & Output Floor** | $99.9\%$ 1-in-1,000-yr crisis default rate / Basel III floor capping how low internal models can push RWA. |
+| **CAR / CRAR & Basis Point** | $\text{Total Capital} / \text{Total RWA}$; $1\text{ bp} = 0.01\%$ ($100\text{ bps} = 1$ percentage point). |
+| **RAROC & Procyclicality** | Pricing loans to earn target ROE on capital ($\text{RW} \times \text{CAR}_{\min} \times \text{ROE}$) / rules worsening recessions. |
+| **PCA & RWA Density** | RBI's automatic curbs on weak-CAR banks / $\text{RWA} \div \text{Total Assets}$ (average riskiness of a bank). |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **Trace the evolution from Basel I $\to$ II $\to$ III:** Start with bank leverage & Parity Paradox/arbitrage; contrast Basel I's blunt buckets ($0, 20, 50, 100\%$) and $8\%$ Cooke Ratio, Basel II's Three Pillars and the 4 GFC blind spots (MBS ratings, weak hybrids, leverage, missing liquidity), and Basel III's macroprudential stack ($\text{CET1}$, CCB/CCyB, PONV, $3\%$ leverage, LCR/NSFR, G-SIB/D-SIB, output floor).
-2. **Explain why capital quality matters as much as quantity:** Distinguish cash (Assets) vs. capital (Equity/Liabilities), going-concern vs. gone-concern, and contrast two banks at $8\%$ CAR with opposite $\text{CET1}$/Tier 2 mixes hitting a $4\%$ loss. Mention nested floors and the CCB's cliff-edge fix.
-3. **Compare SA vs. IRB (and F-IRB vs. A-IRB):** Highlight SA's simplicity vs. 4 limits (unrated puzzle, wide bands, lag, SME gaps); list IRB's 4 parameters ($PD, LGD, EAD, M$), $EL$ vs. $UL$ / asset correlation $\rho$, and Basel III's 3 anti-gaming safeguards (backtesting, output floor, leverage ratio).
-4. **Analyze how CAR shapes lending, pricing, and recessions:** Show $\text{RWA}_{\max} = \text{Capital}/\text{CAR}_{\min}$ (the $5\times$ AAA vs. SME capacity gap), quote $\text{Extra Margin} = \text{RW} \times \text{CAR}_{\min} \times \text{Target ROE}$, distinguish numerator vs. denominator recovery levers (earnings, rights issue, securitisation, CGTMSE), and trace the procyclicality loop + CCyB + PCA.
-5. **Interpret the Week 2 Monte Carlo stress-test model:** Note 3,000 scenarios, `car_breach_flag` ($<11.5\%$), stratified 70/30 split + train-only `StandardScaler` + ROC-AUC, and explain the two counterintuitive signs (`starting_rwa_cr` $-$ dilution; `gdp_growth_pct` mildly $+$ boom exuberance).
-
-## Common Traps to Avoid
-
-- **"IRB capital covers Expected Loss."** False—$EL$ is priced into spreads and provisions; capital covers *unexpected* tail risk $(WCDR - PD)$.
-- **"Higher $PD$ always requires more capital."** False—capital scales with $(WCDR - PD)$, heavily driven by systemic **asset correlation ($\rho$)**.
-- **"IRB always lowers required capital."** False—data/validation costs, the output floor, the $3\%$ leverage ratio, and high-risk portfolios can push IRB capital *up* relative to SA.
-- **"Inverting $\text{CAR}_{\min}$ in the loan pricing formula."** Never write $\text{Target ROE} \times \text{RW}/\text{CAR}_{\min}$; capital locked per rupee lent scales *multiplicatively* as $\text{RW} \times \text{CAR}_{\min} \times \text{Target ROE}$.
+1. **"Trace the evolution from Basel I to Basel II to Basel III, explaining what crisis failures each accord fixed."** — Start with extreme $90/10$ leverage, Parity Paradox, and Regulatory Arbitrage $\to$ **Basel I** (1988: 4 fixed buckets, $8\%$ Cooke Ratio; flawed flat $100\%$ corporate weight) $\to$ **Basel II** (2004: 3 Pillars, OpRisk, SA/IRB; 2008 crisis exposed flawed MBS ratings, weak hybrid capital, excess leverage, zero liquidity rules) $\to$ **Basel III** (macroprudential shift: strict CET1, CCB/CCyB, PONV, $3\%$ Leverage Ratio, LCR/NSFR, G-SIB/D-SIB surcharges, output floor).
+2. **"Why does capital quality matter as much as capital quantity? Explain the Basel III Stability Stack."** — Distinguish **cash (Asset)** from **capital (Equity/Liability)**. Compare going-concern **CET1/AT1** vs. gone-concern **Tier 2** using the **Bank A vs. Bank B ($8\%$ total, $4\%$ loss)** proof. Explain how **CCB** fixes the **cliff-edge problem** via quartile payout limits, **CCyB** fights cycles, **Leverage Ratio** stops model gaming, and **LCR/NSFR** stop funding runs.
+3. **"Compare the Standardised Approach (SA) and IRB Approach, including Expected vs. Unexpected Loss."** — Outline SA weights ($0\%$ domestic govt, $20\%$ AAA, $35\%$ homes, $75\%$ retail, $100\%$ unrated/CRE, $125\%$ cards), CRM (Simple vs. Comprehensive haircuts), and SA's 4 flaws (Unrated Borrower Puzzle!). Contrast with **IRB** ($K = \text{EAD} \cdot \text{LGD} \cdot (\text{WCDR} - \text{PD}) \cdot \text{MA}$, $\text{RWA} = 12.5 K$), emphasizing capital covers **UL** (not EL), **F-IRB vs. A-IRB**, and anti-gaming controls (backtesting, output floor, leverage ratio).
+4. **"How does CAR constrain lending capacity, drive RAROC pricing, and create procyclicality?"** — Show $\text{RWA}_{\max} = \text{Capital}/\text{CAR}_{\min}$ (₹9 cr spare capital funds 5 AAA loans vs. 1 SME loan!). Derive $\text{Extra Margin} = \text{RW} \times \text{CAR}_{\min} \times \text{Target ROE}$ ($0.27\%$ AAA vs. $1.35\%$ SME). Walk through the **₹1,000 cr bank stress test** (write-offs shrink numerator + AAA$\to$A downgrades swell denominator $\to$ CAR drops $12.75\% \to 9.01\%$) and compare **numerator** (retained profit, rights issue) vs. **denominator** (securitisation, CGTMSE guarantees) recovery levers + **RBI PCA**.
+5. **"Explain how logistic regression stress-tests CAR breaches and verify the economic signs of key predictors."** — Describe the 3,000-scenario Monte Carlo grid predicting $\text{CAR} < 11.5\%$ via stratified split + `StandardScaler` (train-only!) + `LogisticRegression` (ROC-AUC). Highlight breach rate jumping $0\% \to 13.8\%$ across $0\% \to 150\%$ RW, and explain the two subtle signs: **`starting_rwa_cr` ($-$)** (larger base suffers smaller proportional dilution) and **`gdp_growth_pct` (mildly $+$)** (boom exuberance fuels risk-taking).

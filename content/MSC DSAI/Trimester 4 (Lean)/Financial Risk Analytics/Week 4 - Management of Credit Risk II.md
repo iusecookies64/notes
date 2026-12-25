@@ -1,254 +1,202 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Week 4 flips credit risk from backward-looking accounting (Week 3) to forward-looking measurement—breaking a single loan into $\text{PD}$, $\text{EAD}$, and $\text{LGD}$, scaling up to correlated portfolios where diversification hits a macro wall, deriving regulatory tail capital and concentration add-ons, and stress-testing $\text{PD}$ models against population drift.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Financial Risk Analytics/Week 4 - Management of Credit Risk II.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** How do banks mathematically estimate **PD, EAD, and LGD** *before* default happens, combine single loans into portfolios where correlation limits diversification, calculate crisis tail losses (**Vasicek WCDR** & **Concentration Risk**), and test whether ML default models survive real-world **population drift**?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Financial Risk Analytics/Week 4 - Management of Credit Risk II.md>)
+> *(Currency key: **₹** = Indian Rupees; 1 lakh = 100,000; 1 crore = 100 lakh = 10 million.)*
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: Measuring Credit Risk *Before* Default Strikes
 
-Think about how Week 3 handled credit risk: a borrower missed payments, crossed a $90$-day delinquency line, and the bank scrambled to classify the loan and book provisions. Week 4 asks a much smarter question: **before anyone defaults, how do we measure how much money we expect to lose—and how much capital we need if the economy blows up?**
+Week 3 handled loans *after* distress appeared. **Week 4 flips forward into quantitative risk modeling**—calculating how much a bank could lose *before* a single payment is missed, both on one loan and across thousands of correlated loans!
 
-The entire chapter unfolds as a four-step story. First (**4.1**), we zoom into a single loan and split credit loss into three moving parts: *will* the borrower default ($\text{PD}$), *how much* will they owe when they do ($\text{EAD}$), and *how badly* will we get burned after collateral recovery ($\text{LGD}$)? That gives us Expected Loss (priced into interest rates) versus Unexpected Loss (backed by shareholder equity via Basel's capital rules). Second (**4.2**), we zoom out to a whole loan book and hit a classic portfolio surprise: Expected Losses simply add up, but Unexpected Losses depend on whether borrowers stumble together.
-
-Once correlation enters the room (**4.3**), the cozy assumption of independence collapses. We build the single-factor model behind Vasicek's Worst-Case Default Rate ($\text{WCDR}$), discover why rising correlation makes senior $\text{CDO}$ tranches bleed while lifting equity tranches, and fix Basel Pillar 1's blind spots with Pillar 2 concentration charges. Finally (**4.4**), we come down from theory to a Python lab and remember that $\text{PD}$ itself is just a model output—one that quietly degrades when the economy shifts under its feet.
+We build up in four layers: breaking single-loan risk into **PD, EAD, and LGD** and translating them into **Expected vs. Unexpected Loss** (`4.1`) → combining loans into portfolios where **Expected Loss adds up cleanly, but Unexpected Loss depends on correlation** (`4.2`) → deriving joint recession crashes via **Vasicek's WCDR**, **CDO tranches**, and **Pillar 2 Concentration Risk** (`4.3`) → stress-testing five retail **PD models under population drift** (`4.4`).
 
 ---
 
-# 4.1 Components of Credit Risk Models
+# 4.1 The Three Building Blocks of Credit Risk: PD, EAD & LGD
 
-## Splitting a Loan Into Three Independent Drivers
+If a bank approves a ₹1,000 cr credit line and the borrower defaults, the loss is rarely $0\%$ or $100\%$: the client may have used only part of the limit, and selling collateral recovers some cash. Risk models split loss into three pieces:
 
-Suppose a bank approves ("sanctions") a ₹$1{,}000$ crore facility and the borrower later defaults. Rarely do you lose either $0\%$ or $100\%$ of the full limit—the borrower may only have drawn part of it, and selling collateral recovers some cash. So credit modeling splits loss into three distinct pillars:
+## 1. Probability of Default (PD) — A *Borrower* Property
 
-- **Probability of Default ($\text{PD}$) — Borrower Solvency:** The chance over a horizon (usually $1$ year) that the **obligor** (borrower) fails to pay. Because insolvency and cross-default clauses usually knock out every loan of the same company at once, **$\text{PD}$ belongs to the borrower, not the individual loan contract (facility)**.
-- **Exposure at Default ($\text{EAD}$) — Facility Drawdown:** How much money is actually owed the moment default hits. For a fixed term loan with scheduled $\text{EMI}$ amortization, $\text{EAD}$ is predictable. For revolving lines (credit cards, overdrafts, corporate cash credit secured by inventory/receivables), distressed borrowers quietly max out their undrawn limits before formal triggers fire (asymmetric information). So banks apply a **Loan Equivalent Factor ($\text{LEF}$)**—called **Credit Conversion Factor ($\text{CCF}$)** in Basel—to estimate what fraction of the undrawn commitment gets pulled before default. *(Note: in a loan account statement, "credits" mean deposits coming in and "debits" mean withdrawals going out—don't confuse that with "credit" meaning lending.)*
-- **Loss Given Default ($\text{LGD}$) — Claim & Collateral Recoverability:** The fraction of $\text{EAD}$ permanently lost after liquidation, net of workout costs ($\text{LGD} = 1 - R$, where $R$ is the recovery rate). Unlike $\text{PD}$, **$\text{LGD}$ belongs to the specific facility**, driven by collateral liens and legal seniority. In a syndicated airport loan, $\text{SBI}$ holding the first charge on the land and $\text{HDFC}$/$\text{ICICI}$ holding junior claims face identical borrower $\text{PD}$—but junior lenders face far higher $\text{LGD}$.
+An **obligor** (borrower) may hold several **facilities** (term loan, credit card, working capital), but corporate **insolvency** and cross-default clauses usually knock out all contracts together—so **one borrower = one PD across every loan!**
 
-Put those three pillars together and you get the week's foundational equation:
+- **Multi-Year Hazard Rate ($\lambda$) & Cumulative PD:** If a borrower has constant annual default intensity (**hazard rate $\lambda$**), survival probability decays smoothly ($S(t) = e^{-\lambda t}$), giving cumulative default probability by year $t$:
+  $$
+  Q(t) = 1 - e^{-\lambda t}
+  $$
+  *(Grows slower than linearly because a firm can only default once! Example: $\lambda = 1.5\% \implies Q(1) = 1.49\%$, $Q(2) = 2.96\%$, $Q(5) = 7.23\%$ — below naive $5 \times 1.49\% = 7.45\%$!)*
+- **Method A — Market-Implied PD (Bonds & CDS):** Subtracting a safe government bond's **risk-free rate** from a corporate bond's **yield** gives its **credit spread $s(T)$** in **basis points** ($1\text{ bp} = 0.01\%$). The same spread is quoted on **Credit Default Swaps (CDS)** (default-insurance contracts paying $1 - R$ if the firm defaults, where $R$ = expected recovery rate). Setting annual fee $=$ expected payout yields:
+  $$
+  \lambda = \frac{s(T)}{1 - R}
+  $$
+  *(Worked check: $240\text{ bps}$ [$2.40\%$] CDS spread with $R = 40\%$ $\implies \lambda = 0.0240 / 0.60 = \mathbf{4.0\%/yr}$ $\implies Q(1) = 1 - e^{-0.04} = \mathbf{3.92\%}$! Subtle insight: holding $s(T)$ fixed, lowering assumed $R$ actually **lowers** implied $\lambda$—worse loss per crash implies fewer crashes!)*
+- **Method B — Empirical PD (When No Bonds/CDS Trade):**
+  - **External Rating Agencies** (Moody's, S&P, Fitch, CRISIL): Publish **rating transition matrices** and historical default tables—showing a **$>6\times$ cliff jump** across the investment-grade border (**Baa** 1-yr default $= 0.174\%$ $\to$ speculative **Ba** $= 1.110\%$!).
+  - **Retail Scorecards & Credit Bureaus (CIBIL):** Logistic models + bureau bands set **risk-based pricing** (e.g., $8.40\%$ for $\text{CIBIL} \ge 800$ vs. $9.15\%$ for $<700$).
+  - **Altman's Z-Score (Unrated Manufacturers):**
+    $$
+    Z = 1.2X_1 + 1.4X_2 + 3.3X_3 + 0.6X_4 + 0.999X_5
+    $$
+    where $X_1 = \text{Working Capital}/\text{Assets}$, $X_2 = \text{Retained Earnings}/\text{Assets}$, $X_3 = \text{EBIT}/\text{Assets}$, $X_4 = \text{Market Value of Equity}/\text{Book Value of Total Liabilities}$, $X_5 = \text{Sales}/\text{Assets}$. **Zones:** $>3.0$ Safe | $1.8\text{–}2.7$ Caution | $<1.8$ Distress. *(Worked check: WC ₹1.7L, Assets ₹6.7L, RE ₹3L, EBIT ₹0.6L, Sales ₹22L, Mkt Equity ₹3.8L, Debt ₹2.4L $\to Z = 5.46 > 3.0 \to$ **Safe Zone**!)*
 
+## 2. Exposure at Default (EAD) — Facility Drawdown
+
+Fixed **amortizing** term loans shrink predictably along their EMI schedule. On **revolving facilities** (credit cards, overdrafts, cash credit), **asymmetric information** lets desperate borrowers max out **undrawn commitments** right before default! Banks scale the unused portion by the **Loan Equivalent Factor (LEF)** (called **Credit Conversion Factor [CCF]** in Basel):
 $$
-\text{EL} = \text{PD} \times \text{EAD} \times \text{LGD}
+\text{EAD} = \text{Current Drawn} + \bigl(\text{LEF} \times \text{Undrawn Commitment}\bigr), \qquad \text{LEF} = \frac{b\% - a\%}{100\% - a\%}
 $$
+*(Here $a\%$ = current usage, $b\%$ = typical usage at default.)*
+- *Worked Example:* ₹500 cr limit, ₹250 cr currently drawn ($a = 50\%$), historical default usage $b = 90\%$ $\implies \text{LEF} = (90-50)/(100-50) = \mathbf{80\%}$ $\implies \text{EAD} = 250 + 0.80(250) = \mathbf{\text{₹}450\text{ cr}}$ (nearly $2\times$ today's balance!).
 
-In plain English, this just says: *average loss equals the chance of default, times the balance exposed when it happens, times the slice of that balance you cannot recover.* For instance, a ₹$1{,}000$ crore book with $1\%$ $\text{PD}$ and $50\%$ recovery ($\text{LGD} = 50\%$) expects to lose ₹$5$ crore ($50\text{ bps}$) per year. Even smarter, banks engineer different products to squeeze different levers: Indian **gold loans** cap $\text{EAD}$ at $60\%$–$70\%$ of gold value (a $30\%$–$40\%$ haircut covering accrued interest and price swings) to push $\text{LGD}$ below $5\%$, while **housing loans** obsess over low $\text{PD}$ via strict income checks because residential foreclosure drags on forever.
+## 3. Loss Given Default ($\text{LGD} = 1 - R$) — A *Facility* Property
 
-## How Banks Actually Estimate PD, EAD, and LGD
+Unlike PD, **LGD depends on the specific loan's collateral and seniority** (bankruptcy payout order: **Senior Secured** recovers ~$52.2\%$ $\to$ **Senior Unsecured** ~$37.2\%$ $\to$ **Subordinated** ~$31\%$ $\to$ **Junior Subordinated** ~$24.7\%$). In a **syndicated** (multi-bank) airport loan, if SBI holds the first charge while HDFC/ICICI hold junior claims, all three share the same PD—but HDFC/ICICI face much higher LGD!
 
-For **$\text{PD}$**, banks track multi-year risk using a constant annual **hazard rate** ($\lambda$), giving cumulative default probability $Q(t) = 1 - e^{-\lambda t}$. Because a firm can only default once and the surviving pool shrinks over time, $Q(t)$ bends downward rather than scaling linearly (e.g., $\lambda = 1.5\%$ gives $7.23\%$ over $5$ years, not $7.45\%$). Depending on whether the borrower has traded debt, banks pick one of two estimation worlds:
+**Three Ways to Estimate LGD:** **(1) Market LGD** (from defaulted bond trading prices right after default), **(2) Workout LGD** (for non-traded loans: **net** cash collected after legal/auction costs, **discounted** back to default date!), and **(3) Implied Market LGD** (from pre-default bond spreads).
+- *Worked Comparison (₹100 cr bond):* Defaulted peers trade at $52\%$ $\to$ **Market LGD = $48\%$**. An internal 2-year workout collects ₹52 cr minus ₹3 cr legal fees = ₹49 cr undiscounted ($51\%$ loss); discounting 2 years of delay pushes **Workout LGD $>51\%$**!
 
-- **Market-Implied $\text{PD}$:** Uses bond **credit spreads** $s(T)$ (extra yield above a matching risk-free sovereign bond, quoted in basis points where $100\text{ bps} = 1\%$) or **Credit Default Swap ($\text{CDS}$)** fees. *(Careful with overloaded jargon: "credit spread" is yield over risk-free; "interest spread" is loan yield minus deposit cost; "bid–ask spread" is a dealer's buy–sell gap.)* Equating the annual protection fee $s(T)$ to expected annual default loss gives a classic shortcut:
-
-$$
-\lambda = \frac{s(T)}{1 - R}
-$$
-
-In plain English, this just says: *if you divide the annual default-insurance fee by the loss suffered per default, you back out how often the market thinks default happens.* Notice the exam-favorite twist: holding the spread $s(T)$ fixed, a **lower** recovery rate $R$ makes each default hurt more, so the market implies defaults happen **less** frequently (lower $\lambda$ and $Q(t)$).
-
-- **Empirical $\text{PD}$:** For unlisted firms and households, banks turn to **rating agencies** (Moody's, S&P, Fitch; $\text{CRISIL}$ in India) and historical cumulative default tables—where dropping across the investment-grade cliff from **Baa** to **Ba** multiplies $1$-year default odds over sixfold ($0.174\% \to 1.110\%$). Retail books use statistical **scorecards** and credit bureaus ($\text{CICs}$ like $\text{CIBIL}$) for risk-based pricing (e.g., charging $8.40\%$ for $\text{CIBIL} \ge 800$ vs. $9.15\%$ below $700$). For unrated manufacturers, **Altman's Z-Score** ($1968$) blends five balance-sheet and market ratios (Working Capital, Retained Earnings, $\text{EBIT}$, Market Value of Equity over Book Liabilities, and Sales—all scaled by Total Assets except equity-to-liabilities): $Z > 3.0$ is safe, $1.8 \le Z \le 2.7$ is the grey/caution zone, $Z < 1.8$ signals distress, and $2.7 < Z \le 3.0$ is an intermediate borderline band.
-
-For **$\text{EAD}$**, the corporate revolving example nails the danger: a client with a ₹$500$ crore limit currently drawing ₹$250$ crore ($50\%$ used) in a segment that hits $90\%$ utilization at default has $\text{LEF} = (90 - 50)/(100 - 50) = 80\%$, pushing $\text{EAD}$ to **₹$450$ crore**—nearly double today's drawn balance!
-
-For **$\text{LGD}$**, historical corporate bond recoveries drop cleanly down the seniority ladder—from **senior secured** ($52.2\%$ recovery, $47.8\%$ $\text{LGD}$) to **senior unsecured** ($37.2\%$) and **junior subordinated** ($24.7\%$ recovery, $75.3\%$ $\text{LGD}$), with only a tiny sample-noise blip between senior subordinated ($31.0\%$) and subordinated ($31.4\%$). Banks estimate $\text{LGD}$ three ways:
-
-| $\text{LGD}$ Method | Data Source & Idea | Key Catch / Lab Takeaway |
-| :--- | :--- | :--- |
-| **Market $\text{LGD}$** | Post-default secondary-market bond prices ($1 - \text{price as \% of par}$) | Already bakes in expected delays and expenses (e.g., trading at $52\%$ of par $\implies 48\%$ $\text{LGD}$) |
-| **Workout $\text{LGD}$** | Actual cash collected during restructuring/liquidation of non-traded loans | Must subtract legal/workout fees *and* discount delayed cash flows back to default date (pushes ₹$49$ cr net on ₹$100$ cr over $2$ years past $51\%$ $\text{LGD}$) |
-| **Implied Market $\text{LGD}$** | Pre-default bond prices or credit spreads | Backed out via structural or reduced-form pricing models |
-
-## Procyclicality, Expected vs. Unexpected Loss, and Basel Capital
-
-Here is the nasty real-world headache: in a recession, all three pillars worsen **at the same time**—a feedback loop called **procyclicality**. Job losses spike $\text{PD}$, desperate borrowers max out credit lines (raising $\text{EAD}$), and fire-sale collateral auctions crush recovery (spiking $\text{LGD}$). Contrast two borrowers both with $\text{CIBIL} > 800$ and ₹$5$ lakh limits: an amortizing vehicle term loan shrinks $\text{EAD}$ and keeps resale collateral, while an unsecured credit card gets fully drained with steep workout losses.
-
-That is why banks separate **Through-the-Cycle ($\text{TTC}$)** long-run averages, **Point-in-Time ($\text{PIT}$)** current conditions, and stressed **Downturn** parameters. Regulators require stressed **Downturn $\text{LGD}$ ($\text{BLGD}$)** from expected $\text{LGD}$ ($\text{ELGD}$):
-
+**Procyclicality & Downturn LGD:** In recessions, PD, EAD, and LGD all worsen *together*! *(Even at identical CIBIL $>800$ and ₹5L limits, a secured vehicle term loan shrinks EAD and keeps resale value, whereas an unsecured credit card maxes out EAD with terrible LGD!)* Separating **TTC** (long-run average), **PIT** (today's economy), and **Downturn** views, Basel/Fed capital rules mandate **Downturn LGD (BLGD)** with a hard **$8\%$ loss floor**:
 $$
 \text{BLGD} = 0.08 + 0.92 \times \text{ELGD}
 $$
 
-In plain English, this puts a $92\%$ weight on average $\text{LGD}$ and an $8\%$ weight on total wipeout—guaranteeing a **hard $8\%$ loss floor** even if you think collateral recovers $100\%$.
+## Expected Loss, Unexpected Loss & Basel IRB Capital
 
-Now separate the two tiers of risk management. **Expected Loss ($\text{EL}$)** is the predictable *mean*—you cover it with **loan pricing (credit spreads)** and routine **loan-loss provisions** (Stage 1–3 reserves under Ind $\text{AS}$ / $\text{IFRS}$). **Unexpected Loss ($\text{UL}$)** is the painful *surprise above $\text{EL}$*—you cover it with **shareholder equity capital**. If that ₹$1{,}000$ crore book (budgeted $\text{EL} =$ ₹$5$ crore) sees defaults triple from $1\%$ to $3\%$ in Year $3$, actual losses hit ₹$15$ crore; because depositor liabilities stay fixed, the extra ₹$10$ crore comes straight out of shareholders' equity rupee-for-rupee.
+$$
+\text{EL} = \text{PD} \times \text{EAD} \times \text{LGD}
+$$
+*Worked Proof (₹1,000 cr book, PD $1\%$, Recovery $50\%$):* Budgeted **$\text{EL} = \text{₹}5\text{ cr}$** ($50\text{ bps}$), covered by pricing/provisions. If a Year 3 recession triples defaults to $3\%$, actual loss hits **₹15 cr**—leaving an **unbudgeted ₹10 cr Unexpected Loss (UL)** that eats **Shareholders' Equity** rupee-for-rupee! *(Products engineer EL differently: Indian **gold loans** cap EAD at $60\%\text{–}70\%$ of gold value [$30\%\text{–}40\%$ haircut] for $>95\%$ recovery [tiny LGD]; **home loans** screen income tightly to crush PD! Recall **F-IRB** = bank models PD only; **A-IRB** = bank models PD, EAD, LGD.)*
 
-Unlike **market risk**—where gains and losses look roughly symmetric and Gaussian variance–covariance $\text{VaR}$ works decently—**credit loss distributions** are violently skewed: capped upside (interest income), huge tall spike near zero loss, and a fat, ugly right tail of principal wipeouts. Gaussian $\text{VaR}$ badly understates insolvency risk.
+> [!warning] Three Classic Parameter Myths
+> 1. **PD $\neq$ Expected Loss:** High-PD loans with liquid gold/cash collateral ($\text{LGD} \approx 0$) have tiny EL!
+> 2. **EAD $\neq$ Current Balance:** Revolving lines need **LEF/CCF** for pre-default limit drawdowns!
+> 3. **LGD is NOT constant:** It shifts sharply with seniority, legal delays, workout costs, and recessions!
 
-Enter the **Basel Committee's** capital frameworks. Under Basel II/III, validated banks graduate from external ratings (**Standardized Approach**) to **Foundation IRB ($\text{F-IRB}$)** (bank estimates $\text{PD}$; regulator sets $\text{EAD}$ and $\text{LGD}$) or **Advanced IRB ($\text{A-IRB}$)** (bank models all three). Basel $\text{IRB}$ sets a **$99.9\%$ one-year confidence standard** ($1$-in-$1{,}000$-year survival), using **Vasicek's Worst-Case Default Rate ($\text{WCDR}$)** (derived in 4.3). Equity capital bridges only $\text{WCDR} - \text{PD}$ (since $\text{EL}$ is already provisioned; the ultra-tail $0.1\%$ remains residual risk). For corporate loans, Basel multiplies in a **Maturity Adjustment ($\text{MA}$)** because longer maturities suffer bigger mark-to-market hits from rating downgrades (the slope $b$ is steeper for safe, low-$\text{PD}$ borrowers who have further to fall; $M = 1 \implies \text{MA} = 1$; anchor is $2.5$ years), and multiplies capital by $12.5$ ($1/0.08$) to express **Risk-Weighted Assets ($\text{RWA}$)**.
+**Why Credit VaR Differs from Market VaR:** Market trading returns look roughly symmetric (bell-shaped, so Gaussian **variance–covariance VaR** works reasonably well). Credit losses are **heavily right-skewed** (huge peak near zero + fat crash tail), so Gaussian VaR dangerously understates bank failure risk!
 
-| Framework (₹$100$ cr A-rated corporate book) | Risk-Weight Logic | Resulting $\text{RWA}$ | Required Capital ($8\%$) |
-| :--- | :--- | :---: | :---: |
-| **Basel I** | Flat $100\%$ corporate weight | ₹$100$ crore | ₹$8.00$ crore |
-| **Basel II Standardized** | External rating ($50\%$ for A-rated) | ₹$50$ crore | ₹$4.00$ crore |
-| **Basel II/III $\text{IRB}$** | Risk-sensitive $\text{PD}$, $\text{LGD}$, $\text{WCDR}$, $\text{MA}$ | ₹$39.3$ crore | ₹$3.14$ crore |
-
-> [!note] Why Basel III Added Buffers
-> Risk-sensitive $\text{IRB}$ capital shrinks in booms and surges in recessions—which can worsen credit crunches. Basel III counters this procyclicality with two equity cushions (as $\%$ of $\text{RWA}$): the permanent **$2.5\%$ Capital Conservation Buffer** (breaching it restricts dividends and bonuses) and the time-varying **Countercyclical Capital Buffer (up to $2.5\%$)**, built up during credit booms and released to $0\%$ in downturns.
+**Basel IRB Capital ($99.9\%$ 1-in-1,000-yr Standard):** Capital bridges $(\text{WCDR} - \text{PD})$ using **Vasicek's WCDR** (derived in `4.3`), plus a corporate **Maturity Adjustment (MA)** penalizing longer tenors $M$ for intermediate downgrade losses (where $b = [0.11852 - 0.05478 \ln(\text{PD})]^2$ and $\text{MA} = \frac{1 + (M-2.5)b}{1 - 1.5b}$):
+$$
+\text{Capital} = \text{EAD} \times \text{LGD} \times (\text{WCDR} - \text{PD}) \times \text{MA}, \qquad \text{RWA}_{\text{IRB}} = 12.5 \times \text{Capital}
+$$
+*Worked Comparison (₹100 cr A-rated corporate book, PD $0.1\%$, LGD $60\%$, $M = 2.5$ yrs, WCDR $3.4\%$):* $b \approx 0.247 \implies \text{MA} \approx 1.59 \implies \text{Capital} \approx \mathbf{\text{₹}3.14\text{ cr}}$ and **$\text{RWA}_{\text{IRB}} \approx \text{₹}39.3\text{ cr}$** — vs. **₹50 cr** under SA and **₹100 cr** under Basel I! *(Basel III adds **CCB [$2.5\%$]** and **CCyB [$0\text{–}2.5\%$]** to stop risk-sensitive IRB from causing recession credit crunches.)*
 
 ---
 
-# 4.2 Expected Loss and Portfolio Risk Basics
+# 4.2 Portfolio Aggregation, Diversification & Marginal Pricing
 
-## Why EL Adds Up—and UL Refuses To
+Scaling from 1 loan to $N$ loans introduces the #1 law of credit portfolios:
 
-Once you step back from a single loan to a bank's full portfolio, a sharp asymmetry jumps out. **Expected Loss is strictly additive** regardless of whether borrowers move together or independently—sum the individual $\text{EL}_i$ values and you're done (e.g., three corporate loans totaling ₹$450$ crore $\text{EAD}$ simply sum to ₹$2.90$ crore $\text{EL}$). **Unexpected Loss is NOT additive**, because in an $N$-loan book there are only $N$ standalone variance terms versus $N(N-1)$ pairwise covariance terms!
+> [!note] The Golden Portfolio Asymmetry
+> - **Portfolio Expected Loss is STRICTLY ADDITIVE** (never depends on correlation!): $\text{EL}_p = \sum_{i=1}^N \text{EL}_i$.
+> - **Portfolio Unexpected Loss is NOT ADDITIVE** — it depends on pairwise **covariances**:
+>   $$
+>   \operatorname{Var}\!\left(\sum_{i=1}^{N} L_i\right) = \sum_{i=1}^{N} \operatorname{Var}(L_i) + \sum_{i=1}^{N}\sum_{j \neq i} \operatorname{Cov}(L_i, L_j)
+>   $$
+>   *(Zero covariance = pure diversification; negative = natural hedge like oil importer + exporter; positive = shared pain like cement maker + limestone supplier!)*
 
-- **Zero covariance:** Risk drops below the sum of standalone $\text{SD}$s (pure diversification).
-- **Negative covariance:** Natural hedge (e.g., oil importer vs. petroleum exporter), cutting risk even more.
-- **Positive covariance:** Shared stress (e.g., cement maker and its limestone supplier), dragging portfolio $\text{SD}$ back up toward the worst-case sum.
+*Worked EL Addition:* Loan A (₹200 cr, $1\%$, $45\%$ $\to$ ₹0.90 cr) + Loan B (₹150 cr, $2\%$, $60\%$ $\to$ ₹1.80 cr) + Loan C (₹100 cr, $0.5\%$, $40\%$ $\to$ ₹0.20 cr) $\to$ Total EAD ₹450 cr, **$\text{EL}_p = \text{₹}2.90\text{ cr}$** ($0.64\%$) no matter how correlated!
 
-## Credit Migration and the CreditMetrics Pipeline
+## CreditMetrics & Mark-to-Market Migration Risk
 
-Defaults aren't the only way a loan loses money before maturity. If an A-rated $5$-year loan paying a fixed $8\%$ coupon gets downgraded to Baa where buyers demand $9.5\%$, its **mark-to-market ($\text{MtM}$)** value immediately drops below par. Capturing joint upgrades, downgrades, and defaults across $N$ loans creates an exploding $8^N$ state grid (with $8$ rating grades). JPMorgan's **CreditMetrics** ($1997$) tames this in six steps:
+Even without default, a rating downgrade widens required market yields and drops a fixed-rate loan's **mark-to-market (MtM)** value below par (upgrades lift it above par). JPMorgan's **CreditMetrics** (1997) revalues loans across all $8$ rating grades using forward spread curves and extracts portfolio UL/VaR via a **Gaussian copula + Monte Carlo** (replacing $8^N$ brute-force enumeration).
 
-```mermaid
-flowchart LR
-    A["1. Loan Specs (tenor, rating, coupon)"] --> B["2. Horizon & Transition Matrix"]
-    B --> C["3. Revalue Grades (spreads & LGD)"]
-    C --> D["4. Joint Probabilities (Gaussian copula)"]
-    D --> E["5. Aggregate Portfolio Value"]
-    E --> F["6. Mean, SD (UL) & Credit VaR"]
-```
+*Worked 2-Loan Independent Migration Example:* Two ₹100 cr loans ($\text{LGD} = 60\%$, default value ₹40 cr): Loan A ($5\%$ upgrade ₹104, $90\%$ same ₹100, $5\%$ default ₹40 $\to E[V_A] = 97.20, \sigma_A = 13.15$); Loan B ($3\%$ ₹102, $88\%$ ₹100, $9\%$ ₹40 $\to E[V_B] = 94.66, \sigma_B = 17.19$). Across the 9 independent joint states:
+- Combined expected value $= 97.20 + 94.66 = \mathbf{\text{₹}191.86\text{ cr}}$.
+- Combined UL $= \sqrt{172.96 + 295.604} = \mathbf{\text{₹}21.65\text{ cr}}$ — saving **₹8.69 cr** vs. naively summing $\sigma_A + \sigma_B = \text{₹}30.34\text{ cr}$! *(Adding positive correlation leaves expected value unchanged, but piles probability onto `(Default, Default)` above $0.45\%$, pushing $\sigma_p$ back toward ₹30.34 cr!)*
 
-For small examples (like the chapter's two-loan $9$-state grid), independence cuts portfolio $\text{SD}$ from a naive sum of ₹$30.34$ crore down to ₹$21.65$ crore (an **₹$8.69$ crore diversification benefit**). Turn on positive correlation and $\text{EL}$ stays completely flat—while probability mass slides off the offsetting corners `(Upgrade, Default)` onto the main diagonal `(Default, Default)`, fattening the crash tail. At real-bank scale ($N$ large), explicit enumeration is replaced by a **Gaussian copula** and **Monte Carlo simulation**.
+## Granularity, Systematic Risk & Marginal Risk Contribution (MRC)
 
-*(Watch the overloaded jargon: in probability, "marginal" means a single loan's standalone distribution; in pricing below, "marginal" means incremental derivative impact; "margin" separately means trading collateral or profit spread.)*
+- **Granularity Effect:** Splitting ₹1 billion ($\text{PD} = 1\%, \text{LGD} = 40\%, \text{EL} = \text{₹}4\text{M}$) into **1,000 independent ₹1M loans** vs. **10 independent ₹100M loans** keeps EL identical, but cuts portfolio loss SD by $1/\sqrt{N}$ — from **₹12.6M** ($1.26\%$) down to **₹1.26M** ($0.13\%$)!
+- **Idiosyncratic vs. Systematic Risk:** With equal variances $\sigma^2$ and average pairwise covariance $\bar{c} > 0$:
+  $$
+  \operatorname{Var}(\bar{L}) = \frac{\sigma^2}{N} + \left(1 - \frac{1}{N}\right)\bar{c} \xrightarrow{N \to \infty} \bar{c} > 0
+  $$
+  Diversification kills **idiosyncratic** (borrower-specific) risk $\sigma^2/N$, **NEVER systematic** (economy-wide) risk $\bar{c}$! In an infinitely granular single-factor book, $99.9\%$ tail loss becomes additive—justifying Basel RWA summation!
+- **Marginal Risk Contribution (MRC — Fair Portfolio Pricing):** Instead of pricing a new loan's standalone volatility, charge for its incremental effect on *total portfolio UL* (cleanly summing $\sum \text{MRC}_i = \text{SD}_{\text{port}}$):
+  $$
+  \text{MRC}_i = \frac{\operatorname{Cov}(\text{Loss}_i, \text{Loss}_{\text{port}})}{\operatorname{SD}(\text{Loss}_{\text{port}})} = \rho_{i,\text{port}} \times \operatorname{SD}(\text{Loss}_i)
+  $$
+  *Worked Pricing Example (₹10M loan, PD $2\%$, LGD $45\%$ $\to \text{EL} = \text{₹}90\text{k}$; $200\text{ bps}$ spread = ₹200k income):* Standalone pricing thinks capital cost is ₹900 (fake profit ₹109.1k). Using MRC: at low correlation ($\rho = 0.15$) capital cost is ₹13.5k $\to$ net profit **₹96.5k**; inside an already crowded sector ($\rho = 0.50$) capital cost jumps $3.33\times$ to ₹45k $\to$ net profit drops to **₹65k**!
 
-## Granularity, the Macro Floor, and Pricing Loans Correctly
-
-Splitting ₹$1$ billion into $1{,}000$ independent ₹$1$ million loans (Bank A) versus $10$ lumpy ₹$100$ million loans (Bank B) leaves $\text{EL}$ identical at ₹$4$ million—yet one default wipes out $0.1\%$ of Bank A versus $10\%$ of Bank B! Under i.i.d. loans, **granularity** shrinks portfolio percentage-loss $\text{SD}$ by $1/\sqrt{N}$ (about $10\times$ safer at Bank A: ₹$1.26$M vs. ₹$12.6$M). Real-world loans, however, carry low positive covariance ($\bar{c} > 0$), so as $N \to \infty$:
-
-- **Idiosyncratic (firm-specific) risk** ($\sigma^2/N$, fraud or operational failure) **diversifies away**.
-- **Systematic (macroeconomic) risk** ($\bar{c}$, recessions, rate hikes, FX shocks) **stays as an irreducible floor**.
-
-In an infinitely granular single-factor world where idiosyncratic noise vanishes, $99.9\%$ tail loss actually becomes additive—which is the exact mathematical excuse that lets Basel sum individual loan $\text{RWA}$s!
-
-To price a *new* loan fairly above cost of funds, operating costs, and $\text{EL}$, a credit committee should charge for the loan's slice of **portfolio** $\text{UL}$, not its standalone volatility. That is **Marginal Risk Contribution ($\text{MRC}_i$)**:
-
-$$
-\text{MRC}_i \approx \frac{\operatorname{Cov}(\text{Loss}_i, \text{Loss}_{\text{port}})}{\operatorname{SD}(\text{Loss}_{\text{port}})} = \rho_{i,\text{port}} \times \operatorname{SD}(\text{Loss}_i)
-$$
-
-In plain English, this just says: *a loan's true risk contribution equals its own volatility scaled by how tightly it stumbles alongside the rest of your book.* Better yet, $\text{MRC}$ adds up exactly to total portfolio $\text{SD}$ (Euler allocation, zero double-counting). In the chapter's ₹$10$ million loan example ($200\text{ bps} =$ ₹$200{,}000$ spread, ₹$90{,}000$ $\text{EL}$), standalone pricing quotes a laughably tiny ₹$900$ capital cost—whereas $\text{MRC}$ charges **₹$13{,}500$** at low correlation ($\rho = 0.15$, net profit ₹$96{,}500$) and **$3.33\times$ more—₹$45{,}000$**—in a crowded sector ($\rho = 0.50$, net profit ₹$65{,}000$).
-
-> [!warning] Three Myths About Diversification
-> 1. **It never reduces Expected Loss**—$\text{EL}$ is linear and ignores correlation.
-> 2. **High borrower count alone isn't diversification**—$100$ builders in one city share one regional crash.
-> 3. **It evaporates in severe downturns**—correlations spike right when you need buffers most.
->
-> That's why Basel tracks concentration caps across **five dimensions**: individual obligor, industry/sector, geography, facility/product type, and counterparty exposure (broader than obligor—covers derivatives, guarantees, and interbank links).
+> [!warning] Three Diversification Myths (All FALSE!)
+> 1. *"Diversification lowers Expected Loss."* **False!** EL is linear—diversification cuts **only UL**!
+> 2. *"100 separate borrowers = diversified."* **False!** 100 developers in one city all fail in the same local crash!
+> 3. *"Diversification protects you in recessions."* **False!** Correlations spike right when crashes hit! *(Basel mandates concentration limits across **5 dimensions**: obligor, sector, geography, facility/product, and counterparty.)*
 
 ---
 
-# 4.3 Advanced Portfolio Risk Concepts
+# 4.3 Joint Crashes (Vasicek, CDOs) & Pillar 2 Concentration Risk
 
-## From Single-Factor Returns to Vasicek's WCDR
+## Single-Factor Default Model & Vasicek's WCDR
 
-If two firms each have a $1\%$ $\text{PD}$ and were independent, both defaulting together would be a $0.01\%$ ($1$-in-$10{,}000$-year) fluke. Real recessions cluster defaults violently. Borrowing Merton's structural idea (default happens when a firm's asset value drops below its debt), we standardize firm $i$'s asset return into a **Single-Factor Gaussian Copula Model**:
-
+In a **Merton** structural view, a firm defaults if its asset value drops below its debt—modeled as standardized asset return $X_i < N^{-1}(\text{PD}_i)$. The **Single-Factor Gaussian Copula** splits $X_i$ into a shared economy shock $Z \sim \mathcal{N}(0,1)$ and a firm-specific shock $\varepsilon_i \sim \mathcal{N}(0,1)$ (with pairwise **asset correlation $\rho$**, proxied empirically by stock-return correlation):
 $$
 X_i = \sqrt{\rho}\, Z + \sqrt{1 - \rho}\, \varepsilon_i
 $$
-
-In plain English, this just says: *every borrower's health is a weighted blend of one shared macroeconomic weather factor ($Z$) and their own private luck ($\varepsilon_i$), glued together by asset correlation $\rho$.* Firm $i$ defaults whenever $X_i$ falls below $N^{-1}(\text{PD}_i)$. Since asset values aren't continuously traded, banks proxy $\rho$ using **equity return correlation** (typically $0.12$ to $0.40$ for corporates).
-
-Now condition on a terrible recession state $Z$: once $Z$ is fixed, borrowers' private shocks $\varepsilon_i$ are independent again, so by the Law of Large Numbers the realized default fraction equals the conditional default probability. Setting $Z$ to the $(1 - X)\text{th}$ percentile worst-case macro shock gives **Vasicek's Worst-Case Default Rate ($\text{WCDR}$)**:
-
+Plugging a severe recession shock $Z = -N^{-1}(X)$ into a huge homogeneous portfolio gives **Vasicek's Worst-Case Default Rate (WCDR)** at confidence level $X$:
 $$
 \text{WCDR}(T, X) = N\!\left(\frac{N^{-1}(\text{PD}) + \sqrt{\rho}\, N^{-1}(X)}{\sqrt{1 - \rho}}\right)
 $$
+*(At $\rho = 0$, $\text{WCDR} = \text{PD}$; as $\rho$ rises, WCDR explodes—for $\text{PD} = 1\%$ at $99.9\%$ confidence, WCDR rockets from $1.0\%$ [$\rho=0$] to $14.6\%$ [$\rho=0.2$] to $54.2\%$ [$\rho=0.6$] to $83.6\%$ [$\rho=0.8$]!)*
 
-In plain English, this just says: *take the borrower's normal default cutoff, push it harder with a once-in-a-lifetime macro shock scaled by correlation $\rho$, and read off the resulting portfolio default rate.* At $\rho = 0$, $\text{WCDR}$ collapses to $\text{PD}$; as $\rho \to 1$, it surges toward $100\%$. For a ₹$10$ crore homogeneous corporate book ($\text{PD} = 1\%$, $\text{LGD} = 60\%$, $\rho = 0.2$), a $99.5\%$ stress event ($1$-in-$200$ years) explodes $\text{WCDR}$ to $9.5\%$, demanding **₹$51$ lakh** in unexpected-loss capital—**$8.5\times$** the ₹$6$ lakh $\text{EL}$!
+- *Worked Example (₹10 cr book, PD $1\%$, LGD $60\%$, $\rho = 0.2$, $99.5\%$ confidence):* $N^{-1}(0.01) = -2.326$, $N^{-1}(0.995) = 2.576$ $\implies \text{WCDR} = N(-1.313) \approx \mathbf{9.5\%}$ $\implies \text{Credit VaR}_{99.5\%} = 10 \times 0.60 \times (0.095 - 0.01) = \mathbf{\text{₹}0.51\text{ cr}}$ ($8.5\times$ its ₹6L EL!).
 
-## Basel Correlation Rules, Migration, and the CDO Twist
+**Basel Asset Correlation Rules (Why Safe Blue-Chips Have *Higher* $\rho$!):**
+- **Corporates:** $\rho \approx 0.12\bigl(1 + e^{-50\cdot\text{PD}}\bigr)$ — ranges from **$0.24$** for ultra-safe blue-chips (they rarely fail alone; they mainly fail in big systemic recessions!) down to **$0.12$** for risky firms (mostly idiosyncratic failures).
+- **Retail (no MA):** Fixed **$\rho = 0.15$** for residential mortgages (housing/job cycles) and **$\rho = 0.04$** for revolving credit cards (mostly independent household shocks).
+- *Worked Retail Mortgage Example (₹50 cr, PD $0.5\%$, LGD $20\%$, $\rho = 0.15$):* $99.9\%$ $\text{WCDR} = N(-1.496) \approx 6.74\%$ $\implies \text{RWA}_{\text{IRB}} = 12.5 \times 50 \times 0.20 \times (0.0674 - 0.005) \approx \mathbf{\text{₹}7.8\text{ cr}}$ — cutting RWA nearly **$70\%$** vs. Basel I's ₹25 cr!
 
-Because empirical $\rho$ is noisy yet swings $\text{WCDR}$ massively, **Basel fixes $\rho$ even for $\text{A-IRB}$ banks**:
+**CDO Tranches & The Surprising Correlation Twist:** **Collateralized Debt Obligations (CDOs)** pool hundreds of loans into priority slices (**tranches**): losses hit the **equity (first-loss) tranche** (e.g., $0\%\text{–}3\%$) first, then **mezzanine**, and **senior tranches** ($15\%\text{–}30\%$) last. Higher correlation $\rho$ widens outcomes (more extreme crashes *AND* more zero-default booms!):
+- **Higher $\rho$ HELPS the Equity tranche** (its loss is already capped at $3\%$, so bigger crashes barely hurt it while extra boom states boost payouts!).
+- **Higher $\rho$ HURTS the Senior tranche** (it gains nothing from booms but now gets smashed by correlated crashes!).
 
-| Exposure Class | Basel $\rho$ Rule | Maturity Adj. ($\text{MA}$)? | Economic Intuition |
-| :--- | :--- | :---: | :--- |
-| **Corporate / Sovereign / Bank** | $\approx 0.12(1 + e^{-50\cdot\text{PD}})$ (drops from $0.24 \to 0.12$) | Yes | Low-$\text{PD}$ blue chips rarely fail on their own—mostly in systemic crashes (high $\rho$). Risky firms fail idiosyncratically (low $\rho$). |
-| **Residential Mortgages** | Fixed $0.15$ | No | Shared exposure to regional housing and jobs (₹$50$ cr book, $0.5\%$ $\text{PD}$, $20\%$ $\text{LGD}$ cuts $\text{RWA}$ from ₹$25$ cr under Basel I to **₹$7.8$ cr**!). |
-| **Qualifying Revolving Retail** | Fixed $0.04$ | No | Credit cards/overdrafts are mostly independent household shocks. |
+## Concentration Risk, HHI & Basel Pillar 2 Add-Ons
 
-CreditMetrics extends this same Gaussian copula beyond binary default to **multi-state rating migrations** by slicing the standard normal line at cumulative transition cutoffs. And in structured credit, **Collateralized Debt Obligations ($\text{CDOs}$)** pool hundreds of debt exposures into prioritized **tranches** *(distinct from project-finance installment tranches)* where losses climb from the bottom up: **equity (first-loss)** wipes out first for the highest yield, then **mezzanine**, while **senior** gets hit last.
+**Concentration risk** is historically the #1 cause of bank failures, splitting into **Name concentration** (one giant borrower/group) and **Sector/Factor concentration** (e.g., 50 unrelated buyers in one apartment complex). Because Basel Pillar 1 IRB assumes **ASRF** (*Asymptotic Single Risk Factor* — infinite tiny loans + 1 global factor), lumpy or sector-clustered books understate UL and require **Pillar 2 ICAAP** (*Internal Capital Adequacy Assessment Process*) **capital add-ons**!
 
-> [!summary] The Classic CDO Correlation Exam Twist
-> Holding $\text{EL}$ fixed, **raising default correlation $\rho$ widens the loss distribution**—creating *both* more catastrophic systemic crashes and more squeaky-clean zero-default booms.
-> - **Equity tranche benefits:** Downside is capped once its thin slice (say $0\%$–$3\%$) wipes out, so booms boost expected payout.
-> - **Senior tranche suffers:** Already paid in full during calm states (zero upside from booms), yet gets slammed in systemic crashes.
-
-## Concentration Risk: Name, Sector, and Pillar 2
-
-The Basel Committee labels **concentration risk** the single biggest historical killer of banks—and it comes in two flavors: **name (single-obligor) concentration** (huge exposure to one borrower or connected conglomerate) and **sector/factor concentration** (many separate borrowers sharing one industry, region, or commodity shock—like $50$ unrelated buyers inside one apartment complex).
-
-Basel's **Pillar 1 $\text{IRB}$** relies on the **Asymptotic Single Risk Factor ($\text{ASRF}$)** model ($N \to \infty$ and one global factor $Z$). Finite lumpy books break *Asymptotic* (**granularity risk**); clustered books break *Single Risk Factor* (**sector risk**). So Pillar 1 understates true $\text{UL}$, forcing banks to hold extra **Pillar 2 capital add-ons** via their **Internal Capital Adequacy Assessment Process ($\text{ICAAP}$)** (alongside Pillar 3's Market Discipline disclosures).
-
-To spot **name concentration**, banks use the **Herfindahl–Hirschman Index ($\text{HHI}$)**:
-
-$$
-\text{HHI} = \sum_{i=1}^{N} \left(\frac{\text{EAD}_i}{\text{Total EAD}}\right)^2
-$$
-
-In plain English, this just says: *square each borrower's share of your total loan book and add them up—higher means lumpier.* It spans $1/N$ (perfectly granular) to $1$ (single-borrower monopoly), with $N_{\text{eff}} = 1/\text{HHI}$ giving the effective count of equal-sized borrowers (antitrust conventions multiply by $10{,}000$). Comparing two ₹$1{,}000$ crore books with identical ₹$13.5$ crore $\text{EL}$: $100 \times$ ₹$10$ crore has $\text{HHI} = 0.01$, while $10 \times$ ₹$100$ crore has $\text{HHI} = 0.10$—where a *single* default costs ₹$45$ crore ($>3\times$ annual $\text{EL}$).
-
-The catch? **$\text{HHI}$ is completely blind to sector concentration** (a hundred real-estate loans still score $\text{HHI} = 0.01$). That is why banks add **multi-factor models** like **CreditPortfolioView**, linking industry/country $\text{PD}$s to macro drivers ($\text{GDP}$ growth, unemployment, interest rates, FX). Even when two borrowers are *conditionally independent* given the state of the economy, shared macro sensitivity induces **strictly positive unconditional default correlation** (by the Law of Total Covariance—seeing one default shifts belief toward recession and pushes the other's $\text{PD}$ up!). In practice, banks control concentration with three levers: hard **exposure limits** ($\%$ of equity), **$\text{MRC}$ analysis**, and **stress testing**—for example, shocking an ₹$8{,}000$ crore $\text{CRE}$ book from $2.5\%$ to $6\%$ $\text{PD}$ and $15\%$ to $35\%$ $\rho$ vaults $\text{UL}$ from ₹$560$ crore to ₹$2{,}120$ crore, putting a **₹$1{,}560$ crore shortfall** straight into Pillar 2 $\text{ICAAP}$.
+- **Measuring Name Concentration — Herfindahl–Hirschman Index (HHI):**
+  $$
+  \text{HHI} = \sum_{i=1}^{N} \left(\frac{\text{EAD}_i}{\text{Total EAD}}\right)^2 \in \left[\frac{1}{N},\ 1\right], \qquad N_{\text{eff}} = \frac{1}{\text{HHI}}
+  $$
+  *(Worked Comparison — ₹1,000 cr book, PD $3\%$, LGD $45\%$, EL ₹13.5 cr: **Portfolio A** [100 $\times$ ₹10 cr] has $\text{HHI} = 0.01$ and 1 default loses ₹4.5 cr; **Portfolio B** [10 $\times$ ₹100 cr] has **$\text{HHI} = 0.10$** [$10\times$ worse!] and 1 default loses ₹45 cr [>3× annual EL!] $\to$ far heavier UL!)*
+- **Sector Concentration & Multi-Factor Models (`CreditPortfolioView`):** HHI is **completely blind to sector clustering** (100 separate real-estate borrowers still show $\text{HHI} = 0.01$!). Multi-factor models link sector PDs to GDP, unemployment, interest rates, and FX. *Proof (Customers X & Y):* Even if X and Y are **conditionally independent** inside each economic state, because both PDs climb together from Growth $\to$ Normal $\to$ Recession, seeing X default warns a recession hit and lifts Y's default odds—creating **strictly positive unconditional correlation**!
+- **Real-World Stress Test (₹8,000 cr Commercial Real Estate Book):** Normal baseline ($\text{PD} = 2.5\%, \rho = 15\%$) gives $\text{UL} = \text{₹}560\text{ cr}$. Shocking to a property crash ($\text{PD} = 6\%, \rho = 35\%$) rockets UL to **₹2,120 cr** $\to$ **₹1,560 cr stressed shortfall** added as a **Pillar 2 ICAAP add-on** (or triggers stricter CRE caps)!
 
 ---
 
-# 4.4 Applied Lab: PD Model Robustness Under Population Drift
+# 4.4 Applied Lab: Testing PD Model Stability Under Population Drift
 
-Everything above treats $\text{PD}$ as a trustworthy input—yet for retail and $\text{SME}$ books, $\text{PD}$ comes from historical data. When inflation, macro cycles, or looser **underwriting standards** shift the borrower mix, your model faces **population drift** (covariate shift). The Week 4 lab tests whether fancy accuracy in development survives an **out-of-time** shift to a stressed later cohort.
+Retail/SME PD models trained on past cohorts face **population drift** when inflation, downturns, or changed **underwriting standards** shift new applicants. The Week 4 lab runs a strict **out-of-time** test comparing a historical development cohort against a stressed later cohort across **8 features** (`age`, `monthly_income`, `existing_loans`, `credit_utilization`, `delinquencies_24m`, `employment_years`, `loan_amount`, `dti_ratio` [monthly debt $\div$ gross income]) where **`credit_utilization`, `dti_ratio`, and `delinquencies_24m`** drift sharply upward.
 
-## Setup and Anti-Leakage Design
-
-Both datasets share eight predictors (`age`, `monthly_income`, `existing_loans`, `credit_utilization`, `delinquencies_24m`, `employment_years`, `loan_amount`, `dti_ratio`) predicting binary `default_flag`. In the drifted current sample, three early-warning stress features shift sharply upward: `credit_utilization`, `dti_ratio` (monthly debt dues divided by gross monthly income), and `delinquencies_24m`. Before training anything, the lab confirms drift via `default_flag.mean()` and overlaid normalized histograms.
-
-To avoid **data leakage**, `StandardScaler` and all five classifiers are **fit exclusively on the development sample** and applied frozen to the drifted cohort:
-- **Weakly regularized Logistic Regression** (`C=10.0`, light $L_2$ penalty; in scikit-learn, $C$ is *inverse* regularization strength).
-- **Strongly regularized Bayesian-style Logistic Regression** (`C=0.05`, strong $L_2$ penalty = MAP estimation with a tight zero-mean Gaussian prior).
-- **Random Forest**, **XGBoost**, and a **Neural Network (`MLPClassifier`)**.
-
-Separating *calibration* (probability accuracy) from *discrimination* (rank-ordering), the lab measures rank decay under drift:
-
-$$
-\Delta\text{AUC} = \text{AUC}_{\text{dev}} - \text{AUC}_{\text{cur}}
-$$
-
-In plain English, this just says: *subtract the model's current ranking score from its historical training score—the bigger the gap, the harder drift broke your model.*
-
-## What the Experiment Teaches (and Next Week's Hook)
-
-- **Complex models shine on paper, stumble on drift:** Nonlinear models (trees, XGBoost, MLPs) often top development $\text{AUC}$ by carving intricate local boundaries—but when `credit_utilization` and `dti_ratio` push past training bounds, tree ensembles flatten into piecewise-constant plateaus and suffer steeper $\Delta\text{AUC}$ than smooth linear log-odds models.
-- **Regularization is drift insurance:** Cranking up $L_2$ regularization (`C=0.05`) gives up a sliver of in-sample fit in exchange for shrunk weights that don't overfit historical noise—keeping out-of-time rankings steady under stress.
-- **Monitoring without waiting for defaults:** In production you can't wait $12$ months for default labels, so banks monitor live score shifts with the **Population Stability Index ($\text{PSI}$)** and individual input shifts with the **Characteristic Stability Index ($\text{CSI}$)**. Real-world governance picks models balancing discrimination, regularization, interpretability, and proven drift stability—setting up **Week 5**, which tackles dynamic $\text{PD}$, structural vs. reduced-form philosophies, Merton $\text{CDS}$ pricing, and behavioural scoring cut-offs.
+- **Leakage-Free Protocol:** Fit `StandardScaler` + **5 diverse models** *only* on the development sample, freeze them, and measure **rank-order decay**: $\Delta\text{AUC} = \text{AUC}_{\text{dev}} - \text{AUC}_{\text{cur}}$ (comparing **Standard Logistic `C=10`**, **Strong-$L_2$ Regularized Logistic `C=0.05`**, **Random Forest**, **XGBoost**, and **MLP Neural Net**).
+- **Three Key Deployment Lessons:**
+  1. **Peak Training Fit $\neq$ Deployment Safety:** Trees (`RandomForest`, `XGBoost`) and MLPs often win in-sample, but **extrapolate poorly** when `dti_ratio` or `credit_utilization` push past training limits (tree leaves flatten into constant plateaus outside training splits $\to$ bigger $\Delta\text{AUC}$ than smooth linear log-odds!).
+  2. **Strong $L_2$ Regularization (`C=0.05`) = Drift Insurance:** Shrinking weights prevents memorizing historical noise and protects out-of-time stability!
+  3. **Live Monitoring Without Waiting for Defaults:** Track score-distribution shifts via **PSI** (*Population Stability Index* across score deciles) and single-feature shifts via **CSI** (*Characteristic Stability Index* on `dti_ratio` or `credit_utilization`).
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# Quick Exam Cheat Sheet
 
-## Key Terms & Plain-English Meanings
+## Plain-English Word List
 
-| Term / Acronym | Plain-English Meaning |
+| Term | Simple Meaning |
 | :--- | :--- |
-| **$\text{PD}$ / Hazard Rate ($\lambda$)** | Borrower-level chance of default; $\lambda$ is the instantaneous annual default intensity. |
-| **$\text{EAD}$ / $\text{LEF}$ ($\text{CCF}$)** | Balance owed at default; fraction of undrawn revolving limit pulled prior to default. |
-| **$\text{LGD}$ / $\text{BLGD}$** | Facility-level permanent loss fraction ($1 - R$); $\text{BLGD}$ is stressed downturn $\text{LGD}$ ($8\%$ floor). |
-| **$\text{CDS}$ / Credit Spread** | Default-insurance swap / extra bond yield over risk-free debt (quoted in $\text{bps}$). |
-| **$\text{TTC}$ / $\text{PIT}$ / Downturn** | Long-run average vs. current-state vs. stressed-recession risk parameters. |
-| **$\text{EL}$ vs. $\text{UL}$** | Average loss (pricing + provisions) vs. tail surprise (shareholder equity capital). |
-| **$\text{WCDR}$ & $\text{ASRF}$** | Vasicek's $99.9\%$ worst-case default rate under an infinitely granular single-factor model. |
-| **$\text{RWA}$ & $\text{MA}$** | Risk-Weighted Assets ($12.5 \times$ capital); corporate Maturity Adjustment for downgrade risk. |
-| **$\text{MRC}$** | Loan's incremental slice of portfolio $\text{UL}$ (drives correlation-aware risk-based pricing). |
-| **$\text{HHI}$ & $\text{ICAAP}$** | Sum of squared exposure shares (name concentration); Pillar 2 bank-specific capital review. |
-| **$\text{PSI}$ / $\text{CSI}$** | Label-free post-launch drift checks on score distribution ($\text{PSI}$) and input features ($\text{CSI}$). |
+| **Hazard Rate ($\lambda$) & CDS** | Instant yearly default intensity ($Q(t)=1-e^{-\lambda t}$) / credit default swap insurance giving $\lambda = s(T)/(1-R)$. |
+| **LEF / CCF** | Fraction of an unused revolving credit limit expected to be drawn right before default ($\frac{b\%-a\%}{100\%-a\%}$). |
+| **Market vs. Workout LGD** | Inferred from defaulted bond prices vs. discounted net cash collected after legal/workout expenses. |
+| **Downturn LGD (BLGD)** | Stressed recession LGD mandated by regulators: $0.08 + 0.92\times\text{ELGD}$ (hard $8\%$ floor). |
+| **CreditMetrics & Migration** | Models loan mark-to-market value gains/losses from rating upgrades/downgrades via Gaussian copula + Monte Carlo. |
+| **Granularity & Systematic Risk** | Splitting into $N$ small loans cuts firm-specific SD by $1/\sqrt{N}$, but economy-wide risk $\bar{c}$ never disappears. |
+| **MRC** | Marginal Risk Contribution ($\rho_{i,\text{port}}\cdot\text{SD}_i$) — fair portfolio capital cost of adding loan $i$. |
+| **Vasicek WCDR** | $99.9\%$ crisis default rate from the single-factor model $X_i = \sqrt{\rho}\,Z + \sqrt{1-\rho}\,\varepsilon_i$. |
+| **CDO Tranches** | Equity (first-loss), mezzanine, senior slices — higher $\rho$ **helps** equity and **hurts** senior! |
+| **ASRF, HHI & Pillar 2 ICAAP** | Pillar 1 infinite-loan 1-factor rule / Name-concentration score $\sum w_i^2$ / extra capital add-ons for concentration. |
+| **Population Drift, PSI & CSI** | Borrower shift over time / live score-shift monitor (PSI) & single-feature shift monitor (CSI). |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-- **Compare $\text{PD}$, $\text{EAD}$, and $\text{LGD}$ (or EL vs. UL):** Emphasize obligor-level ($\text{PD}$) vs. facility-level ($\text{LGD}$), term vs. revolving ($\text{LEF}$/$\text{CCF}$), procyclicality, and the two-tier buffer (pricing/provisions for $\text{EL}$, shareholder equity for $\text{UL}$—plus credit's fat right tail vs. market risk's symmetric bell curve).
-- **Market-implied $\text{PD}$ & $\text{LGD}$ methods:** Write $\lambda = s(T)/(1-R)$, explain the inverse recovery effect at fixed spread, and contrast Market $\text{LGD}$ (secondary price) vs. Workout $\text{LGD}$ (net of expenses, discounted to default date).
-- **Why diversification fails & how to price loans:** Contrast additive $\text{EL}$ with non-additive covariance-driven $\text{UL}$; separate idiosyncratic ($\sigma^2/N$) from systematic ($\bar{c}$) risk; quote $\text{MRC}_i$ (Euler allocation) and the $5$ Basel concentration dimensions.
-- **Vasicek, Basel correlation rules & $\text{CDO}$ tranches:** Outline $X_i = \sqrt{\rho}\,Z + \sqrt{1-\rho}\,\varepsilon_i \to \text{WCDR}$; note corporate $\rho$ *falls* with $\text{PD}$ ($0.24 \to 0.12$) while retail skips $\text{MA}$ (mortgages $0.15$, revolving $0.04$); explain why higher $\rho$ helps **equity** tranches and hurts **senior** tranches.
-- **Concentration risk & $\text{PD}$ drift governance:** Pair Pillar 1 $\text{ASRF}$ violations with Pillar 2 $\text{ICAAP}$ add-ons; note $\text{HHI}$ detects name lumpiness but is *blind* to sectors (needs CreditPortfolioView + stress tests); tie Lab 4.4 to bias–variance, piecewise-constant tree extrapolation, $L_2$ drift insurance, $\Delta\text{AUC}$, and $\text{PSI}$/$\text{CSI}$.
-
-## Common Traps to Avoid
-
-- **Treating $\text{PD}$ as $\text{EL}$ or $\text{EAD}$ as current balance:** High-$\text{PD}$ gold loans still have low $\text{EL}$ (tiny $\text{LGD}$), and revolving lines can nearly double before default via $\text{LEF}$.
-- **Claiming diversification reduces $\text{EL}$ or that high $N$ stops crashes:** $\text{EL}$ ignores correlation entirely, and $100$ borrowers in one sector still fail together when systematic $\rho$ spikes.
-- **Using $\text{HHI}$ to rule out sector concentration:** $\text{HHI} = 0.01$ looks perfectly diversified on paper even if every single loan is metropolitan real estate.
-- **Confusing higher $\text{CDO}$ correlation effects or fitting scalers on drifted data:** Higher $\rho$ helps *equity* (capped downside, more booms) and hurts *senior*; in drift labs, fit `StandardScaler` and models *only* on the development sample to prevent leakage.
+1. **"Explain PD, EAD, and LGD—clarifying which are borrower- vs. facility-specific—and how they build EL and IRB Capital."** — Show **PD** is obligor-specific (market-implied $\lambda = s/(1-R)$, ratings, CIBIL, Altman Z-Score), **EAD** captures revolving drawdowns via **LEF/CCF** (₹500 cr limit, $50\%\to 90\%$ usage $\to \text{EAD} = \text{₹}450\text{ cr}$), and **LGD** is facility-specific (seniority ladder, Market vs. discounted net Workout LGD, **Downturn BLGD** $0.08 + 0.92\text{ELGD}$). Contrast **EL** (pricing/provisions) vs. **UL** (right-skewed tail in equity; why Gaussian Market VaR fails; Basel IRB capital + corporate MA).
+2. **"Why is Portfolio Expected Loss additive while Unexpected Loss is not? Explain Granularity and MRC pricing."** — Write $\text{EL}_p = \sum \text{EL}_i$ vs. portfolio variance with pairwise covariances (cite the 2-loan migration ₹8.69 cr diversification saving). Show **Granularity** ($1/\sqrt{N}$ kills idiosyncratic risk $\sigma^2/N$ but leaves systematic floor $\bar{c}$). Use the **₹10M loan MRC example** ($\rho=0.15 \to \text{₹}96.5\text{k}$ profit vs. $\rho=0.50 \to \text{₹}65\text{k}$) and debunk the 3 diversification myths.
+3. **"Derive the intuition of Vasicek's WCDR, explain Basel's corporate vs. retail correlations, and show how correlation affects CDO tranches."** — Walk from Merton default ($X_i < N^{-1}(\text{PD})$) and $X_i = \sqrt{\rho}\,Z + \sqrt{1-\rho}\,\varepsilon_i$ to Vasicek's WCDR (₹10 cr 99.5% VaR = ₹0.51 cr). Explain why blue-chip corporates have *higher* $\rho$ ($0.24$ vs. $0.12$) than risky firms, while retail cards have $\rho = 0.04$ vs. mortgages $0.15$. Explain the **CDO correlation twist** (higher $\rho$ helps Equity via capped loss + boom upside, hurts Senior via crash tails).
+4. **"Why does Basel Pillar 1 IRB miss concentration risk, and how do banks measure Name vs. Sector concentration?"** — Explain **ASRF** assumptions (infinite granularity + single global factor) failing on lumpy or sector-heavy books $\to$ **Pillar 2 ICAAP add-ons**. Compute **HHI** (100 $\times$ ₹10 cr [$\text{HHI}=0.01$] vs. 10 $\times$ ₹100 cr [$\text{HHI}=0.10$]), note HHI is blind to **sector clustering**, explain macro-induced correlation (Customer X & Y / `CreditPortfolioView`), and cite the **₹8,000 cr CRE stress test** (+₹1,560 cr Pillar 2 shortfall).
+5. **"Why can a complex tree/neural PD model underperform regularized logistic regression under population drift, and how do banks monitor drift live?"** — Explain **out-of-time** testing (`dti_ratio`, `credit_utilization`, `delinquencies_24m` spiking) with train-only scaling and $\Delta\text{AUC}$. Show trees output flat plateaus past training bounds while **strong-$L_2$ logistic regression (`C=0.05`)** extrapolates smoothly. Close with label-free live monitoring via **PSI** (score deciles) and **CSI** (individual features).

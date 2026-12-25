@@ -1,250 +1,200 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Instead of chasing explicit probability formulas or blurry pixel-by-pixel averages like VAEs, GANs turn image generation into a high-stakes game between a forger (Generator) and a detective (Discriminator) — forcing razor-sharp synthesis, then evolving fixes for unstable training, controllability, unpaired translation, and missing encoders.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Deep Learning/Week 9 - Generative Adversarial Networks (GANs).md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** How can we make an AI generate razor-sharp synthetic data (instead of blurry averages) by pitting two neural networks against each other in a game—and how do we stop that game from collapsing?
+> **Read Time:** ~9–10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Deep Learning/Week 9 - Generative Adversarial Networks (GANs).md>)
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: Teaching AI by Setting Up a Forger-vs.-Detective Game
 
-Think back to Week 8's Variational Autoencoders (VAEs). They give us stable likelihood-based training via the ELBO and smooth latent spaces — nice! The catch? When a model optimizes a pixel-wise reconstruction loss like MSE under multimodal uncertainty (say, two equally plausible edges or textures), the safest mathematical bet is to *average* them together. The result is faithful, smooth, and noticeably blurry.
+In Week 8, **VAEs** (Variational Autoencoders) trained calmly and gave us smooth maps of data, yet their pixel-by-pixel error formulas averaged uncertain details together—making images look **blurry**. **GANs** (Generative Adversarial Networks) throw away pixel-averaging formulas completely! Instead, they set up a competitive two-player game:
+- A **Generator ($G$)** acts like an art forger trying to paint convincing fakes from random noise.
+- A **Discriminator ($D$)** acts like an art detective trying to tell genuine paintings apart from $G$'s fakes.
 
-**Generative Adversarial Networks (GANs)** throw out both explicit density formulas and pixel-wise reconstruction losses. Rather than grading images with a fixed formula, a GAN pits two neural networks against each other in a **two-player zero-sum game**: a **Generator ($G$)** tries to synthesize convincing fakes from random noise, while a **Discriminator ($D$)** tries to catch them. As $D$ gets sharper at spotting flaws, $G$ is forced to invent crisp, high-frequency realism.
-
-Here is the exact story arc this week follows:
-- First (`9.1`), we borrow the rules of this tug-of-war from **game theory** and define the standard minimax training loop.
-- Next (`9.2`), we discover why that naive game breaks constantly in practice — vanishing gradients, mode collapse, and endless oscillations — and fix the geometry with **Earth Mover's Distance** and **WGAN-GP**.
-- Once training actually works (`9.3`), we ask how to scale and steer it: **DCGAN** for clean convolutions, **cGAN** for class control, **CycleGAN** for unpaired style/domain swaps, and **InfoGAN** for unsupervised disentangled controls.
-- Then (`9.4`), we fix GANs' biggest blind spot — they can generate images, *not* encode real ones — using **BiGAN** for bidirectional inference and anomaly detection.
-- Finally (`9.5`), we put DCGAN and cGAN together in PyTorch as a **Conditional DCGAN (cDCGAN)** on MNIST to see the whole loop run end to end.
+Because a blurry fake is instantly busted by the detective, the forger is forced to learn crisp, lifelike details. Week 9 walks through the **game-theory rules and training loop** (`9.1`) → **why basic GANs break and how Wasserstein GANs fix them** (`9.2`) → **four famous upgraded GAN designs** (`9.3`) → **adding a reverse encoder with BiGAN** (`9.4`) → **building a digit-making cDCGAN in PyTorch** (`9.5`).
 
 ---
 
-# 9.1 Game Theory & The Adversarial Loop
+# 9.1 Game Theory Foundations & How Vanilla GANs Train
 
-Normal deep learning optimizes one stationary loss $\mathcal{L}(\theta)$. GANs couple two networks with strictly opposite goals, so standard intuition ("just roll downhill to a minimum") breaks down. That is why we start with **game theory**.
+Normal neural networks minimize one fixed error score—like hiking down into a valley. A GAN trains **two competing networks at once**, so we borrow four ideas from **game theory** (the math of strategic competition where your score depends on your rival's move too):
 
-## Zero-Sum Games, Minimax, and Nash Equilibrium
+1. **Two-Player Zero-Sum Game:** One player's gain is the other player's exact loss ($u_A(a, b) + u_B(a, b) = 0$). One shared scoreboard $u(a, b)$ suffices: Player $A$ tries to maximize it while Player $B$ tries to minimize it.
+2. **Maximin vs. Minimax:** Assuming both players are smart (**rational**), Player $A$ picks the safest guaranteed floor (**maximin**: $\max_a \min_b u(a, b)$) while Player $B$ pushes down $A$'s ceiling (**minimax**: $\min_b \max_a u(a, b)$).
+3. **Von Neumann's Minimax Theorem:** In games like Rock–Paper–Scissors, a fixed (**pure**) move loses—there is no single deterministic balance point. Once you allow randomized (**mixed**) strategies, von Neumann proved that maximin equals minimax at a shared **Value of the Game** ($v$) sitting at a **saddle point** (a peak along one player's direction and a valley along the other's!).
+4. **Nash Equilibrium:** A self-enforcing balance $(a^*, b^*)$ where **neither player can improve by changing alone** (zero regret). That saddle point—not a simple bowl-bottom minimum—is what GANs aim for!
 
-In a **two-player zero-sum game**, every gain for Player $A$ is an exact loss for Player $B$: $u_A(a, b) + u_B(a, b) = 0$. One single payoff function $u(a, b)$ tells the whole story — $A$ wants to maximize it, $B$ wants to minimize it. Assuming both players are rational and plan for the opponent's worst-case response, $A$ plays a **maximin** strategy (maximize the worst-case floor) while $B$ plays a **minimax** strategy (minimize $A$'s best-case ceiling).
+## The Two Players: Analysis by Synthesis
 
-In deterministic ("pure") games like Rock–Paper–Scissors, players can cycle forever with no stable winner. **Von Neumann's Minimax Theorem** resolves this once randomized (**mixed**) strategies are allowed: in every finite two-player zero-sum game, maximin equals minimax at a shared **Value of the Game**, creating a **saddle point** — a peak along $A$'s axis and a valley along $B$'s axis.
+Instead of predicting a label $P(y \mid x)$ (**discriminative**), GANs follow **analysis by synthesis** (learning the true data distribution $p_{\text{data}}(x)$ by trying to generate realistic samples directly, without an explicit probability formula):
 
-That brings us to the convergence target of GANs: a **Nash equilibrium**, a strategy pair $(a^*, b^*)$ where *neither* player can do better by unilaterally changing its own move while the opponent stays put (zero regret). In a two-player zero-sum game, minimax strategies always form a Nash equilibrium. Notice the conceptual shift: instead of seeking the bottom of a static bowl, GANs hunt for a balanced **saddle point** under continuous mutual adaptation.
+- **Generator ($G$):** Takes random noise $z \sim p_z(z)$ (like a Gaussian or uniform vector) and transforms it into a fake sample $G(z)$ in **one fast forward pass**. Unlike normalizing flows, $G$ needs **no invertibility** (any neural layers work!).
+  - *Watch out for overloaded term **$z$**:* In Week 8 VAEs, an encoder creates $z$ from a real image $x$. In a vanilla GAN, there is **no encoder**—$z$ is pure random starting noise! (BiGAN fixes this in `9.4`.)
+- **Discriminator ($D$):** A binary classifier ending in a **Sigmoid** (squashes output into a $(0, 1)$ probability: $1$ = real, $0$ = fake). Think of $D$ as a **smart, adaptive teacher** that judges whole-picture realism instead of rigid pixel-by-pixel error!
 
-## Analysis by Synthesis: Generator vs. Discriminator
+## The Minimax Scoreboard & Alternating Loop
 
-Where discriminative models learn a boundary $P(y \mid x)$, GANs practice **analysis by synthesis** — learning to draw realistic samples from the true data distribution $p_{\text{data}}(x)$ without ever writing down a tractable likelihood formula. That unlocks super-resolution, satellite-to-map translation, and synthetic image generation with sharper details than VAEs, though at the cost of training stability and built-in inference.
-
-Two networks replace the payoff matrix:
-- **Generator ($G: \mathcal{Z} \to \mathcal{X}$):** Takes unstructured noise $z \sim p_z(z)$ (e.g., $\mathcal{N}(0, I)$ or uniform) and maps it in a **single forward pass** $z \mapsto G(z)$ into data space, implicitly inducing a generated distribution $p_g$. Unlike normalizing flows, $G$ needs **no invertibility** and no Jacobian determinants, so the architecture stays unconstrained.
-- **Discriminator ($D: \mathcal{X} \to (0, 1)$):** A binary classifier ending in a Sigmoid that outputs the probability an input $x$ is real ($D(x) \to 1$) rather than fake ($D(G(z)) \to 0$). Think of $D$ as a **learned, adaptive perceptual loss function** for $G$: instead of rigid pixel-by-pixel differences, it captures structural cues and co-evolves right alongside $G$.
-
-> [!warning] Overloaded Terms to Keep Straight
-> - **Latent vector $z$:** In Week 8's autoencoders and VAEs, an encoder infers $z$ from real data via $q_\phi(z \mid x)$. In a standard GAN, there is **no encoder** — $z$ is just raw prior noise (BiGAN restores the inverse mapping in Section 9.4).
-> - **Symbol $V$:** Means the attention *Value* matrix in Week 5, the game-theoretic *Value function* $V(D, G)$ here in Week 9, and the *state-value function* $V(s)$ in Week 11 (RL).
-
-## The Minimax Objective & Alternating Training
-
-Put $G$ and $D$ together and you get the classic GAN minimax objective:
+*(Term check: **$V$** meant the Value matrix in Week 5 Attention, means the **game Value function $V(D, G)$** here, and will mean **state value $V(s)$** in Week 11 RL!)*
 
 $$
 \min_{G} \max_{D} V(D, G) = \mathbb{E}_{x \sim p_{\text{data}}(x)}[\log D(x)] + \mathbb{E}_{z \sim p_z(z)}[\log(1 - D(G(z)))]
 $$
 
-In plain English, this just sums two log-probability scores: the first rewards $D$ for labeling real images as real ($D(x) \to 1$), and the second sets up the duel — $D$ tries to push fakes toward $0$, while $G$ tries to push those same fakes toward $1$. Since $D(\cdot) \in (0, 1)$, all log terms are non-positive. At the theoretical global **Nash equilibrium**, $G$ matches the real distribution exactly ($p_g = p_{\text{data}}$ everywhere), leaving even an optimal $D$ completely guessing: $D(x) = 0.5$ for every $x$.
+In plain English, each side pulls on this formula from opposite ends:
+- **Real-data term ($\log D(x)$):** Only involves $D$. Maximizing it teaches $D$ to score real images close to $1$.
+- **Fake-data term ($\log(1 - D(G(z)))$):** $D$ maximizes it by scoring fakes close to $0$; $G$ minimizes it by fooling $D$ into scoring fakes close to $1$.
+- **At perfect Nash equilibrium:** Fake data matches real data ($p_g = p_{\text{data}}$), so even the best detective is reduced to a pure coin flip: **$D(x) = 0.5$ everywhere**!
 
-Because we cannot solve this analytically for deep networks, training **alternates** two minibatch updates:
-1. **Update $D$ (freeze $G$):** Feed real $x$ and frozen fakes $G(z)$ to $D$; take a gradient ascent step on $V(D, G)$ (equivalently minimizing binary cross-entropy $-V(D, G)$).
-2. **Update $G$ (freeze $D$):** Sample fresh $z$, pass $G(z)$ through frozen $D$, and backpropagate gradients *through* $D$ into $G$ to update only $G$'s weights by minimizing $V(D, G)$.
+**How training actually runs (alternating 2-step loop):**
+1. **Train $D$ (freeze $G$):** Feed real images + fake $G(z)$ images; update only $D$'s weights to tell them apart (minimizing binary cross-entropy $-V$).
+2. **Train $G$ (freeze $D$):** Feed fresh fakes $G(z)$ into frozen $D$; send error signals *backward through $D$* into $G$ and update only $G$'s weights to fool $D$ better.
 
 ---
 
-# 9.2 Why Vanilla GANs Break — and How WGAN Fixes Them
+# 9.2 Why Vanilla GANs Break — and How Wasserstein GANs Fix Them
 
-On paper, alternating gradient descent–ascent sounds elegant. In practice, vanilla GANs stall, collapse, or spin in circles. Understanding *why* is one of the highest-yield exam topics this week.
+In real life, that alternating loop is notoriously fragile. Three classic headaches ruin vanilla GANs:
 
-## Three Core Failure Modes
+1. **Vanishing Gradients ("The Perfection Trap"):** Early in training, $G$'s fakes look terrible, so $D$ instantly scores $p = D(G(z)) \approx 0$. Look at the slope of $G$'s minimax loss with respect to $D$'s pre-Sigmoid score $s$:
+   $$
+   \frac{d}{ds}\log(1 - \sigma(s)) = -\sigma(s) = -p
+   $$
+   When $p = 0.0001$, the slope is $-0.0001 \approx 0$—$G$ gets almost **zero learning signal**!
+   *(Quick practical patch: switch $G$ to minimizing **$-\log D(G(z))$**—the **non-saturating loss**, whose slope is $-(1-p) = -0.9999$!)*
+   **The deeper geometry bug:** With an optimal $D^*$, vanilla GAN minimizes **JS divergence** (Jensen–Shannon divergence — an overlap score between real distribution $P_r$ and fake distribution $P_g$). In high-dimensional pixel space, $P_r$ and $P_g$ sit on thin surfaces that barely touch (**disjoint supports**). Like two separate spikes at $0$ and $\theta$, $D_{\text{JS}}$ stays flat at $\log 2$ whenever $\theta \neq 0$ (whether $\theta = 10$ or $\theta = 0.001$!)—giving **zero slope** pointing toward real data!
+2. **Mode Collapse:** A **mode** is a natural cluster in data (e.g., each digit $0\text{--}9$—not PyTorch's `.train()/.eval()` mode!). $G$ discovers one lucky blind spot in $D$ and outputs only that one digit over and over, ignoring all other variety. Vanilla GANs can drop up to **72%** of data modes!
+3. **Oscillations & Instability:** Because updating $G$ changes $D$'s target (and vice versa), simultaneous gradient updates can circle forever without converging—just like $\min_x \max_y \, xy$ orbiting $(0,0)$ in closed loops!
 
-### 1. Vanishing Gradients ("The Perfection Trap")
+> [!warning] The Perfection Trap
+> In regular classification, a 99.9% accurate model is great. In a vanilla GAN, a **too-accurate Discriminator destroys training** because saturated logs and flat JS divergence kill $G$'s gradients!
 
-In supervised learning, a great classifier is great news. In a vanilla GAN, an overly accurate $D$ early in training **kills learning**. When fakes look terrible and $D(G(z)) = p \approx 0$, the minimax fake-term logit derivative is simply $-p$ (so at $p = 0.0001$, the gradient is $-0.0001 \approx 0$), starving $G$ of feedback.
+## Five Practical Stabilization Fixes
 
-A quick engineering patch is the **non-saturating Generator loss**: instead of minimizing $\log(1 - D(G(z)))$, minimize $-\log D(G(z))$, whose logit slope is $-(1 - p) = -0.9999$ at $p = 0.0001$. Even so, that does not fix the deeper geometric flaw! Plugging the optimal Discriminator $D^*$ into $V(D, G)$ proves that vanilla GANs are secretly minimizing the **Jensen–Shannon (JS) divergence** $D_{\text{JS}}(P_r \| P_g)$ between real data $P_r$ and fakes $P_g$.
-
-Here is the geometric trap: in high-dimensional spaces (like $\mathbb{R}^{12288}$ for $64 \times 64 \times 3$ RGB images), $P_r$ and $P_g$ live on low-dimensional manifolds with **disjoint supports** — they basically never overlap. Take two 1D point masses, $\delta_0$ and $\delta_\theta$: whenever $\theta \neq 0$, $D_{\text{JS}} = \log 2$ identically, and only jumps to $0$ at $\theta = 0$. A flat plateau gives **zero derivative everywhere** for $\theta \neq 0$, guaranteeing vanishing gradients no matter whether the fake is miles away or almost touching reality.
-
-### 2. Mode Collapse
-
-In PyTorch, "mode" means `.train()` vs. `.eval()`; in generative modeling, a **mode** is a distinct cluster or peak of probability mass (like each of the 10 MNIST digits or different handwriting styles). **Mode collapse** happens when $G$ discovers one or two outputs that exploit blind spots in the current snapshot of $D$ and maps *all* noise vectors $z$ to them, ignoring the rest of the dataset. When $D$ catches up, $G$ jumps to a different single mode and chases its tail forever. Empirically, vanilla GANs can drop up to **72%** of data modes, whereas likelihood-based VAEs penalize missing modes.
-
-### 3. Training Instability and Oscillations
-
-Because every step for $G$ warps $D$'s loss landscape and vice versa, simultaneous gradient descent–ascent does not roll down a fixed surface. Even a toy bilinear game $\min_x \max_y xy$ with unique Nash equilibrium $(0, 0)$ updates in perpendicular steps $(-y, +x)$, causing the parameters to **orbit $(0, 0)$ in closed circles** instead of ever settling.
-
-## Stabilization Toolkit
-
-Before jumping to WGAN, practitioners developed several targeted patches:
-
-| Failure Mode | Underlying Root Cause | Key Stabilization Remedies |
+| Failure Mode | Root Cause | Stabilization Remedies |
 | :--- | :--- | :--- |
-| **Vanishing Gradients** | Overly strong $D$ ($D(G(z)) \to 0$); JS divergence saturates to constant $\log 2$ on disjoint supports | Wasserstein loss (WGAN / WGAN-GP), input noise injection, spectral normalization |
-| **Mode Collapse** | $G$ exploits narrow blind spots in a static snapshot of $D$ instead of covering full data diversity | Unrolled GANs, minibatch discrimination, spectral normalization, Wasserstein loss |
-| **Oscillations & Instability** | Coupled, non-stationary minimax surfaces shifting every alternating step | Spectral normalization, input noise injection, unrolled GANs, WGAN-GP |
+| **Vanishing Gradients** | Overly strong $D$ ($p \to 0$); flat JS divergence on non-overlapping data surfaces | **Wasserstein loss (WGAN / WGAN-GP)**, **input noise injection**, **spectral normalization** |
+| **Mode Collapse** | $G$ exploits narrow blind spots in one frozen snapshot of $D$ | **Unrolled GANs**, **minibatch discrimination**, **spectral normalization**, **Wasserstein loss** |
+| **Oscillations** | Shifting two-player surface at every alternating step | **Spectral normalization**, **input noise injection**, **unrolled GANs**, **WGAN-GP** |
 
-Here is how each helper works in one line: **Unrolled GANs** differentiate $G$ through $k$ simulated future steps of $D$ so collapsing gets penalized ahead of time; **Minibatch Discrimination** adds a cross-sample similarity layer so $D$ spots duplicate-looking batches; **Input Noise Injection** adds small Gaussian noise to $D$'s inputs to blur disjoint manifolds into overlap (caveat: too much noise ruins gradient quality); and **Spectral Normalization** divides each layer matrix $W$ in $D$ by its largest singular value $\sigma_{\max}(W)$, capping its Lipschitz stretch factor at $1$.
+*Quick plain-English look at the non-WGAN helpers:*
+- **Unrolled GANs:** $G$ looks $k$ simulated steps ahead to see how $D$ would counter-attack, stopping cheap mode-collapse tricks.
+- **Minibatch Discrimination:** Adds a layer inside $D$ that compares samples *across a whole batch*, catching $G$ when all fakes look identical.
+- **Input Noise Injection:** Adds light Gaussian fuzz to images entering $D$ so real and fake surfaces overlap (too much fuzz hurts gradient quality!).
+- **Spectral Normalization:** Divides every weight matrix $W$ in $D$ by its largest stretch factor $\sigma_{\max}(W)$, capping its slope at $1$ so $D$ never overpowers $G$.
 
 ## Wasserstein GAN (WGAN) & Gradient Penalty (WGAN-GP)
 
-Once you see that JS divergence only checks *overlap* instead of *distance*, the fix feels obvious: switch to a metric that actually measures how far apart two distributions are. **Earth Mover's Distance (EMD)**, or **Wasserstein-1 distance** $W(P_r, P_g)$, measures the minimum expected cost to transport probability mass from $P_g$ to reshape it into $P_r$. On our 1D point masses $\delta_0$ and $\delta_\theta$, $W = |\theta|$ — continuous everywhere with constant slope $\pm 1$ for $\theta \neq 0$! That buys us three wins: continuous gradients even on disjoint supports, non-saturating signals far from convergence, and a **loss curve that actually correlates with sample quality**.
-
-Computing the exact optimal transport plan over all couplings is intractable in pixel space, so **Kantorovich–Rubinstein duality** flips the problem into maximizing $\mathbb{E}_{P_r}[f(x)] - \mathbb{E}_{P_g}[f(\tilde{x})]$ over all **$1$-Lipschitz** functions $f$ (meaning $|f(x_1) - f(x_2)| \le \|x_1 - x_2\|$). Without that slope cap, $f$ would just shoot to $+\infty$ on real data and $-\infty$ on fakes. Notice a crucial naming shift here: WGAN drops the final Sigmoid layer, turning the bounded probability **Discriminator** into an unbounded scalar **Critic** ($D(x) \in (-\infty, +\infty)$) that estimates $f(x)$.
-
-Early WGAN enforced $1$-Lipschitzness with **weight clipping** (clamping weights into $[-c, c]$, e.g., $[-0.01, 0.01]$), which shoved weights to the $\pm c$ boundaries, choked network capacity, and risked vanishing or exploding gradients. **WGAN-GP** solves this cleanly using the fact that an optimal $1$-Lipschitz Critic has unit gradient norm along straight lines between real samples $x$ and fake samples $\tilde{x}$:
-
+Instead of checking overlap (JS divergence), **WGAN** measures the **Earth Mover's Distance (EMD / Wasserstein-1)**—think of the minimum work needed to shovel a pile of fake dirt ($P_g$) into the exact shape of the real pile ($P_r$):
 $$
-\mathcal{L}_{\text{WGAN-GP}} = \underbrace{\mathbb{E}_{\tilde{x} \sim P_g}[D(\tilde{x})] - \mathbb{E}_{x \sim P_r}[D(x)]}_{\text{Wasserstein Critic Loss}} + \underbrace{\lambda \, \mathbb{E}_{\hat{x} \sim P_{\hat{x}}}\!\left[\left(\|\nabla_{\hat{x}} D(\hat{x})\|_2 - 1\right)^2\right]}_{\text{Gradient Penalty}}
+W(P_r, P_g) = \inf_{\gamma \in \Pi(P_r, P_g)} \mathbb{E}_{(x, y) \sim \gamma}\big[\|x - y\|\big]
+$$
+For two separated 1D spikes at $0$ and $\theta$, $W = |\theta|$! Even when they don't touch, EMD stays **continuous**, gives a steady **slope of $\pm 1$**, and its loss value meaningfully tracks visual quality as it shrinks toward $0$.
+
+Because checking every possible dirt-shoveling plan $\gamma$ is impossible in pixel space, **Kantorovich–Rubinstein duality** converts EMD into maximizing the score gap between real and fake data using a smooth **$1$-Lipschitz** function $f$ (meaning its slope never exceeds $1$: $|f(x_1) - f(x_2)| \le \|x_1 - x_2\|$, so scores cannot explode to $\pm\infty$):
+$$
+W(P_r, P_g) = \sup_{\|f\|_L \le 1} \Big(\mathbb{E}_{x \sim P_r}[f(x)] - \mathbb{E}_{\tilde{x} \sim P_g}[f(\tilde{x})]\Big)
 $$
 
-In plain English, this tells the Critic to score real images higher than fake ones while softly penalizing any deviation from a gradient norm of $1$ on random straight-line blends $\hat{x} = \epsilon x + (1 - \epsilon)\tilde{x}$ (with $\epsilon \sim \mathcal{U}(0, 1)$ and typically $\lambda = 10$). Notice the exam detail: the gradient is taken with respect to the **interpolated input $\hat{x}$**, *not* the network weights.
+> [!note] Terminology Shift: Discriminator $\to$ Critic
+> A vanilla GAN **Discriminator** ends in a Sigmoid and outputs a bounded probability in $(0, 1)$. A WGAN **Critic** **removes the Sigmoid completely** and outputs an **unbounded real-number score** in $(-\infty, +\infty)$, killing Sigmoid saturation!
+
+**How do we enforce the $1$-Lipschitz slope limit?**
+- *Old way (**Weight Clipping**):* Clamp Critic weights into $[-0.01, 0.01]$ after every step. *Problem:* Weights bunch up at the walls, crippling network capacity and causing vanishing or exploding gradients!
+- *Modern fix (**WGAN-GP** — Gradient Penalty):* Pick random straight-line blends $\hat{x} = \epsilon x + (1-\epsilon)\tilde{x}$ between real and fake images ($\epsilon \sim \mathcal{U}(0,1)$) and penalize the Critic whenever its **input-gradient** norm strays from $1$ (typically $\lambda = 10$):
+  $$
+  \mathcal{L}_{\text{WGAN-GP}} = \underbrace{\mathbb{E}_{\tilde{x} \sim P_g}[D(\tilde{x})] - \mathbb{E}_{x \sim P_r}[D(x)]}_{\text{Wasserstein Critic Loss}} + \underbrace{\lambda\,\mathbb{E}_{\hat{x}}\!\left[\left(\|\nabla_{\hat{x}} D(\hat{x})\|_2 - 1\right)^2\right]}_{\text{Gradient Penalty (w.r.t. input } \hat{x}\text{)}}
+  $$
 
 ---
 
-# 9.3 Scaling Up and Steering GANs: Four Canonical Architectures
+# 9.3 Four Famous Upgraded GAN Designs
 
-Now that we can stabilize training mathematically, a new headache shows up: early dense MLP GANs flatten images, throw away 2D spatial structure, and still only spit out random, uncontrollable samples. Four classic architectures solve scaling, control, unpaired translation, and interpretability one step at a time.
+Once training stability was understood, researchers scaled GANs to crisp images and added control:
 
-## DCGAN: Making Convolutions Stable
+1. **DCGAN (Deep Convolutional GAN):** Early flat MLPs destroyed 2D image geometry. DCGAN stabilized convolutional image generation with **four architectural rules**:
+   - Replace pooling with **strided convolutions** (learned shrinking in $D$) and **transposed convolutions** (learned growing in $G$). *(Careful: people call it "deconvolution," which is misleading—it's not a math inverse! Also, if kernel size isn't divisible by stride, uneven overlap creates **checkerboard artifacts**.)*
+   - Remove fully connected hidden layers on top of conv stacks.
+   - Apply **Batch Normalization** in both $G$ and $D$.
+   - Use **ReLU** + **Tanh** (bounding pixels to $[-1, 1]$) in $G$, and **LeakyReLU** (slope $0.2$) in $D$ to avoid dead neurons.
+   - *Classic spatial path:* $100$-dim noise $z \to$ four transposed convs ($8\times 8 \to 16\times 16 \to 32\times 32 \to 64\times 64\times 3$ RGB) in $G$; mirrored by four strided convs in $D$.
+2. **cGAN (Conditional GAN):** Vanilla DCGANs generate random classes blindly. A cGAN feeds a control label/condition $y$ into **both** $G(z \mid y)$ and $D(x \mid y)$:
+   $$
+   \min_G \max_D V(D, G) = \mathbb{E}_{x \sim p_{\text{data}}}[\log D(x \mid y)] + \mathbb{E}_{z \sim p_z}[\log(1 - D(G(z \mid y) \mid y))]
+   $$
+   *Why condition $D$ too?* If $D$ ignores $y$, $G$ can ignore $y$ and still fool $D$ with any realistic image! Conditioning both forces a **two-part audit**: looks real **AND** matches $y$. This underpins **BigGAN** and **Pix2Pix** (**paired** image-to-image translation, like aligned satellite photos $\to$ street maps).
+3. **CycleGAN (Unpaired Translation):** Paired images are often impossible to get (you can't photograph the exact same horse as a zebra!). CycleGAN learns from two **unpaired** folders $X$ and $Y$ using **two generators** ($G: X \to Y$, $F: Y \to X$) and **two discriminators** ($D_Y, D_X$). To stop $G$ from erasing the horse's pose, it adds a **cycle-consistency** round-trip check ($F(G(x)) \approx x$ and $G(F(y)) \approx y$) using sharper **$L_1$** error (instead of blurry $L_2$/MSE):
+   $$
+   \mathcal{L}_{\text{cyc}}(G, F) = \mathbb{E}_{x}\big[\|F(G(x)) - x\|_1\big] + \mathbb{E}_{y}\big[\|G(F(y)) - y\|_1\big]
+   $$
+4. **InfoGAN (Unsupervised Disentanglement):** What if you have **no labels** but still want clean control knobs (**disentangled factors** like digit tilt or stroke thickness)? InfoGAN splits input into random noise $z$ + structured code $c$, and adds a bonus for **mutual information** $I(c; G(z, c))$ (measures general linear + nonlinear dependence, unlike Pearson correlation):
+   $$
+   \min_G \max_D V_I(D, G) = V(D, G) - \lambda\, I\big(c; G(z, c)\big)
+   $$
+   Because $G$ minimizes $V_I$, the minus sign pushes $G$ to maximize $I$ so $c$ can't be ignored! Since exact $I$ is intractable, a lightweight **auxiliary network $Q$** (sharing early conv layers with $D$) tries to read $c$ back from the generated image.
 
-**Deep Convolutional GANs (DCGANs)** replaced fragile dense stacks with four enduring architectural rules:
-1. **Strided & Transposed Convolutions (No Pooling):** Use learned strided convolutions to downsample in $D$ and **transposed convolutions** to upsample in $G$. Watch the wording: people often say "deconvolution," which is a misnomer — transposed convolution is *not* an algebraic inverse, just a learnable upsampler (and if kernel size is not divisible by stride, uneven overlap causes **checkerboard artifacts**).
-2. **No Fully Connected Hidden Layers:** Keep 2D spatial hierarchies intact end to end.
-3. **Batch Normalization in Both Networks:** Stabilizes intermediate activations and gradient flow.
-4. **Standardized Activations:** **ReLU** inside $G$ with **Tanh** at the output (bounding pixels to $[-1, 1]$), and **LeakyReLU** (typically slope $0.2$) throughout $D$ to avoid dead neurons and keep backward gradients flowing to $G$.
-
-In the classic DCGAN spatial pipeline, $G$ projects a $100$-dim noise vector $z$ into a small spatial tensor and runs four transposed convolutions ($8 \times 8 \to 16 \times 16 \to 32 \times 32 \to 64 \times 64$) while halving channels to output a $64 \times 64 \times 3$ image. $D$ mirrors that path in reverse with four strided convolutions down to a single real/fake score.
-
-## cGAN: Telling the Generator *What* to Draw
-
-Unconditional DCGANs roll the dice blindly. **Conditional GANs (cGANs)** hand both networks an auxiliary condition $y$ — a class label, attribute vector, or source image — writing $G(z \mid y)$ and $D(x \mid y)$. Conditioning **$D$ alongside $G$ is mandatory**: if $D$ were blind to $y$, $G$ could ignore your requested class and still fool $D$ with any realistic image. With $y$ fused into both (concatenated with $z$ in $G$, and attached as an extra spatial channel in $D$), $D$ runs a **two-part audit**: *"Is this realistic, AND does it actually match $y$?"* This simple idea powers **BigGAN** (high-res class-conditional generation) and **Pix2Pix** (**paired** image-to-image translation, such as satellite photos to street maps).
-
-## CycleGAN: Translating Without Paired Data
-
-Pix2Pix hits a wall whenever exact pixel-aligned pairs $(x_i, y_i)$ are impossible to collect — nobody has photographs of the exact same horse standing in the exact same pose painted as a zebra. **CycleGAN** works with **unpaired** sets $X$ and $Y$ using two symmetric generators ($G: X \to Y$ and $F: Y \to X$) and two discriminators ($D_Y$ for domain $Y$, $D_X$ for domain $X$).
-
-Adversarial loss alone fails here because $G$ could turn every horse into the same single convincing zebra and throw away the pose. **Cycle consistency** closes that loophole by demanding round-trip fidelity — $F(G(x)) \approx x$ (forward) and $G(F(y)) \approx y$ (backward) — enforced with a bidirectional $L_1$ reconstruction loss:
-
-$$
-\mathcal{L}_{\text{cyc}}(G, F) = \mathbb{E}_{x \sim p_{\text{data}}(x)}\big[\|F(G(x)) - x\|_1\big] + \mathbb{E}_{y \sim p_{\text{data}}(y)}\big[\|G(F(y)) - y\|_1\big]
-$$
-
-In plain English, if you translate a horse to a zebra and back to a horse, you should get the original horse back. Using **$L_1$** instead of $L_2$ (MSE) keeps those round-trip reconstructions sharper, forcing the translators to preserve structure while swapping only style.
-
-## InfoGAN: Unsupervised Disentangled Controls
-
-What if you have *neither* labels $y$ (cGAN) *nor* separated domain folders (CycleGAN), yet you still want interpretable sliders — like digit rotation or stroke thickness? **InfoGAN** splits the Generator's input into incompressible random noise $z$ (unstructured variation) and a **structured latent code $c$** (interpretable semantic factors). To stop $G$ from ignoring $c$, it subtracts $\lambda \, I(c; G(z, c))$ from the minimax objective $V(D, G)$: since $G$ minimizes the overall objective, it tries to **maximize mutual information** between $c$ and the generated image (unlike Pearson correlation, mutual information captures *nonlinear* dependence too). Computing the exact posterior $P(c \mid x)$ is intractable, so InfoGAN attaches an **auxiliary network $Q$** — sharing early convolutional layers with $D$ — to output $Q(c \mid G(z, c))$ and maximize a tractable variational lower bound.
-
-| Architecture | Core Problem Addressed | Key Structural / Objective Innovation | Primary Use Case |
+| Architecture | Core Problem Fixed | Defining Trick | Headline Use Case |
 | :--- | :--- | :--- | :--- |
-| **DCGAN** | Unstable, dense MLP GANs | Strided/transposed convs, no FC hidden layers, BatchNorm, ReLU/Tanh ($G$) & LeakyReLU ($D$) | Stable unconditional image synthesis |
-| **cGAN** | No control over output class/content | Feeds condition $y$ into *both* $G(z \mid y)$ and $D(x \mid y)$ | Class-targeted synthesis; basis for BigGAN & Pix2Pix |
-| **CycleGAN** | Paired translation data is unavailable | Dual $(G, F)$ & $(D_X, D_Y)$ with bidirectional $L_1$ cycle consistency | Unpaired domain translation (e.g., horse $\leftrightarrow$ zebra) |
-| **InfoGAN** | Entangled, black-box latent vector $z$ | Splits input into $(z, c)$; maximizes $I(c; G(z, c))$ via shared auxiliary decoder $Q$ | Unsupervised disentangled semantic factors |
+| **DCGAN** | Unstable, bloated MLP image GANs | Strided/transposed convs, no dense hidden layers, BatchNorm, ReLU/Tanh & LeakyReLU | Sharp, scalable image generation |
+| **cGAN** | No control over what gets generated | Feeds condition $y$ into **both** $G(z \mid y)$ and $D(x \mid y)$ | Class-targeted synthesis; basis for BigGAN & Pix2Pix |
+| **CycleGAN** | No pixel-aligned paired datasets | Dual $(G, F)$ & $(D_X, D_Y)$ + bidirectional $L_1$ cycle consistency | Unpaired domain swaps (horse $\leftrightarrow$ zebra) |
+| **InfoGAN** | Tangled, black-box noise $z$ | Splits $(z, c)$ + maximizes mutual information $I(c; G(z,c))$ via helper $Q$ | Unsupervised discovery of interpretable control knobs |
 
 ---
 
-# 9.4 Restoring the Encoder: BiGAN & Module Synthesis
+# 9.4 Adding a Reverse Map: BiGAN (Bidirectional GAN)
 
-Every architecture so far still has one glaring asymmetry compared with VAEs: it only runs **forward** ($z \mapsto G(z)$). Hand a standard GAN a real photograph $x$, and it has no inverse encoder to map $x$ back to a latent code $z$ — blocking unsupervised feature extraction, latent nearest-neighbor retrieval, and editing real images.
+Every GAN above only runs **one way** ($z \to x$). You cannot take a real photo $x$ and ask for its latent code $z$—which blocks feature extraction, search, or editing real photos.
 
-## Bidirectional GANs (BiGAN)
+**BiGAN** (Bidirectional GAN) adds a third network—an **Encoder ($E$)** mapping real data $x \mapsto E(x)$—and upgrades $D$ into a **Joint Discriminator** that grades **data–latent pairs** from two paths:
+- **Encoder path (real pair):** $(x, E(x))$
+- **Generator path (fake pair):** $(G(z), z)$
 
-**BiGAN** fixes that by coordinating **three networks** without needing a single class label: a Generator $G(z)$, an **Encoder $E(x)$**, and a **Joint Discriminator $D$** that never looks at an image or latent vector alone. Instead, $D$ grades **joint data–latent pairs**: real images paired with their encoded latents $(x, E(x))$ versus generated images paired with their source seeds $(G(z), z)$.
+$$
+\min_{G, E} \max_{D} V(D, E, G) = \mathbb{E}_{x \sim p_{\text{data}}}[\log D(x, E(x))] + \mathbb{E}_{z \sim p_z}[\log(1 - D(G(z), z))]
+$$
 
-```mermaid
-flowchart LR
-    X["Real Data (x)"] --> E["Encoder E"]
-    E --> T1["Encoder Tuple: (x, E(x))"]
-    Z["Prior Noise (z)"] --> G["Generator G"]
-    G --> T2["Generator Tuple: (G(z), z)"]
-    T1 --> D["Joint Discriminator D"]
-    T2 --> D
-```
+Notice the magic: $E$ never directly sees $G(z)$, and $G$ never directly sees $E(x)$! Yet if $G(z_0) = x_0$ while $E(x_0) = z_1 \neq z_0$, the Joint Discriminator easily separates $(x_0, z_0)$ from $(x_0, z_1)$. Therefore, matching the joint distributions at Nash equilibrium forces **$E \approx G^{-1}$** (functional inverse: $E(G(z)) \approx z$ and $G(E(x)) \approx x$) almost everywhere—without any blurry pixel MSE!
 
-Even though $E$ never directly sees $G(z)$ and $G$ never directly sees $E(x)$, competing against $D$ forces the joint distributions of $(x, E(x))$ and $(G(z), z)$ to match identically. Here is the neat proof sketch: if $G(z_0) = x_0$ but $E(x_0) = z_1 \neq z_0$, then the Generator puts probability mass at $(x_0, z_0)$ while the Encoder puts it at $(x_0, z_1)$, handing $D$ an easy win. So at **Nash equilibrium**, $E$ and $G$ are forced to become **functional inverses** almost everywhere — $E(G(z)) \approx z$ and $G(E(x)) \approx x$ — with **no pixel-wise reconstruction loss**.
-
-## What BiGAN Unlocks
-
-Because BiGAN makes no domain-specific assumptions (like 2D image grids), the learned encoder $E(x)$ transfers across modalities for **classification** (competitive with self-supervised benchmarks), **retrieval**, attribute editing, and **smooth latent interpolation** between real images via $G((1 - \alpha)E(x_1) + \alpha E(x_2))$.
-
-Even cooler is **unsupervised anomaly detection**. Train BiGAN *only* on normal data, then score new inputs by round-trip reconstruction error $\|x - G(E(x))\|$. Normal samples live on the learned manifold and reconstruct cleanly (low error); out-of-distribution anomalies get snapped by $E$ to the nearest normal code and decoded into a normal lookalike, producing a **high reconstruction error**. This *Efficient GAN-Based Anomaly Detection* setup has been validated without labeled anomalies on both **MRI medical imaging** and **network intrusion detection** datasets.
-
-## The Whole GAN Evolution at a Glance
-
-| GAN Family | Limitation It Fixed | Defining Mechanism / Objective | Headline Strengths & Use Cases |
-| :--- | :--- | :--- | :--- |
-| **Vanilla GAN** | Explicit density & blurry pixel losses | Two-player minimax game with BCE loss | Foundational analysis-by-synthesis framework |
-| **WGAN / WGAN-GP** | JS saturation, vanishing grads, mode collapse | Earth Mover's Distance + $1$-Lipschitz Critic + GP ($\lambda = 10$) | Smooth gradients & reliable loss-quality curve |
-| **DCGAN** | Unstable dense MLP generation | Strided/transposed convs, no FC hidden, BatchNorm, ReLU/Tanh/LeakyReLU | Sharp, scalable convolutional synthesis |
-| **cGAN** | Random, unsteerable sampling | Condition $y$ injected into both $G$ and $D$ | Class-targeted synthesis; BigGAN & Pix2Pix base |
-| **CycleGAN** | Scarcity of paired cross-domain data | Dual $(G, F)$, $(D_X, D_Y)$ + $L_1$ cycle consistency | Unpaired translation (horse $\leftrightarrow$ zebra) |
-| **InfoGAN** | Entangled black-box latent $z$ | Split $(z, c)$ + mutual info via shared $Q$ | Unsupervised semantic factor discovery |
-| **BiGAN** | One-way generation (no encoder) | Encoder $E$ + Joint $D$ on $(x, E(x))$ vs. $(G(z), z)$ | Feature learning, retrieval, anomaly detection |
+**Two powerful real-world applications:**
+1. **Unsupervised feature learning & editing:** Because BiGAN makes no 2D-grid assumptions, $E(x)$ works across data types for downstream classification, nearest-neighbor retrieval, and smooth blending between real images via $G((1-\alpha)E(x_1) + \alpha E(x_2))$.
+2. **Unsupervised anomaly detection:** Train BiGAN *only* on normal data, then flag outliers using round-trip error $\|x - G(E(x))\|$. Normal items reconstruct accurately (**low error**); unusual anomalies get pulled onto the nearest "normal" version (**high error**). Validated on **MRI medical scans** and **network intrusion detection** with zero labeled anomalies!
 
 ---
 
-# 9.5 Lab Walkthrough: Conditional DCGAN (cDCGAN) on MNIST
+# 9.5 PyTorch Lab Snapshot: Conditional DCGAN on MNIST
 
-The Week 9 lab (`Module_9_EL_.ipynb`) combines DCGAN's convolutional blueprint with cGAN conditioning (Mirza & Osindero, 2014) on the exact same $28 \times 28$ MNIST `DataLoader` (`batch_size=128`) from Week 8's VAE lab, so you can compare VAEs and GANs head-to-head.
-
-## Pipeline & Architecture Highlights
-
-- **Matching Scale (`[-1, 1]`):** `Normalize((0.5,), (0.5,))` rescales MNIST pixels from $[0, 1]$ to $[-1, 1]$ so real images match the Generator's final `Tanh` activation range.
-- **`ConditionalGenerator`:** Embeds integer class labels with `nn.Embedding(10, 10)`, reshapes to $(B, 10, 1, 1)$, and concatenates with noise $z$ ($100$-dim) to form $(B, 110, 1, 1)$. Four `ConvTranspose2d` layers upsample $1 \to 4 \to 7 \to 14 \to 28$ (`bias=False` before `BatchNorm2d`, `ReLU` inside, `Tanh` with no BatchNorm at the end; the final two layers use $k=4, s=2, p=1$ so stride divides kernel size and avoids checkerboards).
-- **`ConditionalDiscriminator`:** Maps each label via `nn.Embedding(10, 28 * 28)` into a full $1 \times 28 \times 28$ spatial channel and stacks it onto the image to form a 2-channel input. Two strided `Conv2d` layers with `LeakyReLU(0.2)` (skipping BatchNorm on layer 1) downsample $28 \to 14 \to 7$, ending with a $7 \times 7$ conv + `Sigmoid` outputting a single probability.
-
-## Training Trickery & Observed Results
-
-Four small PyTorch details tie the lab straight back to theory:
-1. **`nn.BCELoss()` equals $-V(D, G)$:** Summing BCE on real ($t=1$) and fake ($t=0$) batches turns minimizing `lossD` into maximizing $V(D, G)$.
-2. **`.detach()` during $D$'s step:** Passing `fake_imgs.detach()` stops $D$'s gradients from updating `netG`.
-3. **Non-saturating Generator loss:** Feeding un-detached `fake_imgs` with `real_targets` ($t=1$) computes $-\log D(G(z \mid y) \mid y)$, routing gradients through `netD` while only stepping `optG`.
-4. **Calmer Adam settings:** `lr=0.0002` and `betas=(0.5, 0.999)` (lowering $\beta_1$ from $0.9$ to $0.5$) curb momentum overshoot on oscillating minimax surfaces.
-
-Over **2 CPU epochs** (`PyTorch 2.11.0+cpu`), losses stayed steady with no collapse: **Epoch 1** `Loss D = 1.1197`, `Loss G = 0.7335`; **Epoch 2** `Loss D = 1.1137`, `Loss G = 0.7527`. Compare those to the theoretical Nash equilibrium ($D = 0.5$): `Loss D` $= \log 4 \approx 1.3863$ and `Loss G` $= \log 2 \approx 0.6931$ — balanced dynamics, though more epochs (e.g., $5\text{--}10+$) are needed for crisp digits. At inference, the script switches to `netG.eval()` and `torch.no_grad()`, pins `labels` to `target_class=7` while varying $z$, and denormalizes `(fake_imgs + 1) / 2.0` back to $[0, 1]$.
-
-> [!summary] Bridge to Week 10 (Diffusion Models)
-> GANs beat VAEs on single-pass sharpness, yet adversarial minimax training stays fragile and prone to mode collapse. **Week 10 (Diffusion Models)** resolves that trade-off by dropping the two-player game entirely for a single regression objective that reverses gradual Gaussian noise corruption step by step.
+The Week 9 lab (`Module_9_EL_.ipynb`) combines DCGAN + cGAN to generate chosen $28 \times 28$ MNIST digits (e.g., `target_class=7`):
+- **Scale matching:** Real MNIST pixels are scaled to $[-1, 1]$ via `Normalize((0.5,), (0.5,))` to match the Generator's `Tanh()` output range.
+- **`ConditionalGenerator`:** Embeds class label via `nn.Embedding(10, 10)`, stacks it with $100$-dim noise $z$ into $110 \times 1 \times 1$, and upsamples through four `ConvTranspose2d` layers ($1 \to 4 \to 7 \to 14 \to 28$; final two use $k=4, s=2, p=1$ so stride divides kernel, curbing checkerboards).
+- **`ConditionalDiscriminator`:** Maps each label via `nn.Embedding(10, 784)` into a $1 \times 28 \times 28$ spatial map stacked with the image ($2$ channels), then downsamples via strided `Conv2d` + `LeakyReLU(0.2)` + `Sigmoid()`.
+- **Four crucial training tricks:**
+  1. `lossD_real + lossD_fake` with `nn.BCELoss()` equals $-V(D, G)$, so minimizing it maximizes $V$.
+  2. Call **`fake_imgs.detach()`** while updating $D$ so gradients don't leak into $G$.
+  3. Update $G$ with **`real_targets` ($1$)** on un-detached `fake_imgs`—implementing the **non-saturating** loss $-\log D(G(z \mid y) \mid y)$!
+  4. Use **Adam with `lr=0.0002`, `betas=(0.5, 0.999)`** (lowering $\beta_1$ from $0.9$ to $0.5$ prevents momentum overshoot on shifting minimax surfaces).
+- **Executed 2-epoch CPU check:** `Loss D` ($1.1197 \to 1.1137$) and `Loss G` ($0.7335 \to 0.7527$) stay healthy near theoretical Nash equilibrium ($\log 4 \approx 1.3863$, $\log 2 \approx 0.6931$). At inference, `netG.eval()` + `torch.no_grad()` + `(fake_imgs + 1)/2` generate 10 varied `7`s (more epochs needed for razor-sharp digits).
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# Quick Exam Cheat Sheet
 
-## Key Terms & Plain-English Meanings
+## Plain-English Word List
 
-| Term | Plain-English Meaning |
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Zero-Sum Game / Saddle Point** | Two-player game where $u_A + u_B = 0$; equilibrium is a max along one axis and min along the other |
-| **Nash Equilibrium** | State of zero regret where neither player improves by unilaterally changing strategy ($D(x)=0.5$, $p_g=p_{\text{data}}$) |
-| **JS Divergence ($D_{\text{JS}}$)** | Overlap-based divergence minimized by vanilla GANs; stuck at constant $\log 2$ on disjoint manifolds |
-| **Mode Collapse** | $G$ maps diverse $z$ to a few outputs exploiting $D$'s blind spots (can drop up to $72\%$ of modes) |
-| **Earth Mover's Distance (EMD)** | Wasserstein-1 minimum transport cost between $P_g$ and $P_r$; smooth gradients even on disjoint supports |
-| **Critic vs. Discriminator** | Vanilla $D$ outputs bounded Sigmoid probability $(0,1)$; WGAN Critic drops Sigmoid for unbounded score $(-\infty, +\infty)$ |
-| **$1$-Lipschitz Constraint** | Slope cap ($\lvert f(x_1) - f(x_2)\rvert \le \|x_1 - x_2\|$) keeping the WGAN Critic finite on disjoint supports |
-| **WGAN-GP ($\lambda = 10$)** | Replaces brittle weight clipping with a penalty forcing Critic gradient norm $\approx 1$ on straight-line blends $\hat{x}$ |
-| **Spectral Normalization** | Divides each weight matrix $W$ by $\sigma_{\max}(W)$ to cap a layer's Lipschitz constant at $1$ |
-| **Cycle Consistency ($L_1$)** | Round-trip rule ($F(G(x))\approx x$, $G(F(y))\approx y$) preventing content loss in unpaired CycleGAN translation |
-| **Mutual Information $I(c; G(z,c))$** | Measures linear *or nonlinear* dependence between InfoGAN code $c$ and output, maximized via shared head $Q$ |
-| **BiGAN Joint Discriminator** | Grades tuples $(x, E(x))$ vs. $(G(z), z)$, forcing $E \approx G^{-1}$ without pixel-wise reconstruction loss |
+| **Zero-Sum Game / Nash Equilibrium** | One player's gain = other's exact loss / saddle-point balance where neither player wants to move alone ($D = 0.5$). |
+| **Generator ($G$) / Discriminator ($D$)** | Forger turning noise $z$ into fakes in one pass / Detective scoring real ($1$) vs. fake ($0$) as a learned adaptive loss. |
+| **Vanishing Gradients (Perfection Trap)** | $D$ gets too accurate ($p \to 0$) and JS divergence goes flat ($\log 2$) on non-overlapping surfaces, starving $G$ of slope. |
+| **Mode Collapse** | $G$ repeats only a few safe templates that fool $D$, dropping up to $72\%$ of real data variety. |
+| **Earth Mover's Distance (WGAN)** | Minimum transport effort from fake pile $P_g$ to real pile $P_r$; stays smooth even when distributions don't touch. |
+| **Critic & $1$-Lipschitz (WGAN-GP)** | Sigmoid-free unbounded scorer whose slope is kept near $1$ via a **gradient penalty** ($\lambda = 10$) on real–fake blends $\hat{x}$. |
+| **DCGAN / Transposed Conv** | Stable conv GAN (strided/transposed convs, no dense hidden layers, BatchNorm, ReLU/Tanh & LeakyReLU); watch checkerboards! |
+| **cGAN / Pix2Pix** | Feeds condition $y$ into **both** $G$ and $D$ for two-part realism + label audit (paired image translation). |
+| **CycleGAN & Cycle Consistency** | Unpaired domain swap ($G, F, D_X, D_Y$) keeping content intact via $L_1$ round-trip check $F(G(x)) \approx x$. |
+| **InfoGAN & Auxiliary $Q$** | Unsupervised disentanglement splitting $(z, c)$ and maximizing mutual information $I(c; G(z,c))$ via shared-backbone $Q$. |
+| **BiGAN** | Adds Encoder $E$ + Joint Discriminator over $(x, E(x))$ vs. $(G(z), z)$, forcing $E \approx G^{-1}$ for features & anomaly detection. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **Why compare GANs to VAEs (and bridge to Diffusion)?** Contrast VAEs' tractable ELBO + smooth latent space + MSE blur against GANs' sharp single-pass synthesis + adaptive learned loss ($D$) + missing encoder/instability/mode collapse — and note Diffusion's single regression objective.
-2. **Explain why vanilla GANs suffer vanishing gradients.** Walk from the "Perfection Trap" ($D(G(z)) \to 0 \implies -p \approx 0$) through the non-saturating fix ($-\log D(G(z))$), then hit the deeper point: optimal $D^*$ turns minimax into $D_{\text{JS}}$, which is flat ($\log 2$) with zero derivative on disjoint high-dimensional manifolds.
-3. **Why is WGAN-GP better than vanilla GAN and original WGAN?** Explain EMD's continuous transport cost on disjoint supports → Kantorovich–Rubinstein duality yielding the unbounded $1$-Lipschitz Critic → why weight clipping clusters weights at $\pm c$ → how WGAN-GP enforces unit gradient norm on interpolated inputs $\hat{x}$ ($\lambda = 10$).
-4. **Pick the right GAN variant for a scenario.** Unstable dense image generation → **DCGAN**; class-targeted or paired translation → **cGAN** (BigGAN / Pix2Pix); unpaired domain transfer → **CycleGAN** ($L_1$ cycle consistency); unsupervised disentangled sliders → **InfoGAN** ($z, c$ + $Q$); encoding real images or anomaly detection → **BiGAN** ($\|x - G(E(x))\|$).
-5. **Trace the cDCGAN PyTorch loop.** Mention $[-1, 1]$ normalization matching `Tanh`, label embeddings fused into *both* $G$ (vector concat) and $D$ (spatial channel), `fake_imgs.detach()`, non-saturating `real_targets` for $G$, Adam `lr=0.0002` with $\beta_1 = 0.5$, and Nash equilibrium benchmark losses ($\log 4 \approx 1.3863$ for $D$, $\log 2 \approx 0.6931$ for $G$).
-
-## Common Traps to Avoid
-
-- **Conditioning only $G$ in a cGAN:** Fails completely — $D$ *must* also receive $y$, otherwise $G$ ignores the label and still fools $D$ with realistic samples from any class.
-- **Saying WGAN-GP penalizes weight gradients:** Wrong! The gradient penalty differentiates the Critic output with respect to the **interpolated input image $\hat{x}$**, *not* the network parameters.
-- **Confusing "deconvolution" with transposed convolution:** Transposed convolution is *not* an algebraic inverse — it is a learnable upsampler (and mismatched kernel/stride causes checkerboard artifacts).
-- **Mixing up overloaded terms:** Standard GAN $z$ is pure prior noise (no encoder), not VAE's inferred latent; $V(D, G)$ is game-theoretic value (not attention $V$ or RL $V(s)$); "mode" in mode collapse is a distribution peak (not `.train()`/`.eval()`).
+1. **"Explain the GAN minimax game and Nash equilibrium using game theory."** — Contrast GANs (**analysis by synthesis**, sharp details) with blurry pixel-averaging VAEs. Define zero-sum game, maximin/minimax, von Neumann's theorem (saddle point), and Nash equilibrium. Write $\min_G \max_D V(D, G)$, unpack both log terms, explain the alternating freeze-$G$/freeze-$D$ loop, and note that equilibrium gives $p_g = p_{\text{data}}$ and $D(x) = 0.5$ everywhere.
+2. **"Why do vanilla GANs fail, and how does WGAN-GP fix them?"** — Detail the 3 failure modes: **vanishing gradients** (Perfection Trap: slope $-p \to 0$ and flat JS divergence $\log 2$ on disjoint manifolds), **mode collapse** (dropping up to 72% of modes), and **oscillations** ($\min_x \max_y xy$). Show how **EMD** stays continuous ($W = |\theta|$), Kantorovich–Rubinstein duality yields an unbounded $1$-Lipschitz **Critic** (no Sigmoid!), and **WGAN-GP** replaces brittle weight clipping with an input-gradient penalty ($\lambda=10$) on interpolations $\hat{x}$.
+3. **"Compare DCGAN, cGAN, CycleGAN, and InfoGAN—what problem does each solve?"** — **DCGAN:** stabilizes conv images (4 rules + checkerboard note). **cGAN:** adds label control $y$ to *both* $G$ and $D$ (two-part audit; underpins BigGAN/Pix2Pix). **CycleGAN:** eliminates paired datasets via dual $(G, F)$, $(D_X, D_Y)$, and $L_1$ cycle consistency ($F(G(x)) \approx x$). **InfoGAN:** discovers unsupervised disentangled factors $(z, c)$ by maximizing $I(c; G(z, c))$ via auxiliary network $Q$.
+4. **"How does BiGAN learn an inverse encoder without pixel MSE, and where is it used?"** — Standard GANs only map $z \to x$. BiGAN adds $E(x)$ and trains a Joint Discriminator on $(x, E(x))$ vs. $(G(z), z)$. Matching joint distributions at Nash equilibrium forces $E \approx G^{-1}$ almost everywhere. Highlight unsupervised feature learning/interpolation and **anomaly detection** via round-trip error $\|x - G(E(x))\|$ (MRI & network intrusion).
+5. **"Explain the key PyTorch implementation details of a Conditional DCGAN on MNIST."** — Match real pixels to $[-1,1]$ for `Tanh`; concatenate label embeddings with $z$ in $G$ and reshape embeddings into a $1\times28\times28$ channel in $D$; detach `fake_imgs` when updating $D$; use `real_targets` ($1$) for $G$'s non-saturating loss; and set Adam `lr=0.0002`, $\beta_1 = 0.5$ to damp minimax oscillations.

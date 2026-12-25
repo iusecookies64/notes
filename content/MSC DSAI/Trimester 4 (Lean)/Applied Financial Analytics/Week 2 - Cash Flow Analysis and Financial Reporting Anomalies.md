@@ -1,230 +1,294 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Accrual profit tells you whether a business model creates value on paper, while physical cash flow tells you whether it can pay its bills and sustain its promises—so Week 2 audits NovaTech Ltd's record ₹810 crore profit against a ₹90 crore bank-cash drain and builds a disciplined detector for financial reporting anomalies and earnings steering.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Applied Financial Analytics/Week 2 - Cash Flow Analysis and Financial Reporting Anomalies.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** If a company reports huge profit on paper, how do we check whether real cash actually entered its bank account—and how do we catch warning signs or "dressed-up" profits?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Applied Financial Analytics/Week 2 - Cash Flow Analysis and Financial Reporting Anomalies.md>)
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: The Missing Cash Mystery
 
-Imagine walking into an exam room with a crisp scorecard from Week 1: **NovaTech Ltd** looks like a dream company in FY2025—Net Margin $10.1\%$, $ROE$ $25.3\%$, Interest Coverage $6.4\times$, and Current Ratio $1.60\times$, with only slightly elevated leverage ($D/E = 0.63$) and slower inventory turnover ($63$ days). Then someone hands you NovaTech's bank statement. Despite reporting a record **₹810 crore Net Profit**, its actual cash balance *dropped* from ₹490 crore to ₹400 crore—a **₹90 crore drain**. That single mystery drives all of Week 2: *"profits are an opinion, cash is a fact."*
+At the end of Week 1, **NovaTech Ltd** looked great on paper: 10.1% net margin, 25.3% $ROE$, safe $6.4\times$ interest coverage, and a comfortable $1.60\times$ current ratio—only slightly more debt ($D/E = 0.63$) and slower stock (63 days).
 
-The story unfolds like a forensic detective case. First, we separate **accrual profit** from **physical cash** and build the three-bucket Cash Flow Statement (`2.1`). Next, we learn exact classification rules, non-cash footnote traps, and corporate lifecycle sign patterns (`2.2`), then trace *why* NovaTech's profit and operating cash diverged by working backwards through non-cash charges and working capital (`2.3`). Once we have true operating cash flow ($CFO$), we stress-test Week 1's shiny ratios and common-size cash flows (`2.4`), ask how much cash is *genuinely free* for lenders, owners, and dividends (`2.5`), run four divergence tests to expose why working capital soaked up ₹500 crore (`2.6`), screen for deliberate earnings steering (`2.7`), and tie the whole five-year pipeline together in the Excel lab model (`2.8`).
+Then comes the shock: NovaTech reported a record **₹810 crore Net Profit** for FY2025—**yet its actual bank cash dropped by ₹90 crore** (from ₹490 crore down to ₹400 crore)!
 
----
-
-# 2.1 Why Profit and Cash Disagree: Cash Flow Statement Architecture
-
-Why can a company be profitable on paper and still go broke? Because accounting runs on two clocks. **Accrual accounting** (the Income Statement) records revenue when *earned* and expenses when *incurred*, answering an **economic question**: *is this business model viable over time?* **Cash basis accounting** (the Cash Flow Statement) records inflows and outflows *only* when physical cash hits or leaves the bank, answering a **survival question**: *can we pay staff, suppliers, and lenders today?*
-
-Revenue recognition and the matching principle create four everyday timing accounts—**Accounts Receivable** (credit sales booked before cash arrives), **Accounts Payable** (production costs in $COGS$ or overheads in $SG\&A$ booked before paying vendors), **Prepaid Expenses** (cash paid upfront for future coverage), and **Deferred Revenue** (cash collected upfront for services not yet delivered). The biggest structural wedge, though, is **depreciation and amortization ($D\&A$)**, which spreads the cost of tangible assets (depreciation) or finite-lived intangibles (amortization) across years after the cash is already spent. In FY2025, NovaTech charged ₹320 crore of non-cash $D\&A$.
-
-Crucially, the Cash Flow Statement introduces **zero new raw data**—it is a mathematical bridge built purely from the Income Statement and changes ($\Delta$) between opening and closing Balance Sheets. It sorts every rupee into three buckets: **Operating ($CFO$)** for core trading, **Investing ($CFI$)** for long-term assets ($CapEx$) and investments, and **Financing ($CFF$)** for capital providers (debt lenders, common shareholders, and preferred shareholders).
-
-$$
-\text{Net Change in Cash} = CFO + CFI + CFF
-$$
-
-In plain English, this just says the net cash entering or leaving the bank across operations, investments, and financing must equal the exact jump or drop in your balance-sheet cash balance—an accounting checksum, *not* a performance grade.
-
-## Don't Stop at the Bottom Line
-
-Applied to NovaTech FY2025, core operations generated $+₹630\text{ crore}$ ($CFO$), plant expansion absorbed $-₹460\text{ crore}$ ($CFI$), and net borrowings ($+₹250\text{ crore}$) minus dividends ($-₹510\text{ crore}$) left $-₹260\text{ crore}$ ($CFF$). Those sum to $-₹90\text{ crore}$, taking opening cash (₹490 crore) to closing cash (₹400 crore) to the exact rupee.
-
-Here is the classic trap: **never judge health by Net Change in Cash alone.** Picture a rival that *also* lost ₹90 crore of cash this year—except its $CFO$ was $-₹50\text{ crore}$, its $CapEx$ was near zero, and heavy borrowing plugged the leak. Same $-₹90\text{ crore}$ headline, totally opposite realities. Always read in strict **Three-Step Diagnostic Order**: **(1) $CFO$** (does the core engine fund itself?), **(2) $CFI$** (is the firm investing in its future or selling off furniture?), and **(3) $CFF$** (is it returning surplus cash or borrowing to survive?).
-
-> [!warning] Watch Out for Overloaded Terms
-> - **Amortization:** *Non-cash* cost allocation of intangible assets in $D\&A$, vs. *cash* principal repayment on a bank loan.
-> - **Capital:** *Working capital* (short-term operating funds), *$CapEx$* (long-term productive assets), or *total capital* (debt + preferred + equity funding).
-> - **Cash Flow:** Keep **$CFO$**, **Net Change in Cash**, **$FCFF$**, and **$FCFE$** strictly separate.
+That single puzzle explains all of Week 2: *"Profits are an opinion; cash is a fact."* Step by step, you learn how the **Cash Flow Statement** tracks real money (`2.1`–`2.2`), how to convert paper profit into real operating cash (`2.3`), how to double-check Week 1's ratios using real cash (`2.4`), how much cash is *truly free* for dividends (`2.5`), how to spot mismatches/red flags (`2.6`), how managers sometimes stretch accounting rules to make profits look prettier (`2.7`), and how to build the 5-year audit in Excel (`2.8`).
 
 ---
 
-# 2.2 Classification Rules, Non-Cash Traps, and Lifecycle Signatures
+# 2.1 Why Paper Profit and Bank Cash Don't Match
 
-Once you know the three buckets, you have to put each rupee in the right one—because a ₹200 crore outflow means completely different things depending on destination. Paying component suppliers feeds current-period profit ($CFO$); buying a 10-year assembly line expands capacity ($CFI$); repaying a loan or issuing equity alters the capital structure ($CFF$); and selling an old lathe sheds long-term capacity ($CFI$ inflow).
+They measure two different things:
+- **Accrual Basis (Income Statement):** Counts a sale when you *deliver* the product and matches costs to that same period—whether or not cash moved yet. *Question it answers:* **"Does this business model make sense over time?"**
+- **Cash Basis (Cash Flow Statement):** Counts money **only** when physical cash actually enters or leaves the bank. *Question it answers:* **"Can this company actually pay staff, suppliers, and lenders right now?"**
 
-Inside $CFI$, separate **maintenance $CapEx$** (keeping existing capacity alive) from **growth $CapEx$** (expanding future revenue). Also watch **dividends received** on external investments ($CFI$/$CFO$ policy item) versus **dividends paid** to your own shareholders ($CFF$). When a fixed asset is sold mid-life, its backward-looking **book value** (original cost minus accumulated depreciation) rarely equals its **market sale price**—creating a sneaky double-count risk. In the ₹10 crore, 5-year machine example (straight-line depreciation ₹2 crore/year, zero salvage), selling at Year 3 for ₹5 crore against a ₹4 crore book value books a $+₹1\text{ crore}$ accounting gain inside Net Profit. To reflect the true ₹5 crore cash event, $CFI$ shows the full $+₹5\text{ crore}$ sale proceeds while $CFO$ *subtracts* that $+₹1\text{ crore}$ gain.
+Four everyday timing gaps cause the mismatch:
+1. **Accounts Receivable (unpaid customer bills):** Sell ₹10 lakh of goods in January on 30-day credit → January counts ₹10 lakh profit, *zero* cash arrives until February.
+2. **Accounts Payable (unpaid supplier bills):** Receive ₹4 lakh of raw materials ($COGS$) or office services ($SG\&A$ — selling, general, and admin costs like commissions, HR, finance) in January → reduces January profit, *zero* cash leaves until you pay the invoice 30–60 days later.
+3. **Prepaid Expenses:** Pay ₹12 lakh cash upfront in January for a 12-month insurance policy → ₹12 lakh leaves the bank now, but only ₹1 lakh counts as January's cost (the other ₹11 lakh sits as a short-term asset until used).
+4. **Deferred / Unearned Revenue:** Customers pay ₹50 lakh upfront in January for a year-long software plan → cash enters now, but profit is only counted gradually as you deliver the service (until then, it sits as a short-term "we owe them service" liability).
 
-## Standard Flexibility, Invisible Deals, and Lifecycle Patterns
+And the **biggest** non-cash gap is **$D\&A$ (Depreciation and Amortization)**: spreading the cost of a big purchase across its useful life on paper (₹10 cr machine over 5 years → ₹10 cr cash left on Day 1, then ₹2 cr/year paper expense—for NovaTech FY2025, ₹320 cr of $D\&A$ lowered profit with zero cash leaving that year!). *(Quick word check: **amortization** in $D\&A$ is a **non-cash** paper spread of things like patents/software; **loan amortization** in banking means actual **cash** repayments of a loan's original amount.)*
 
-Before comparing peers, check the footnotes because **IFRS/Ind AS** and **US GAAP** allow discretion on judgment items: US GAAP keeps **interest paid** in $CFO$, while IFRS/Ind AS lets firms put it in $CFO$ or $CFF$ (and interest/dividends received in $CFO$ or $CFI$). This course standardizes one clean rule: **interest paid stays in $CFO$, dividends paid go in $CFF$, and short-term borrowings *always* go in $CFF$.**
+## The Three Buckets of Real Cash
 
-Even sneakier are **non-cash investing and financing transactions**—buying equipment via a long-term lease, paying for a plant with shares, or converting ₹100 crore of debt into equity. Zero cash moves on day one, so they vanish from $CFO$, $CFI$, and $CFF$ and live *only* in the **Notes to the Accounts**. Skip the footnotes and you miss major shifts in leverage and capacity.
+Every single line on the Cash Flow Statement comes straight from combining this year's P&L with changes in last year's and this year's Balance Sheets—no new secret data! Cash movements are sorted into **three buckets**:
 
-Zooming out, the simple $(+, -)$ sign pattern across $(CFO, CFI, CFF)$ acts like an instant corporate X-ray:
+1. **$CFO$ — Cash Flow from Operating Activities (day-to-day business):** Cash collected from customers minus cash paid to suppliers, staff, office bills, and taxes.
+2. **$CFI$ — Cash Flow from Investing Activities (long-term bets & spare cash):** Buying or selling big long-term things like factories/machines (**$CapEx$** = Capital Expenditure), plus parking spare cash in bank deposits or shares.
+3. **$CFF$ — Cash Flow from Financing Activities (money from/to backers):** Raising or repaying loans (**debt lenders**), issuing or buying back shares (**common shareholders**), and paying cash **dividends** to common or **preferred shareholders** (special investors who get fixed dividends ahead of regular owners).
 
-| Corporate Profile | $CFO$ | $CFI$ | $CFF$ | Strategic Story |
+*(Quick word checks: **"Capital"** means working capital, $CapEx$, OR total long-term funding depending on context. And **"Cash flow"** means $CFO$, Net Change in Cash, $FCFF$, OR $FCFE$—always specify which one!)*
+
+$$
+\text{Net Change in Cash} = CFO + CFI + CFF, \qquad \text{Closing Cash} = \text{Opening Cash} + \text{Net Change in Cash}
+$$
+
+**Solving NovaTech's ₹90 cr Mystery (FY2025):**
+- **$CFO$:** ₹810 cr profit + ₹320 cr non-cash $D\&A$ − ₹500 cr trapped in working capital (more unsold stock & unpaid customer bills) = **$+₹630\text{ cr}$**.
+- **$CFI$:** Buying new machines/assets ($CapEx$) = **$-₹460\text{ cr}$**.
+- **$CFF$:** Borrowed net new loans ($+₹250\text{ cr}$) − paid cash dividends ($-₹510\text{ cr}$) = **$-₹260\text{ cr}$**.
+- **Total:** $+630 - 460 - 260 = \mathbf{-₹90\text{ cr}}$. Starting cash ₹490 cr − ₹90 cr = **₹400 cr** (matches the Balance Sheet exactly!).
+
+> [!warning] Never Judge a Company by "Net Change in Cash" Alone!
+> Suppose **NovaTech** and a **Competitor** *both* lose ₹90 cr of cash this year. Same health? Total opposite!
+> - **NovaTech** earned $+₹630\text{ cr}$ from real business ($CFO$), invested $-₹460\text{ cr}$ in growth, and paid ₹510 cr dividends (borrowing ₹250 cr).
+> - **Competitor** *lost* $-₹50\text{ cr}$ in core business ($CFO$), barely invested in its future ($CFI \approx 0$), and borrowed heavily just to stay alive!
+>
+> **3-Step Reading Order:** Check **$CFO$ first** (does the core engine make cash?) → **$CFI$ second** (investing for growth or selling furniture to survive?) → **$CFF$ third** (returning spare cash or borrowing to plug holes?).
+
+---
+
+# 2.2 Sorting Transactions, Hidden Non-Cash Deals & Company Life Stages
+
+Same ₹200 cr leaving the bank means three totally different things depending on *why*: paying raw-material suppliers = **$CFO$**, buying a new assembly line = **$CFI$**, paying back a bank loan = **$CFF$**.
+
+- **Operating ($CFO$):** Day-to-day stuff affecting this year's profit (buying supplies, paying wages, customer collections).
+- **Investing ($CFI$):** Long-term machines/buildings (**maintenance $CapEx$** just replaces worn-out gear; **growth $CapEx$** expands capacity) OR parking spare cash in fixed deposits / other companies' shares. *(Note: **dividends received** on outside shares go in $CFI$; **dividends paid** to your own owners go in $CFF$.)*
+- **Financing ($CFF$):** Raising/repaying loans, issuing/buying back your own shares, paying dividends.
+
+## Watching One Machine Across All 3 Reports
+
+Buy a ₹10 cr machine in 2026 lasting 5 years with zero scrap value (**salvage value**). Using **straight-line depreciation** (equal write-off every year: $10/5 = ₹2\text{ cr/yr}$):
+- Year 1 (2026): $CFI$ shows **$-₹10\text{ cr}$** cash out; P&L shows **$-₹2\text{ cr}$** $D\&A$; Balance Sheet value drops $10 \to ₹8\text{ cr}$; $CFO$ adds back **$+₹2\text{ cr}$** (since no new cash left for $D\&A$).
+- Years 2–5: $CFI = 0$, Balance Sheet value steps down $8 \to 6 \to 4 \to 2 \to 0$, and $D\&A$ hits P&L ($-2$) and gets added back in $CFO$ ($+2$).
+- **What if you sell it after Year 3 (2028) for ₹5 cr cash?** On paper its leftover **book/carrying value** is $10 - 6 = ₹4\text{ cr}$. Selling for ₹5 cr **market price** creates a **+₹1 cr paper gain** on the P&L. To avoid counting that ₹1 cr twice, $CFI$ puts in the full real cash (**$+₹5\text{ cr}$**) and $CFO$ subtracts the paper gain (**$-₹1\text{ cr}$**). Total real cash effect = $+5\text{ cr}$!
+
+## Rules Flexibility & Invisible Non-Cash Deals
+
+Global rulebooks (**IFRS / Ind AS** used internationally and in India, vs. **US GAAP** in the US) allow a choice on a few items:
+- **Interest paid** can sit in $CFO$ (US GAAP) or $CFO/CFF$ (IFRS/Ind AS).
+- **Interest/dividends received** can sit in $CFO$ or $CFI$.
+- **Course rule used across Week 2 & Excel lab:** Keep **interest paid in $CFO$**, **dividends paid in $CFF$**, and **short-term bank loans strictly in $CFF$** *(never inside working capital!)*. Always check the footnotes before comparing rivals!
+
+**Non-cash deals:** Big moves where **zero cash moves on Day 1**—like renting a factory on a long-term lease, buying equipment by handing over company shares, or **converting a ₹100 cr loan into shares** (cuts debt without paying cash!). Because no cash moved, they **do not appear** in $CFO$, $CFI$, or $CFF$—only in the **Notes to the Accounts** (explanatory footnotes). Skipping footnotes means missing huge changes.
+
+## Reading the $(+, -)$ Pattern Like a Doctor's Chart
+
+| Company Stage | $CFO$ | $CFI$ | $CFF$ | Plain-English Story |
 | :--- | :---: | :---: | :---: | :--- |
-| **Healthy, Mature** | $+$ | $-$ (moderate) | $-$ | Core engine funds $CapEx$ and pays back lenders/owners *(NovaTech FY2025: $+630, -460, -260$)* |
-| **Young Growth** | $-$ or low (improving) | $-$ (deep) | $+$ | Heavy expansion funded by external investors/debt; fine if $CFO$ trends up |
-| **Financial Distress** | $-$ | $+$ | $+$ | Core operations burn cash; surviving by selling assets and emergency borrowing |
+| **Healthy & Mature** | $+$ | $-$ (moderate) | $-$ | Core business earns enough cash to reinvest in growth *and* pay back lenders/owners. *(NovaTech FY25: $+630, -460, -260$.)* |
+| **Young & Growing Fast** | $-$ or tiny | $-$ (big outflow) | $+$ | Building factories fast using outside loans/investor money—fine *if* $CFO$ is trending upward. |
+| **In Serious Trouble!** | $-$ | $+$ | $+$ | Core business is bleeding cash; surviving by **selling off assets ($CFI > 0$)** and **emergency borrowing ($CFF > 0$)**. |
 
 ---
 
-# 2.3 Inside $CFO$: Direct vs. Indirect Method and Working Capital Mechanics
+# 2.3 How Operating Cash Flow ($CFO$) Is Calculated
 
-Now let's crack open that ₹180 crore gap between NovaTech's ₹810 crore Net Profit and ₹630 crore $CFO$. Only two forces drive the wedge: **non-cash charges** ($D\&A$, stock-based compensation, asset impairments/write-offs, and provisions for bad debts or warranties) and **operating working capital ($\Delta WC$)**.
-
-You can compute $CFO$ via the **Direct Method** (listing raw customer cash receipts and supplier cash payments—great for treasury teams, rare in public filings) or the global standard **Indirect Method**, which starts at Net Profit and bridges backwards so the profit-vs-cash gap is painfully visible:
+There are two ways to show $CFO$ (both give the exact same final number):
+- **Direct Method:** Literally lists "cash received from customers" minus "cash paid to suppliers/staff/taxes." Rare in public reports.
+- **Indirect Method (standard worldwide):** Starts at **Net Profit ($PAT$)** and reverses the two things that separate profit from cash:
+  1. **Non-cash items:** Add back paper charges like $D\&A$, **stock-based pay** (paying staff with shares/options instead of cash), **asset write-offs/impairments** (marking broken/obsolete stock down on paper), and **provisions** (setting aside estimated future warranty/bad-debt costs before cash leaves). Subtract paper gains (like selling a machine above book value).
+  2. **Working capital changes ($\Delta WC$):** Track cash trapped or freed by short-term operating items (stock, customer bills, supplier bills, etc.).
 
 $$
-CFO = \text{Net Profit} + \text{Non-Cash Charges} - \Delta\text{Operating Current Assets} + \Delta\text{Operating Current Liabilities}
+CFO = \text{Net Profit} + \text{Non-Cash Charges (like } D\&A\text{)} - \Delta\text{Operating Current Assets} + \Delta\text{Operating Current Liabilities}
 $$
 
-In plain English, start with accounting profit, add back expenses that never left the bank (and strip out non-operating gains), then adjust for cash trapped in—or released by—day-to-day receivables, inventory, and payables.
+## Two Easy Working Capital Rules (Zero Memorizing!)
 
-## Two Mechanical Rules (Plus One Golden Exclusion)
+Think of your own wallet:
+- **Rule 1 — Short-term operating assets** (Inventory, Customer Bills, Prepaid/Other Current Assets):
+  - **Went UP ($\Delta > 0$)** → **SUBTRACT cash.** *(Bought more unsold stock or waited longer for buyers = cash trapped!)*
+  - **Went DOWN ($\Delta < 0$)** → **ADD cash.** *(Sold off stock or collected old bills = cash freed!)*
+- **Rule 2 — Short-term operating bills** (Supplier Bills/Payables, Accrued Bills, Deferred Revenue):
+  - **Went UP ($\Delta > 0$)** → **ADD cash.** *(Held off paying suppliers longer or got paid upfront by customers = cash saved in bank!)*
+  - **Went DOWN ($\Delta < 0$)** → **SUBTRACT cash.** *(Paid off bills = cash left bank!)*
 
-From the balance-sheet identity ($\text{Assets} = \text{Liabilities} + \text{Equity}$), pulling out cash gives two unbreakable working-capital rules (where $\Delta = \text{Closing} - \text{Opening}$):
+> [!warning] Don't Touch Short-Term Bank Loans!
+> Even though **short-term borrowings** (overdrafts, working-capital bank loans) sit under Current Liabilities, they are **lender financing**, NOT everyday supplier credit. **Never** put them in $CFO$—always put them in $CFF$.
 
-1. **Operating Current Assets** (inventory, receivables, prepaids): When an asset goes **UP**, cash is trapped $\implies$ **SUBTRACT** the change. (Credit sales booked profit before cash arrived; new inventory ate cash before hitting $COGS$.)
-2. **Operating Current Liabilities** (payables, accrued expenses, deferred revenue): When a liability goes **UP**, cash is conserved or prepaid $\implies$ **ADD** the change. (Unpaid vendor bills keep cash in your bank; upfront customer deposits bring cash in early.)
+**NovaTech FY2025 Step-by-Step Bridge:**
+Start ₹810 cr profit → $+320$ $D\&A$ (= 1,130) → Inventory up 260 (**$-260$**) → Customer bills up 260 (**$-260$**) → Other current assets up 30 (**$-30$**) → Supplier bills up 40 (**$+40$**) → Other current bills up 10 (**$+10$**) → *(ignore short-term loans $+90$!)* = **$₹630\text{ cr}$**. *(Net working capital soaked up ₹500 cr!)*
 
-> [!warning] Never Put Short-Term Borrowings in Working Capital
-> Overdrafts and short-term bank loans sit under Current Liabilities on the balance sheet, so students accidentally treat them like trade payables. They are **lender financing**, not operations—exclude them from $CFO$ and route them to Net Borrowings in $CFF$.
-
-In NovaTech's FY2025 bridge, Net Profit (₹810 crore) $+ D\&A$ (₹320 crore) starts us at ₹1,130 crore. Rising Inventory ($-₹260\text{ crore}$), Trade Receivables ($-₹260\text{ crore}$), and Other Current Assets ($-₹30\text{ crore}$) drain ₹550 crore, while rising Payables ($+₹40\text{ crore}$) and Other Current Liabilities ($+₹10\text{ crore}$) save ₹50 crore—leaving a **₹500 crore working-capital drain** and **$CFO = ₹630\text{ crore}$** (correctly ignoring $+₹90\text{ crore}$ in short-term borrowings).
-
-Note the review-session nuance too: if you walk backwards up the income statement from $PAT$ under the **IFRS financing-interest convention**, you add back *both* $D\&A$ and interest expense before adjusting working capital—yielding ₹310 crore $CFO$ instead of ₹260 crore under our course convention. The total bank cash change stays identical; only the bucket carrying interest shifts.
+*(Also note the "walk backwards up the P&L" shortcut from the review session: start at $PAT = ₹210$, keep taxes deducted because they're paid in cash, add back $D\&A$ $+50$, adjust working capital $-20 - 10 + 30 = 0$. If treating interest as financing [IFRS option], add back interest $+50 \implies CFO = ₹310\text{ cr}$; under the course/EL rule where interest stays in $CFO$, don't add it back $\implies CFO = ₹260\text{ cr}$.)*
 
 ---
 
-# 2.4 Cash Flow Ratios and Common-Size Analysis: Stress-Testing Accruals
+# 2.4 Cash-Based Reality Check on Week 1's Ratios
 
-₹630 crore sounds hefty—until you scale it against an ₹8,000 crore company carrying ₹2,000 crore of debt. Replacing the numerator of Week 1's accrual ratios with $CFO$ gives four scale-free tests of **earnings quality** (how reliably profits turn into repeatable operating cash), while a **common-size cash flow statement** divides every line by Revenue to show *paise per rupee of sales*.
+Swap Net Profit with **real $CFO$** in Week 1's ratios to measure **earnings quality** (how much of reported profit actually turns into repeatable bank cash):
 
-| Analytical Lens | Accrual View (Week 1) | Cash View (Week 2 — NovaTech FY2025) | What the Gap Exposes |
-| :--- | :---: | :---: | :--- |
-| **Earnings Quality** | Net Profit $= ₹810\text{ crore}$ | **Cash Conversion** ($CFO / \text{Net Profit}$) $= 0.78$ ($78\%$) | $22$ paise per rupee of profit stayed trapped in working capital |
-| **Operating Margin** | Net Margin $= 10.1\%$ | **$CFO$ Margin** ($CFO / \text{Revenue}$) $= 7.9\%$ | $2.2$ percentage points of sales locked in accruals/$\Delta WC$ |
-| **Short-Term Liquidity** | Current Ratio $= 1.60\times$ | **$CFO$ / Current Liabilities** $= 0.42$ ($42\%$) | Paper assets cover bills, yet annual $CFO$ covers under half |
-| **Debt Solvency** | Interest Coverage $= 6.4\times$ | **$CFO$ / Total Debt** $= 0.32$ ($31.5\%$) | Interest is comfortable, but principal payoff takes $3.17$ years of full $CFO$ |
+| Cash Ratio | Formula | NovaTech FY25 | What It Shows (vs. Week 1 Paper Look!) |
+| :--- | :--- | :---: | :--- |
+| **Cash Conversion Ratio** | $\dfrac{CFO}{\text{Net Profit}}$ | **0.78 (78%)** | Only **78 paise** of every ₹1 profit became real cash; 22 paise got stuck! |
+| **$CFO$ Margin** | $\dfrac{CFO}{\text{Revenue}}$ | **7.9%** | Compare with 10.1% Net Margin—**2.2% of sales** got trapped in working capital. |
+| **$CFO$ to Current Liabilities** | $\dfrac{CFO}{\text{Current Liabilities}}$ | **0.42 (42%)** | Paper Current Ratio looked comfy ($1.60\times$), yet yearly cash covers **less than half** of short-term bills! |
+| **$CFO$ to Total Debt** | $\dfrac{CFO}{\text{Total Debt}}$ | **0.32 (32%)** | Flipping it ($2,000/630 \approx \mathbf{3.17\text{ yrs}}$) shows it'd take >3 years of *all* operating cash just to pay off debt principal. |
 
-Divide NovaTech's cash statement by ₹8,000 crore revenue and the punchline jumps off the page: per ₹100 of sales, operations generate **₹7.9**, $CapEx$ eats **₹5.8**, leaving only **₹2.1** of surplus cash—yet dividends hand out **₹6.4** (over $3\times$ the surplus!), forcing **₹3.1** of net borrowing and a **₹1.1** cash-reserve draw.
+**Common-Size Cash Flow (Per ₹100 of Sales):** Divide every cash line by Revenue (₹8,000 cr). Out of every **₹100 sold**, NovaTech earned **+₹7.9** operating cash, spent **−₹5.8** on machines ($CapEx$) → leaving only **+₹2.1 spare!** Yet it handed out **−₹6.4** in dividends (>3$\times$ what was left!), forcing it to borrow **+₹3.1** and still pull **−₹1.1** from its bank balance.
 
-Watch three ratio pitfalls: positive profit never guarantees positive $CFO$ during rapid working-capital builds; one year's conversion ratio means little without a trend ($0.90 \to 0.78$ is far more worrying than a steady $0.78$); and watch for **year-end window dressing**, where holding supplier cheques from March 30 to April 2 temporarily bloats payables and $CFO$ before reversing days later.
-
----
-
-# 2.5 Free Cash Flow ($FCFF$, $FCFE$) and Dividend Sustainability
-
-Once you see NovaTech paying a ₹510 crore dividend out of ₹630 crore $CFO$, the next question hits immediately: *how much of $CFO$ is actually free to hand out?* None of it—until the business protects its future and pays its creditors. Think of operating cash flowing through **three priority valves**:
-
-```mermaid
-flowchart LR
-    CFO["Operating Cash Flow (CFO)"] --> V1["Valve 1: Reinvestment (CapEx)"]
-    V1 --> FCFF["FCFF (All Capital Providers)"]
-    FCFF --> V2["Valve 2: Debt Service (Interest & Principal)"]
-    V2 --> FCFE["FCFE (Equity Shareholders)"]
-    FCFE --> V3["Valve 3: Dividends & Buybacks"]
-```
-
-**Free Cash Flow to the Firm ($FCFF$)** exits Valve 1: cash available to *both* lenders and shareholders after operations, taxes, and reinvestment ($FCInv$ = net $CapEx$, $WCInv$ = net working-capital cash absorbed). Because it sits *before* financing flows, **$FCFF$ is independent of capital structure**—ideal for comparing firms with different debt loads and powering DCF valuations. Under our course convention (interest deducted in $CFO$):
-
-$$
-FCFF = CFO + \text{Interest}(1 - t) - FCInv
-$$
-
-In plain English, take operating cash, add back the *after-tax* interest lenders already received (because interest is tax-deductible, the government absorbs $\text{Interest} \times t$ via the **interest tax shield**), and subtract fixed-asset reinvestment. As a built-in checksum, starting from Net Profit plus non-cash charges and after-tax interest minus $FCInv$ and $WCInv$ lands on the exact same rupee—for NovaTech FY2025 (effective tax rate $t = 25\%$), both routes give **$FCFF = ₹320\text{ crore}$**.
-
-**Free Cash Flow to Equity ($FCFE$)** exits Valve 2: residual cash left strictly for common owners after $CapEx$, interest, and net debt flows:
-
-$$
-FCFE = CFO - FCInv + \text{Net Borrowings}
-$$
-
-In plain English, take operating cash left after $CapEx$ and adjust for cash raised from (or repaid to) lenders. Unlike $FCFF$, **$FCFE$ depends directly on financing policy**—borrowing temporarily lifts it (as in the review session's plant-expansion check, where ₹50 crore of new debt pushed simplified $FCFE$ to ₹130 crore above ₹100 crore $FCFF$).
-
-Now test NovaTech's dividend with the **Cash Dividend Cover Ratio** ($FCFE / \text{Dividends Paid}$). With $FCFE = 630 - 460 + 250 = ₹420\text{ crore}$ and dividends of ₹510 crore, cover is just **$0.82$** (below the $1.0$ sustainability floor). Even *after* borrowing ₹250 crore net, NovaTech fell **₹90 crore short**—explaining the exact ₹90 crore drop in bank cash! Repeating debt-funded payouts escalates leverage and cannot last.
-
-> [!note] Exam Favorite: Healthy $FCFF$ + Negative $FCFE$
-> In the review-session debt-maturity example, a firm earns $+₹20\text{ crore}$ $FCFF$ while paying off a maturing ₹50 crore loan, producing $FCFE = -₹30\text{ crore}$. That is **neither** an operational failure (positive $FCFF$ proves the engine works) **nor** automatically a capital-structure flaw—it is healthy **de-leveraging**. Moderate debt is cheaper than equity (priced via CAPM) thanks to tax-deductible interest and senior claims; debt only threatens solvency when excessive leverage blocks servicing and risks **bankruptcy** and forced **liquidation**.
+> [!warning] Three Cash Ratio Traps
+> 1. Positive profit does **not** guarantee positive $CFO$ (fast working-capital buildup can turn $CFO$ negative).
+> 2. A single year's 0.78 ratio means little alone—steady 0.78 might just be the business model, whereas falling $0.90 \to 0.78$ is a warning!
+> 3. **Window dressing:** Waiting until 2 April instead of 30 March to pay suppliers temporarily boosts year-end supplier bills and inflates $CFO$ for one photo, then reverses two days later.
 
 ---
 
-# 2.6 Divergence Tests: Turning Mismatches Into Sharp Questions
+# 2.5 Free Cash Flow ($FCFF$, $FCFE$) & Can It Afford Its Dividends?
 
-We now know *that* working capital drained ₹500 crore from NovaTech—now we ask *why*. Under steady business policies, linked lines march in lockstep: sales up $10\%$ means receivables up roughly $10\%$; $COGS$ up $10\%$ means inventory up roughly $10\%$. A **financial statement anomaly** is a structural break in that co-movement.
+Operating cash ($CFO$) is **not** spare cash to hand out! Think of **three sequential valves**:
+1. **Valve 1 — Reinvest first ($CapEx$):** Fix/grow machines and buildings so the business keeps running. What's left after Valve 1 is **$FCFF$**.
+2. **Valve 2 — Pay lenders:** Pay interest and loan repayments. What's left after Valve 2 is **$FCFE$**.
+3. **Valve 3 — Pay owners:** Dividends or buybacks come *last*.
 
-Keep the golden **Question Principle** front and center: **an isolated anomaly is a question, never a verdict.** One weird quarter could simply be pre-launch stocking or a big new distributor. What turns curiosity into a high-priority investigation is **convergence**—multiple independent tests lighting up at the same time.
+*(Both $FCFF$ and $FCFE$ are later used in Weeks 7–8 for **Discounted Cash Flow / DCF valuation**—figuring out what a whole company is worth based on its future spare cash.)*
 
-Four tests convert percentage gaps into clear day-count drifts (using a 365-day year):
+## $FCFF$ — Spare Cash for *Everyone* (Lenders + Owners)
 
-| Divergence Test | Core Logic / Formula | FY2025 NovaTech Result | Verdict |
-| :--- | :--- | :--- | :---: |
-| **1. Receivables vs. Revenue ($DSO$)** | $\frac{\text{Receivables}}{\text{Revenue}} \times 365$ | Sales $+11.1\%$ vs. Receivables $+48.1\%$; $DSO$: $27 \to 37$ days ($+10$ days) | **FLAG** |
-| **2. Inventory vs. $COGS$ (Inv. Days)** | $\frac{\text{Inventory}}{COGS} \times 365$ *(cost basis!)* | $COGS$ $+11.1\%$ vs. Inventory $+40.6\%$; Inv. Days: $50 \to 63$ days ($+13$ days) | **FLAG** |
-| **3. Cash Conversion** | $CFO / \text{Net Profit} < 1.0$ | $0.78$ (₹180 crore positive **accruals** uncollected) | **FLAG** |
-| **4. Multi-Year Persistence** | $\ge 3$-year trend separates noise from drift | $DSO$: $25 \to 27 \to 37$; Inv. Days: $48 \to 50 \to 63$ (FY23–25) | **FLAG** |
+Measured *before* loan flows, so **$FCFF$ does not change based on how much debt a company carries** (great for comparing low-debt and high-debt rivals):
 
-All four tests converge simultaneously: NovaTech is booking sales and piling up inventory far faster than cash is coming home. Notice why Inventory Days divides by **$COGS$** (not Revenue)—inventory sits on the balance sheet at cost, not selling price.
+$$
+\text{Route 1:}\quad FCFF = CFO + \text{Interest} \times (1 - t) - FCInv
+$$
+$$
+\text{Route 2:}\quad FCFF = \text{Net Profit} + \text{Non-Cash Charges} + \text{Interest} \times (1 - t) - FCInv - WCInv
+$$
+
+*(Here $t$ = effective tax rate [Tax / Profit Before Tax], $FCInv$ = fixed asset spending/$CapEx$, and $WCInv$ = cash absorbed by working capital. Why add back **after-tax** interest $\text{Interest}(1 - t)$? Because interest already lowered your tax bill! At 25% tax, ₹200 cr interest saves ₹50 cr tax, so its true net cash drag inside $CFO$ was ₹150 cr—adding back ₹150 cr reverses it cleanly without double-counting the tax saving!)*
+
+## $FCFE$ — Spare Cash Left Just for *Owners*
+
+$$
+FCFE = CFO - FCInv + \text{Net Borrowings} \qquad (\text{Net Borrowings} = \text{New Loans} - \text{Loans Repaid})
+$$
+
+Unlike $FCFF$, **$FCFE$ changes when you borrow or repay debt**: taking a new loan puts cash in owners' bucket today; paying off a maturing loan reduces it.
+
+## Checking Dividend Safety
+
+Because cutting dividends angers stock-market investors, bosses sometimes borrow cash to keep paying them (**debt-funded dividends**). Check with the **Dividend Cover Ratio**:
+
+$$
+\text{Dividend Cover Ratio} = \frac{FCFE}{\text{Dividends Paid}}
+$$
+- **$\ge 1.0$:** Fully covered by real spare cash.
+- **$< 1.0$:** Paying more than it actually generated—draining bank cash or borrowing to cover the gap (unsustainable!).
+
+**NovaTech FY2025 Verdict:**
+- After-tax interest: $200 \times (1 - 0.25) = ₹150\text{ cr}$.
+- **$FCFF$:** Route 1 = $630 + 150 - 460 = \mathbf{₹320\text{ cr}}$; Route 2 = $810 + 320 + 150 - 460 - 500 = \mathbf{₹320\text{ cr}}$ (exact match!).
+- **$FCFE$:** $630 - 460 + 250 = \mathbf{₹420\text{ cr}}$.
+- **Dividend Cover:** $420 / 510 = \mathbf{0.82}$! Even *after* borrowing ₹250 cr, spare equity cash only covered **82%** of the ₹510 cr dividend. The missing **₹90 cr** ($510 - 420$) is literally the exact ₹90 cr drop in NovaTech's bank balance!
+
+*(Two handy intuition checks from the review session: (1) Simplified plant example with ₹200 cr ops cash, ₹100 cr plant $CapEx$, ₹50 cr new loan, ₹20 cr interest → $FCFF = 100\text{ cr}$, $FCFE = 100 + 50 - 20 = 130\text{ cr}$. (2) **Healthy $FCFF = +20\text{ cr}$ with negative $FCFE = -30\text{ cr}$** when a ₹50 cr old loan matures → **NOT** a broken business! The business is healthy; it's just paying down debt—called **de-leveraging**. Moderate debt is fine because interest saves tax and lenders demand less return than owners [owners' riskier required return is priced using models like **CAPM**]; debt only threatens **bankruptcy/liquidation** if payments become too big to cover.)*
 
 ---
 
-# 2.7 Earnings Management and Red-Flag Diagnostics
+# 2.6 Spotting Red Flags: Divergence Tests
 
-When every divergence test flashes at once, analysts ask an uncomfortable follow-up: is this innocent operational friction, or active **earnings steering**? Real businesses wobble organically; beating **earnings guidance** by one exact paisa for eight straight quarters smells engineered.
+Normally, linked lines move together: if sales grow 10%, unpaid customer bills should grow roughly ~10%; if making costs ($COGS$) grow 10%, warehouse stock should grow ~10%. A **financial statement anomaly** is when two linked lines suddenly drift apart!
 
-Because accrual accounting relies on judgment calls, four real-world pressures tempt managers to nudge numbers upward: **market expectations** (missing guidance causes **valuation multiple contraction**, slashing **market capitalization**), **executive bonuses** tied to profit rather than cash, **debt covenants** (breaching ratios triggers **technical default** even if no payment is missed), and **fundraising windows** before issuing equity or debt. Those pressures sit on a three-zone spectrum: **permitted choices** (disclosed transparently), **aggressive accounting** (pushing estimates to legal limits—our main target), and **outright fraud** (illegal fabrication).
+> [!note] Golden Rule: An Anomaly Is a Question, Not Proof of Crime!
+> One weird line alone could be totally innocent (e.g., stocking up before a big product launch). **Convergence**—several tests flashing red *at the same time*—is what screams "ask tough questions right now."
 
-Analysts catch aggressive accounting with a **Two-Track mental model**: the **top track** (Reported Net Income) is malleable, while the **bottom track** ($CFO$) is grounded in bank cash. Persistent upward steering widens the gap between them via three classic tricks:
+**NovaTech's 4 Divergence Tests (FY2023–FY2025):**
+1. **Customer Bills ($DSO$) vs. Sales:** Sales grew **+11.1%**, yet unpaid customer bills jumped **+48.1%** ($540 \to 800\text{ cr}$)! Wait time ($DSO$) stretched $27 \to \mathbf{37\text{ days}}$ (+10 days). **FLAG!** *(Slower collections, easier credit, or counting sales too early?)*
+2. **Inventory vs. $COGS$:** Making costs ($COGS$) grew **+11.1%**, yet unsold stock jumped **+40.6%** ($640 \to 900\text{ cr}$)! Holding time stretched $50 \to \mathbf{63\text{ days}}$ (+13 days). **FLAG!** *(Slowing demand or old stock piling up?)*
+3. **Cash Conversion Ratio:** $CFO / \text{Net Profit} = 630/810 = \mathbf{0.78} < 1.0$ (₹180 cr of "accruals" = profit not backed by cash). **FLAG!**
+4. **Multi-Year Trend:** Across 3 years, $DSO$ crept **$25 \to 27 \to 37$** days and Inventory crept **$48 \to 50 \to 63$** days. Not a one-year fluke—it's accelerating. **FLAG!**
 
-| Classic Technique | How Profit Gets Inflated | Distinct Cash / Balance-Sheet Footprint |
+All 4 flash together → NovaTech is booking sales and piling up stock way faster than cash is arriving.
+
+---
+
+# 2.7 Earnings Management: When Profits Get "Dressed Up"
+
+Real business bounces around naturally. When a company beats its **earnings guidance** (bosses' public profit forecast) by *exactly 1 paisa* every single quarter, someone is probably nudging the numbers.
+
+**Why bosses are tempted to nudge profit:** (1) Missing forecasts scares stock investors and shrinks **valuation multiples** (e.g., stock price dropping from $25\times$ profit to $18\times$, wiping out **market cap** = share price $\times$ shares); (2) bonuses tied to paper profit, not cash; (3) **debt covenants** (safety limits in loan contracts, like $\text{Debt}/EBITDA < 3.5\times$—breaking one is a **technical default**, letting banks raise rates or demand cash back); (4) looking pretty right before raising new loans or selling new shares.
+
+**The 3-Zone Spectrum:**
+1. **Normal permitted choices** (disclosed openly in footnotes).
+2. **Aggressive accounting** *(analysts' main watch zone!)* — legally stretching guesses to always look flattering.
+3. **Outright fraud** — illegal fake sales or hiding debt.
+
+**The Two-Track Mental Model:** Imagine two railway tracks—the **top track** is bendable *Reported Net Profit*; the **bottom track** is hard-to-fake *Real Cash ($CFO$)*. Over time, aggressive accounting forces those two tracks farther and farther apart.
+
+## Three Classic Tricks (and How Cash Catches Them)
+
+| Trick | Plain-English Mechanism | Red Flag It Leaves Behind |
 | :--- | :--- | :--- |
-| **Premature Revenue / Channel Stuffing** | Booking sales early or pushing stock onto distributors with loose credit/return rights | Receivables outpace revenue; $DSO$ stretches; cash conversion drops |
-| **Capitalizing Operating Expenses** | Calling routine outlays (e.g., maintenance) 5-year fixed assets (shifts outflow from $CFO$ to $CFI$) | $CapEx > 1.5 \times D\&A$ with no credible physical expansion story |
-| **Cookie-Jar Provisioning** | Over-accruing reserves in fat years and reversing them into profit during lean years | Footnote provision balances swing inversely with core performance |
+| **1. Counting Sales Too Early** *(incl. **channel stuffing**)* | Shoving extra goods onto distributors on loose 120-day credit or easy returns just to count sales before year-end. | **Customer bills grow way faster than sales** ($DSO$ shoots up; cash conversion falls). |
+| **2. Hiding Everyday Costs as Assets** *(**capitalizing** expenses)* | Pretending a ₹100 cr repair bill is a 5-year "asset" instead of an expense today (inflates profit by ₹80 cr and hides cash outflow in $CFI$ instead of $CFO$!). | **$CapEx$ shoots above $1.5 \times D\&A$** with no real new factory being built. |
+| **3. Cookie-Jar Reserves** *(over-estimating provisions)* | Stuffing extra fake warranty/bad-debt costs into a booming year (₹60 cr vs. real ₹25 cr), then pulling that "saved cookie" back out to boost profit in a bad year. | Provision reserves in the footnotes bounce **opposite** to real business performance. |
 
-*(Don't confuse **capitalizing an expense** with **market capitalization** [equity value] or **capitalization structure** [debt-equity mix].)*
+*(Word check: **"capitalizing"** here means recording an expense as a long-term asset on the Balance Sheet—don't confuse with **market capitalization** [total stock value] or **capital structure** [debt/equity mix].)*
 
-## The Five-Point Checklist and NovaTech's Final Verdict
+## The 5-Point Checklist (Tested on NovaTech FY2025)
 
-Walking sequentially through **5 checks**—(1) 3–5 year Cash Conversion ($\ge 0.85$ benchmark), (2) Receivables vs. Revenue & $DSO$, (3) $CapEx / D\&A$ ($> 1.5\times$ check), (4) Footnote Provision swings, and (5) Recurring "one-off" exceptional items—gives NovaTech a nuanced scorecard: **WATCH** on Cash Conversion ($0.78$), **FLAG** on Receivables ($+48.1\%$ vs. $+11.1\%$), **PASS** on $CapEx / D\&A$ ($1.44\times$, matching disclosed factory expansion), **NOTES REVIEW** on provisions (must read footnotes!), and **PASS** on one-off items. Verdict: **receivable-led growth**, *not* fraud—demanding targeted questions on credit terms and footnote reserves.
+1. **Cash Conversion Trend ($\ge 0.85$ benchmark):** NovaTech = $0.78$ → **WATCH**.
+2. **Receivables vs. Sales & $DSO$:** $+48.1\%$ vs. $+11.1\%$, $DSO$ +10 days → **FLAG**.
+3. **$CapEx / D\&A$ ($>1.5\times$ test):** $460 / 320 = 1.44\times$, matching a real disclosed factory expansion → **PASS**.
+4. **Provision Movements in Footnotes:** Need to open the Notes to Accounts → **NOTES REVIEW**.
+5. **Repeated "One-Off" Charges:** None spotted → **PASS**.
 
-Putting Weeks 1 and 2 together creates the **Upgraded Five-Step Financial Analysis Method**: **(1) Compute** ratios $\to$ **(2) Trend** over years $\to$ **(3) Benchmark** peers $\to$ **(4) Synthesise** an accrual verdict $\to$ **(5) Verify in Cash**. Step 5 stopped us from giving NovaTech a blind green light. Remember: don't treat one-off dips as proof of manipulation, never skip the Notes, and never assume only struggling companies steer earnings—star performers near guidance or covenants feel intense pressure too.
+**Verdict:** No sign of outright fraud, just **receivable-led growth** needing a close look at customer credit terms, when sales are counted, and footnotes. *(Remember 3 traps: one dip isn't proof of cheating; never skip the footnotes; even healthy, successful companies face pressure to steer profits!)*
 
----
+## Upgrading Week 1's Method (Now 5 Steps!)
 
-# 2.8 The EL Lab Blueprint: Auditing FY2021–FY2025 in Excel
-
-The Week 2 Experiential Learning Lab (`AFA1_Week2_Lab_Data.xlsx`) operationalizes this entire cash audit on one vertically stacked `Financials` sheet across `FY2021`–`FY2025`: **Table 1** (Income Statement), **Table 2** (Balance Sheet), **Table 3 / Part A** (Cash Flow Statement for `FY2022`–`FY2025`, ending in an automated **Check Row** verifying $\text{Computed Closing Cash} = \text{Balance Sheet Cash}$), and **Table 4 / Part B** (dynamic $CFO$ ratios and FCF grid). `FY2022` acts as the blue worked template; later years run on live cell formulas.
-
-Because real balance sheets often omit standalone $CapEx$ or dividend lines, the lab derives three items mechanically (assuming no disposals, share issues, or buybacks):
-- **$CapEx_t$:** $(\text{NFA}_t - \text{NFA}_{t-1}) + D\&A_t$ (entered negative in $CFI$).
-- **Dividends Paid$_t$:** $\text{Equity}_{t-1} + \text{Net Profit}_t - \text{Equity}_t$ (from the retained-earnings roll-forward; entered negative in $CFF$).
-- **Net Borrowings$_t$:** $\Delta\text{Long-Term Borrowings} + \Delta\text{Short-Term Borrowings}$.
-
-Running the FY2022 baseline shows *how sharply* NovaTech drifted over four years: in FY2022, it boasted a Cash Conversion Ratio of **$1.32$**, $CFO$ Margin of **$13.7\%$**, Current-Liability coverage of **$66.6\%$**, and Debt coverage of **$54.6\%$** ($CFO = ₹792\text{ crore}$ vs. ₹600 crore profit, tying closing cash cleanly to ₹420 crore). By FY2025, those four ratios slid to **$0.78$, $7.9\%$, $42.0\%$, and $31.5\%$**—a textbook multi-year cash-conversion deterioration ready for Week 3's automated dashboards.
+`1. Compute` → `2. Trend` → `3. Benchmark` → `4. Paper Verdict` → **`5. Verify in Real Cash!`** (Step 5 cooled down Week 1's glowing verdict on NovaTech by catching cash conversion slipping to 0.78 and an unsustainable dividend.)
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# 2.8 The Week 2 Excel Lab (5-Year Audit of NovaTech)
 
-## Key Terms & Plain-English Meanings
+`AFA1_Week2_Lab_Data.xlsx` stacks four linked tables across FY2021–FY2025 (`Income Statement`, `Balance Sheet`, indirect `Cash Flow Statement` with a **Check Row** forcing Computed Cash = Balance Sheet Cash, and `Cash Ratios & FCF`). Same course rules apply (closing balances, 365 days, 25% tax, interest in $CFO$, dividends & short-term loans in $CFF$), deriving three lines directly from Balance Sheet changes:
+- **$CapEx_t = (\text{Net Fixed Assets}_t - \text{Net Fixed Assets}_{t-1}) + D\&A_t$** *(assuming no asset sales)*.
+- **Dividends Paid$_t = \text{Equity}_{t-1} + \text{Net Profit}_t - \text{Equity}_t$** *(from **retained earnings** = cumulative kept profits, assuming no new share issues/buybacks)*.
+- **Net Borrowings$_t =$ change in Long-Term + change in Short-Term Borrowings.**
 
-| Term / Acronym | Plain-English Meaning |
+**FY2022 Baseline vs. FY2025 (showing the 4-year slide!):**
+In FY2022, NovaTech had Net Profit ₹600 cr, $D\&A$ ₹232 cr, **$CFO = ₹792\text{ cr}$**, $CapEx$ ₹562 cr, Net Borrowings $+150$ cr, Dividends $-360$ cr → Cash grew $+₹20\text{ cr}$ ($400 \to 420$). Compare:
+- Cash Conversion: **1.32** (FY22) → **0.78** (FY25)
+- $CFO$ Margin: **13.7%** → **7.9%**
+- $CFO$/Current Liabilities: **66.6%** → **42.0%**
+- $CFO$/Total Debt: **54.6%** → **31.5%**
+
+*(Next up: Week 3 puts Weeks 1–2 into clean visual dashboards built from real official company filings.)*
+
+---
+
+# Quick Exam Cheat Sheet
+
+## Plain-English Word List
+
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Accrual vs. Cash Basis** | Accrual books value when *earned/incurred* (viability); Cash books physical bank movement (survival). |
-| **$CFO$ / $CFI$ / $CFF$** | Core operating cash / long-term asset & investment cash / debt & equity funding cash. |
-| **Earnings Quality** | How solidly reported profits convert into repeatable operating cash (measured via $CFO / \text{Net Profit}$). |
-| **$FCFF$ / $FCFE$** | Cash free for *all* capital providers (capital-structure neutral) vs. *equity holders* after debt flows. |
-| **Interest Tax Shield** | Tax saved because interest is deductible ($\text{Interest} \times t$), so $FCFF$ adds back $\text{Interest}(1 - t)$. |
-| **Cash Dividend Cover** | $FCFE / \text{Dividends Paid}$; below $1.0$ signals reserve- or debt-funded payouts. |
-| **De-leveraging** | Retiring debt principal; can temporarily turn $FCFE$ negative even with healthy positive $FCFF$. |
-| **Non-Cash Transaction** | Major asset/capital shift with zero day-one cash (leases, debt-to-equity swaps); hidden in footnotes. |
-| **Channel Stuffing** | Pushing excess goods onto distributors with loose credit/returns to book premature revenue. |
-| **Cookie-Jar Provisioning** | Over-reserving in strong years and reversing excess reserves in weak years to smooth profit. |
-| **Technical Default** | Breaching a loan **debt covenant** ratio even without missing a scheduled payment. |
+| **$CFO$ / $CFI$ / $CFF$** | Real cash from daily business / buying-selling long-term assets & deposits / loans, shares & dividends. |
+| **Prepaid / Deferred Revenue** | Cash paid early for future costs (asset) / cash collected early before delivering service (liability). |
+| **Maintenance vs. Growth $CapEx$** | Fixing/replacing old gear vs. expanding to grow bigger. |
+| **Carrying (Book) Value** | Original cost minus all past paper depreciation. |
+| **Non-cash transaction** | Big deal (like debt turned into shares or leasing a building) with zero Day-1 cash—hidden in footnotes! |
+| **Earnings quality** | How reliably reported paper profit turns into repeatable bank cash. |
+| **Working capital ($\Delta WC$)** | Cash soaked up (asset up / bill down) or freed (asset down / bill up) by daily operations. |
+| **$FCFF$ / $FCFE$** | Spare cash after $CapEx$ for *everyone* (debt-independent) / leftover for *owners* after loan flows. |
+| **Interest tax shield** | Tax saved because loan interest lowers taxable profit ($\text{Interest} \times t$). |
+| **De-leveraging** | Deliberately paying down debt principal (can make $FCFE$ negative even when $FCFF$ is healthy!). |
+| **Anomaly / Convergence** | Linked lines moving out of sync / multiple red flags flashing at once. |
+| **Channel stuffing / Cookie-jar** | Dumping extra stock on loose credit to fake sales / hiding extra reserves in good years to use in bad years. |
+| **Debt covenant / Technical default** | Loan contract safety limit / breaking that limit (even if payments are on time). |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **"How can a profitable company run out of cash?"** Explain accrual vs. cash timing (receivables, inventory, payables, prepaids, deferred revenue) plus non-cash charges ($D\&A$); walk through NovaTech FY2025 (₹810 crore profit, $+₹320\text{ crore}$ $D\&A$, $-₹500\text{ crore}$ $\Delta WC \to ₹630\text{ crore}$ $CFO$, $-₹460\text{ crore}$ $CapEx$, $-₹510\text{ crore}$ dividends, $+₹250\text{ crore}$ debt $\to -₹90\text{ crore}$ cash).
-2. **"Evaluate a firm's cash flow statement / compare two firms with the same cash change."** Apply the **Three-Step Diagnostic Framework** ($CFO \to CFI \to CFF$) and the **lifecycle sign table** (Mature $+,-,-$; Growth $-,-,+$; Distress $-,+,+$).
-3. **"Is the firm's dividend sustainable, or why is $FCFE$ negative while $FCFF$ is positive?"** Use the **Three-Valve Model**; contrast $FCFF$ (debt-neutral, includes $\text{Interest}(1 - t)$) with $FCFE$ (includes Net Borrowings). Test $FCFE / \text{Dividends} \ge 1.0$; explain **de-leveraging** when debt maturity drives $FCFE < 0$.
-4. **"Detect financial reporting anomalies and screen for earnings management."** State the **Question Principle + Convergence**; run the **4 Divergence Tests** ($DSO$, Inventory Days over $COGS$, Cash Conversion, 3-year trend), then apply the **Two-Track Model**, **3 Classic Techniques**, and **5-Point Checklist** (mentioning the $\ge 0.85$ conversion and $> 1.5\times$ $CapEx/D\&A$ triggers).
-5. **"Explain how Week 2 upgrades Week 1's analysis."** Quote the **Upgraded Five-Step Method** (Compute $\to$ Trend $\to$ Benchmark $\to$ Synthesise $\to$ **Verify in Cash**) and cite NovaTech's shift from "strong accrual scorecard" to "receivable-led growth with unsustainable ₹510 crore dividend."
-
-## Common Traps to Avoid
-
-- **Putting short-term borrowings in working capital:** Bank overdrafts and ST loans go in **$CFF$**, *never* $CFO$.
-- **Forgetting the gain removal on asset disposals:** Put full sale proceeds in $CFI$ and subtract the accounting gain from $CFO$ to avoid double-counting.
-- **Dividing Inventory Days by Revenue instead of $COGS$:** Inventory is carried at cost, not selling price.
-- **Ignoring footnotes & treating one anomaly as fraud:** Non-cash leases, debt swaps, and provision roll-forwards live only in the **Notes to the Accounts**—and a single ratio dip is a *question*, not a verdict.
+1. **"How can a profitable company lose cash—and is a negative net cash change always bad?"** — Explain accrual vs. cash timing (unpaid customer bills, growing stock, $D\&A$) and the three buckets ($CFO, CFI, CFF$). Show NovaTech (profit ₹810 cr, cash **−₹90 cr** because of ₹500 cr WC build, ₹460 cr $CapEx$, ₹510 cr dividends) vs. a weak rival also at −₹90 cr ($CFO = -50$, barely investing, borrowing to survive). Always check $CFO \to CFI \to CFF$ in order!
+2. **"Explain the lifecycle sign patterns $(CFO, CFI, CFF)$."** — Mature healthy: $(+, -, -)$; young fast-growing: $(-\text{/low}, -, +)$; serious distress: $(-, +, +)$ (bleeding cash from operations, selling assets and taking emergency loans to survive).
+3. **"Why is $FCFE$ different from $FCFF$, and how can $FCFF > 0$ while $FCFE < 0$?"** — Use the 3-valve priority model ($CapEx \to$ lenders $\to$ owners). $FCFF$ ignores debt structure; $FCFE$ includes new loans and repayments. A healthy firm ($FCFF = +20$) paying off a maturing ₹50 cr loan shows $FCFE = -30$—that's de-leveraging, not operational failure.
+4. **"How do you check whether a dividend is sustainable?"** — Divide $FCFE$ by Dividends Paid (**Dividend Cover Ratio**). Below $1.0$ means paying out more than real spare equity cash—NovaTech's $420 / 510 = 0.82$ forced borrowing and a ₹90 cr cash drain.
+5. **"How do analysts spot possible earnings manipulation?"** — Use the **Two-Track model** (bendable profit vs. hard-to-fake $CFO$), explain the 3 classic tricks (early sales/channel stuffing, capitalizing everyday expenses, cookie-jar reserves), and run the **5-point checklist** ($CFO/\text{NP} \ge 0.85$, receivables vs. sales, $CapEx/D\&A > 1.5\times$, footnote provisions, repeated "one-offs"). Stress that one flag is a *question*, not proof of fraud!

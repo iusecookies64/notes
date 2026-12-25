@@ -1,220 +1,218 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Financial markets are chronological, noisy, and prone to sudden storms—so forecasting requires stationary returns for the average move (`ARIMA`), dynamic risk models for clustering volatility (`GARCH`), and leak-free chronological testing (`walk-forward` + cost-aware `backtesting`).
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/AI ML Applications In Finance/Week 9 - Time Series Forecasting, Volatility Modelling (GARCH), and Backtesting.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** Why do ordinary machine-learning shortcuts break on stock prices, how do we forecast daily market **risk (volatility)** even when tomorrow's direction is hard to guess, and how do we test trading rules honestly without peeking into the future?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/AI ML Applications In Finance/Week 9 - Time Series Forecasting, Volatility Modelling (GARCH), and Backtesting.md>)
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: From Independent Borrowers to Unfolding Markets
 
-Think back to Weeks 6–8: Buy Now, Pay Later defaults, credit scorecards, and fraud detection. Those were all **cross-sectional** problems—each row was an independent borrower or transaction, so shuffling rows into train and test splits made total sense. Week 9 walks straight out of the credit department and onto the trading floor. In financial markets, observations arrive in **strict time order**, where today's price leans on yesterday's, calm weeks give way to sudden crashes, and peeking even one day into the future wrecks your entire evaluation.
-
-If you try to apply naive tabular habits here—say, fitting a regression directly on raw stock prices or running a random train-test split—your model will look brilliant on paper and blow up in live trading. Raw prices wander endlessly without a fixed mean, volatility swells in bursts rather than staying politely constant, and shuffled splits quietly leak tomorrow's crisis into today's training data.
-
-So Week 9 builds one cohesive, leak-free pipeline in four moves: first, tame wandering prices into stationary returns and forecast the average move (**9.1**); next, model the *size* of market swings and tail risk (**9.2**); then test everything honestly across time and trading costs (**9.3**); and finally, tie all three pieces together inside the Meridian Asset Management market-risk lab (**9.4**).
+In Weeks 6–8, every row in your dataset was a separate person or transaction (borrower A's loan didn't depend on borrower B's). **Week 9 enters live financial markets**, where rows are **chronological** (ordered by time)—today's stock price and market panic directly follow yesterday's. Because time flows one way, two normal data-science habits break immediately: predicting raw price levels directly, and randomly shuffling rows into train/test splits.
 
 ```mermaid
 flowchart LR
-    A["Raw Prices (Non-Stationary)"] --> B["Log Returns + ADF/KPSS (9.1)"]
-    B --> C["ARIMA Mean Model (9.1)"]
-    C --> D["GARCH(1,1) Risk & Fat Tails (9.2)"]
-    D --> E["Walk-Forward + Backtest (9.3)"]
-    E --> F["CRO Risk Lab & Leakage Audit (9.4)"]
+    A["9.1 Raw Prices -> Stationary Returns & ARIMA (Mean)"] --> B["9.2 Volatility Clustering & GARCH (Risk)"]
+    B --> C["9.3 Walk-Forward Validation & Backtesting (Costs)"]
+    C --> D["9.4 Meridian Risk Lab (95% Bands & Leakage Audit)"]
 ```
 
 ---
 
-# 9.1 Time Series Foundations, Stationarity, and ARIMA Forecasting
+# 9.1 Time Series Foundations, Stationarity, and ARIMA
 
-## Why Markets Refuse to Sit Still
+A **time series** tracks a number over regular intervals (like daily closing prices): an **equity price** (price of one share of a publicly listed company), a **stock market index** (a weighted scoreboard tracking a basket of companies, like India's **NIFTY 50** or the US **S&P 500**—an index level like $24{,}000$ is a scaled tracker, not the price of one share), or an **exchange rate** (price of one currency in another, e.g., INR per USD).
 
-Before touching a model, it helps to picture what a price chart actually represents. Common targets include an **equity price** (one share of a firm), a **stock market index** (a weighted basket tracking many firms—like India's **NIFTY 50** covering $50$ large-cap NSE companies or the US **S&P 500**, where an index level like $24{,}000$ is a scaled tracker rather than a single share's price), and an **exchange rate** (one currency priced per unit of another, e.g., INR per USD). Conceptually, any time series splits into three pieces: **trend** (long-run direction: **bullish** up, **bearish** down, or **sideways** flat), **seasonality** (repeating calendar patterns like holiday volume dips), and **noise** (unpredictable shocks and residuals).
+Every market series mixes three pieces:
+1. **Trend:** Long-term direction—**bullish** (rising), **bearish** (falling), or **sideways** (flat).
+2. **Seasonality:** Repeating calendar patterns (e.g., year-end festive sales spikes).
+3. **Noise:** Unpredictable random shocks and surprise news.
 
-Where do those wild wiggles come from? Real-time order books on exchanges like **NSE** or **NASDAQ**, where buy orders (**bids**) and sell orders (**asks**) collide among **retail investors**, **domestic institutional investors (DIIs)**, **foreign institutional investors (FIIs)**, **promoters**, and **sovereign entities**. When a big buyer wants more shares than sellers offer in a **tranche** (sliced order chunk), **clearing prices** climb; thin buying against panicked selling sends prices plunging. That ease of trading without moving the price against yourself is **liquidity**. Unlike guaranteed **fixed-income products** (bank deposits or endowment policies), equity ownership is a residual claim on uncertain profits—investors open **long** positions (profit when prices rise) or **short** positions (borrow and sell, then **cover** by buying back lower), **liquidating** into cash when fear hits after news shocks.
+**How prices actually move:** On exchanges like **NSE** or **NASDAQ**, shares are traded among **retail investors** (everyday individuals), **DIIs** (Domestic Institutional Investors—local mutual funds, insurers, pension funds), **FIIs** (Foreign Institutional Investors—overseas funds), **promoters** (founding/controlling owners), and **sovereign entities** (government funds). Buy orders (**bids**) and sell orders (**asks**) line up in an **order book**. If a seller slices a $5{,}000$-share order into a $2{,}000$-share **tranche** (smaller order chunk) while buyers want $10{,}000$ shares, excess demand pushes the **clearing price** (actual matched execution price) up from $2{,}000$ to $2{,}010\text{–}2{,}020\text{ INR}$. How cheaply and quickly a large order can trade without moving the price is called **liquidity** (high liquidity = smooth trades). Sudden news triggers panic selling (**liquidating positions**—selling into cash) or rebounds (**covering positions**—buying back shares to close a **short position**, which is a bet that prices will fall by selling borrowed shares, opposite to a **long position** where you own the share hoping it rises). Unlike guaranteed **fixed-income** products (bank fixed deposits or traditional endowment policies), stocks are uncertain and probabilistic.
 
-## Stationarity, Differencing, and Returns
+## Why Raw Prices Break Forecasting (Stationarity)
 
-Here is the first big headache: classical forecasting models assume the rules of the past still hold in the future. Formally, they need **weak (covariance) stationarity**:
-1. **Constant mean** (no long-term upward or downward trend).
-2. **Constant variance** (swings don't explode or shrink over time).
-3. **Time-invariant autocovariance** (how closely today relates to $k$ days ago depends only on lag $k$, not on the calendar date).
+Classical models assume the statistical rules of the past still hold tomorrow—called **weak stationarity**, which needs three things to stay constant over time: **(1) constant mean** (no upward/downward drift), **(2) constant variance** (steady wiggle size), and **(3) time-invariant autocovariance** (how strongly today links to $k$ days ago depends only on the gap $k$, not the calendar date).
 
-Raw stock prices fail this test miserably. Under **Efficient Market intuition**, tomorrow's price looks like a **random walk**: yesterday's price already bakes in public news, so today's change is mostly a fresh, unforecastable surprise. Because shocks pile up permanently, raw prices suffer from both a **drifting mean** *(note: financial **drift** is the directional slope of prices—not ML **concept drift** or **data drift**)* and **changing variance** across calm and turbulent eras.
+Raw stock prices **violate stationarity** because they behave like a **random walk** ($P_t = P_{t-1} + \text{drift} + \varepsilon_t$). Under **Efficient Market intuition**, today's price already reflects all public news, so tomorrow's move is mostly unpredictable fresh news ($\varepsilon_t$). Thus raw prices have a **drifting mean** (note: price *drift* = average slope, different from ML *concept drift* where model accuracy decays in production) and **changing variance** (calm months vs. sudden crashes).
 
-How do you fix a wandering price series? Stop predicting the *level* and start predicting the *change*. **First-order differencing** ($\Delta y_t = y_t - y_{t-1}$) subtracts yesterday from today; in the five-day worked example ($100, 102, 105, 103, 106\text{ INR}$), the trending prices turn into $(+2, +3, -2, +3)$, hovering around a steady center. Even better, finance normalizes currency moves into dimensionless **returns** so a $10\text{ INR}$ move on a $100\text{ INR}$ stock isn't treated the same as on a $10{,}000\text{ INR}$ stock:
+## Fixing Stationarity: Differencing, Returns & Unit-Root Tests
 
-| Return Type | Core Formula | Key Property | Where It Shines |
-| :--- | :--- | :--- | :--- |
-| **Simple Return** ($R_t$) | $(P_t - P_{t-1}) / P_{t-1}$ | **Portfolio-additive** across assets (weighted sum works exactly) | Multi-asset P&L accounting (e.g., $0.6 \times 10\% + 0.4 \times (-5\%) = +4\%$) |
-| **Log Return** ($r_t$) | $\ln(P_t / P_{t-1})$ | **Time-additive** across days & symmetric ($+0.50$ then $-0.50$ returns to $0$) | Temporal ARIMA/GARCH modelling (for small daily moves $\lesssim 1\%$, $r_t \approx R_t$) |
+To remove trend, we apply **differencing**—looking at *changes* instead of raw levels:
+- **First-order difference:** $\Delta y_t = y_t - y_{t-1}$. *(Example: closing prices $100, 102, 105, 103, 106\text{ INR}$ trend upward, whereas their differences $+2, +3, -2, +3$ bounce around a steady level!)*
+- **Second-order difference:** $\Delta^2 y_t = \Delta y_t - \Delta y_{t-1}$ (if one round isn't enough).
 
-> [!note] Why Multiply Log Returns by $100$?
-> Practitioners often model **percent log returns** ($100 \times \ln(P_t/P_{t-1})$) so daily variance sits near $O(1)$ instead of $O(10^{-5})$, preventing numerical headaches inside optimizers like Python's `arch` package.
+Because a $10\text{ INR}$ move means something huge on a $100\text{ INR}$ stock and tiny on a $10{,}000\text{ INR}$ stock, finance converts price changes into **returns**:
+- **Simple percentage return:** $R_t = \frac{P_t - P_{t-1}}{P_{t-1}}$ — **portfolio-additive across assets** (if $60\%$ is in Stock A at $+10\%$ and $40\%$ in Stock B at $-5\%$, portfolio return is exactly $0.6(10\%) + 0.4(-5\%) = +4\%$).
+- **Log return:** $r_t = \ln(P_t / P_{t-1}) = \ln(P_t) - \ln(P_{t-1})$ — **time-additive across days** (two-day log return = exact sum $r_1 + r_2$) and symmetric ($+0.50$ and $-0.50$ cancel to $0$, whereas $+50\%$ then $-50\%$ turns $100$ into $75\text{ INR}$!). *(In code, analysts multiply by $100$ for percent log returns so daily variance sits near $1$ instead of $0.00001$, preventing optimizer errors.)*
 
-Don't eyeball stationarity—test for a **unit root** (whether past shocks decay or linger forever):
-- **ADF (Augmented Dickey-Fuller):** $H_0$ = *non-stationary* (unit root exists). A small $p$-value ($< 0.05$) lets you cheer—the series is stationary. A large $p$-value (like $0.169$ on log prices) says keep differencing.
-- **KPSS:** flips the script—$H_0$ = *stationary*. Running both together catches borderline series where one test alone lacks power.
+**Formal checks for a "unit root"** (the math signature of a non-stationary random walk where $\phi = 1$ in $y_t = \phi y_{t-1} + \varepsilon_t$, so shocks never fade):
+- **ADF test (Augmented Dickey-Fuller):** $H_0$ = non-stationary (has a unit root). **Small $p < 0.05$ confirms stationarity!**
+- **KPSS test:** Flips the null—$H_0$ = stationary. Running both together catches borderline series.
 
-## $\text{ARIMA}(p, d, q)$: Forecasting the Mean
+## Forecasting Average Direction with $\text{ARIMA}(p, d, q)$
 
-Once your series is stationary, **ARIMA** (**AutoRegressive Integrated Moving Average**) models the **conditional mean** using three integer dials:
-- **$\text{AR}(p)$** looks at $p$ past realized values—positive $\phi_1$ signals short-term **momentum**, negative $\phi_1$ signals **mean reversion**.
-- **$\text{I}(d)$** counts how many rounds of differencing made the series stationary (so fitting $\text{ARIMA}(p, 0, q)$ to stationary log returns is the exact same as fitting $\text{ARIMA}(p, 1, q)$ to log prices).
-- **$\text{MA}(q)$** looks at $q$ past *forecast errors* (unforecastable surprises, or innovations), not past realized values.
+**ARIMA** (*AutoRegressive Integrated Moving Average*) forecasts the **conditional mean** (expected next value) of a series $w_t = \Delta^d y_t$ using three integer knobs:
+1. **$\text{AR}(p)$ (AutoRegressive):** Uses the past $p$ **actual values** ($w_{t-1}, \dots, w_{t-p}$). In returns, $\phi_1 > 0$ = short-term **momentum** (trends continue); $\phi_1 < 0$ = **mean reversion** (moves bounce back).
+2. **$\text{I}(d)$ (Integrated):** Number of differencing rounds to make it stationary. *(Fitting $\text{ARIMA}(p,0,q)$ on stationary log returns is mathematically identical to $\text{ARIMA}(p,1,q)$ on log prices!)*
+3. **$\text{MA}(q)$ (Moving Average):** Uses the past $q$ **forecast errors / innovations** ($\varepsilon_{t-1}, \dots, \varepsilon_{t-q}$—yesterday's unforecastable surprise).
 
-In practice, building ARIMA follows a clean four-step loop: pick $d$ using ADF/KPSS, inspect **ACF** and **PACF** plots to shortlist candidate $(p, q)$ orders, compare candidates with **AIC** (rewarding fit while penalizing bloat), and run the **Ljung-Box test** on residuals to confirm nothing predictable is left behind. In the $\text{ARIMA}(1, 1, 1)$ worked example, one difference achieves stationarity ($d=1$), lag-1 correlation in both the series and its error suggests $p=1, q=1$, and you still compare neighboring models via AIC before locking it in.
+$$
+w_t = c + \sum_{i=1}^{p} \phi_i w_{t-i} + \varepsilon_t + \sum_{j=1}^{q} \theta_j \varepsilon_{t-j}
+$$
 
-> [!warning] The Twist That Drives the Rest of Week 9
-> Always run Ljung-Box on **both raw residuals and squared residuals**. For financial returns, raw residuals often look clean (meaning ARIMA squeezed out almost all directional signal over naive baselines), yet **squared residuals fail loudly**—shouting that the *size* of tomorrow's move is still very predictable! That sets the stage for GARCH.
+**4-step practical recipe:** (1) Pick $d$ using **ADF/KPSS**; (2) spot candidate $(p,q)$ using **ACF** (correlation with lag $k$) and **PACF** (direct correlation at lag $k$ controlling for intermediate lags); (3) compare candidates using **AIC** (Akaike Information Criterion—balances fit vs. extra parameters); (4) run the **Ljung-Box test** on **both raw residuals** (any leftover mean pattern?) and **squared residuals** (any leftover volatility clustering?).
+*(Example: If $1$ differencing step passes ADF, and ACF/PACF show correlation at lag $1$ for both past values and past errors → start with **$\text{ARIMA}(1,1,1)$**, check Ljung-Box, and compare AIC against $(2,1,1)$ and $(1,1,2)$.)*
+
+> [!note] What ARIMA Misses
+> Because daily market direction is nearly unpredictable, ARIMA gives only tiny mean gains over naive guesses—and **squared residuals still fail Ljung-Box** because market risk changes over time! That brings us to **GARCH**.
 
 ---
 
-# 9.2 Volatility Clustering and GARCH Modelling
+# 9.2 Volatility Clustering, GARCH(1,1), and Classical vs. ML
 
-## Stylized Facts: Calm Seas, Storms, and Fat Tails
+In finance, **volatility** ($\sigma$) is the standard deviation of returns—the main yardstick of market risk. With roughly $252$ trading days per year, daily volatility converts to yearly volatility via the **square-root-of-time rule**:
 
-Once you realize predicting the *direction* of tomorrow's return is a coin flip wrapped in noise, a much smarter question pops up: can you predict how *violent* tomorrow will be? In finance, risk is measured as **volatility**—the standard deviation $\sigma$ of returns. Under roughly $252$ trading days per year, daily volatility scales up via $\sigma_{\text{annual}} = \sigma_{\text{daily}} \times \sqrt{252}$ (so $1.0\%$ daily volatility is about $15.9\%$ annualized).
+$$
+\sigma_{\text{annual}} = \sigma_{\text{daily}} \times \sqrt{252}
+$$
 
-Two universal quirks of real markets break boring constant-variance bell curves:
-1. **Volatility Clustering:** Big moves (up *or* down) breed more big moves; calm days breed more calm days. Raw returns show near-zero autocorrelation, while squared returns $r_t^2$ show strong positive autocorrelation across shifting **market regimes** and abrupt **structural breaks**.
-2. **Fat Tails (Leptokurtosis):** Extreme crashes happen *way* more often than a Gaussian bell curve allows (**kurtosis $> 3$**, or **excess kurtosis $> 0$**). Under a normal distribution, a $5\sigma$ daily crash happens once in $1.7\text{ million}$ trading days—yet real markets weathered $5\sigma\text{–}10\sigma$ shocks in 1987, 2008, and March 2020. That is why production models swap normal shocks for a **Student's $t$-distribution** with degrees of freedom $\nu$ (smaller $\nu$ means fatter tails; $\nu \to \infty$ returns to Gaussian).
+*(So $1.0\%$ daily volatility $\approx 15.9\%$ annual volatility!)* Over years, markets cycle through calm vs. crisis **market regimes** and occasionally suffer abrupt **structural breaks** (sudden shifts in market behavior, like COVID-19).
 
-Predicting volatility accurately isn't academic trivia—it powers three core desk functions: **position sizing & Value-at-Risk (VaR)** (halve your bet when volatility doubles; VaR marks the loss threshold exceeded only, say, $5\%$ of days), **margin and collateral** (clearing houses demand extra cash buffer when volatility spikes—distinct from corporate profit margin or SVM margin), and **derivatives/options pricing** (higher volatility boosts option values because upside grows while downside is capped at the premium). A constant-volatility model blows up exactly when you need it most: underestimating storm risk while locking up excess cash during calm skies.
+## Two Real-World Facts That Break Constant-Risk Bell Curves
 
-## $\text{GARCH}(1, 1)$: Modelling Tomorrow's Turbulence
+1. **Volatility Clustering:** Big moves (up OR down) tend to be followed by more big moves; calm days follow calm days. Raw returns $r_t$ barely correlate with yesterday, but **squared returns $r_t^2$** correlate strongly!
+2. **Fat Tails (Leptokurtosis):** Extreme crashes happen *far* more often than a normal bell curve predicts (**kurtosis $> 3$**, or **excess kurtosis $> 0$**). A normal curve says a $5\sigma$ crash happens once in $1.7$ million trading days, yet real markets saw $5\sigma\text{–}10\sigma$ crashes in 1987, 2008, and March 2020. Therefore, real GARCH models swap Gaussian shocks for a heavy-tailed **Student's $t$-distribution** (lower degrees of freedom $\nu$ = fatter tails; $\nu \to \infty$ = normal curve).
 
-**GARCH** (**Generalized AutoRegressive Conditional Heteroskedasticity**) turns volatility clustering into a beautifully compact feedback loop. Using the latest surprise $\varepsilon_{t-1}$ and yesterday's variance forecast $\sigma_{t-1}^2$:
+**Why clustering matters for risk teams:**
+- **Position sizing & VaR** (*Value-at-Risk* — the loss limit not expected to be crossed at a given confidence level, e.g., $1$-day $95\%$ VaR of $2\%$ means losses beat $2\%$ on only $5\%$ of days): desks cut position size in half when forecast volatility doubles.
+- **Margin & collateral:** Brokers and **clearing houses** (central intermediaries guaranteeing trade settlement) demand higher cash/liquid **margin** (security deposit—different from profit margin!) when volatility rises.
+- **Derivatives & options:** **Options** (contracts giving the right, not obligation, to buy/sell at a preset price) become more expensive when volatility rises because big upside payoffs get likelier while downside is capped.
+*(A constant-volatility model underestimates risk right when a crash hits and wastes capital during calm markets.)*
+
+## How $\text{GARCH}(1, 1)$ Works
+
+**GARCH** (*Generalized AutoRegressive Conditional Heteroskedasticity*) updates today's expected variance $\sigma_t^2$ using yesterday's squared surprise $\varepsilon_{t-1}^2$ and yesterday's variance $\sigma_{t-1}^2$:
 
 $$
 \sigma_t^2 = \omega + \alpha \varepsilon_{t-1}^2 + \beta \sigma_{t-1}^2
 $$
 
-In plain English, this just says: **today's variance equals a small safety floor ($\omega$), plus a slice ($\alpha$) of yesterday's squared shock, plus most ($\beta$) of yesterday's variance.** *(Watch the notation trap: unlike CAPM or hypothesis testing, here $\alpha$ and $\beta$ are strictly non-negative variance-update weights, with $\omega > 0$.)*
+with $\omega > 0$, $\alpha \ge 0$, $\beta \ge 0$, and **stationarity condition $\alpha + \beta < 1$** (standardized shock $z_t = \varepsilon_t / \sigma_t$ has mean $0$, variance $1$). *(Note: here $\alpha$ and $\beta$ are variance weights—NOT CAPM excess return/market sensitivity or hypothesis-test error!)*
 
-Each knob tells a crisp economic story:
-- **$\alpha$ (shock reaction):** Typically $0.05\text{–}0.12$ in equities—controls how sharply risk jumps right after a surprise.
-- **$\beta$ (persistence):** Typically $0.85\text{–}0.92 \gg \alpha$—carries elevated stress forward for weeks.
-- **$\alpha + \beta < 1$ (stationarity):** Typically $0.95\text{–}0.99$; keeps variance mean-reverting toward a finite long-run equilibrium $\sigma_{\text{LR}} = \sqrt{\omega / (1 - \alpha - \beta)}$. If $\alpha + \beta = 1$ (**IGARCH**) or higher, shocks never fade.
-- **Half-life ($h_{1/2}$):** Tells you how many trading days it takes for half of a volatility spike to wash away. In the worked Student-$t$ $\text{GARCH}(1, 1)$ example ($\alpha \approx 0.089$, $\beta \approx 0.872$, $\nu \approx 5.17$), persistence hits $0.961$—meaning half a shock takes **$17.4$ trading days** (over three weeks!) to decay, while low $\nu$ confirms heavy crash risk.
+- **$\omega$ (Baseline anchor):** Keeps variance positive and anchors long-run risk.
+- **$\alpha$ (Shock reaction):** How fast today's risk jumps after yesterday's surprise (typically $0.05\text{–}0.12$ in stocks).
+- **$\beta$ (Persistence):** How slowly yesterday's risk lingers (typically $0.85\text{–}0.92 \gg \alpha$).
+- **Total persistence ($\alpha + \beta < 1$):** If $\alpha + \beta \ge 1$, shocks never fade! Otherwise, two handy formulas give shock **half-life** (days for half a spike to fade) and **long-run daily volatility**:
 
-## Pairing ARIMA–GARCH and Navigating Pitfalls
+$$
+h_{1/2} = \frac{\ln(0.5)}{\ln(\alpha + \beta)}, \qquad \sigma_{\text{LR}} = \sqrt{\frac{\omega}{1 - (\alpha + \beta)}}
+$$
 
-In practice, you fit returns via **Maximum Likelihood Estimation (MLE)** (comparing Gaussian vs. Student-$t$ by AIC), and pair ARIMA and GARCH as specialists rather than rivals:
+*(Worked example: Fitting Student-$t$ $\text{GARCH}(1,1)$ via **MLE** [Maximum Likelihood Estimation] gives $\alpha = 0.089, \beta = 0.872, \nu = 5.17$. Persistence $= 0.089 + 0.872 = 0.961 < 1$; half-life $h_{1/2} = \ln(0.5)/\ln(0.961) \approx \mathbf{17.4\text{ trading days}}$ [$>3$ weeks!]; low $\nu = 5.17$ confirms fat crash tails.)*
 
-| Dimension | $\text{ARIMA}(p, d, q)$ | $\text{GARCH}(1, 1)$ |
+| Dimension | ARIMA ($p, d, q$) | GARCH ($1, 1$) |
 | :--- | :--- | :--- |
-| **Predicts** | Conditional **mean** ($\mu_t$) | Conditional **variance/volatility** ($\sigma_t^2, \sigma_t$) |
-| **Signal Used** | Autocorrelation in raw returns | Autocorrelation in squared/absolute returns |
-| **Direction?** | Yes (sign + expected size) | **Magnitude only**—never a buy/sell signal |
-| **Finance Role** | Expected return / macro trends | Risk limits, VaR, margin, vol targeting, options |
+| **Forecasts** | Conditional **mean** (direction / level) | Conditional **variance / volatility** (risk size) |
+| **Signal Used** | Autocorrelation in raw returns | Autocorrelation in squared returns (clustering) |
+| **Trading Role** | Expected return / macro trend | Risk sizing, VaR, margining, options (**NOT** buy/sell direction!) |
 
-Three real-world pitfalls can bite GARCH: **structural breaks** (crisis regimes can make pre-break parameters stale), **outlier sensitivity** (squaring a bad exchange print blows up $\sigma_t^2$, so clean your data first), and mistaking an **in-sample MLE fit** for honest out-of-sample calibration.
+> [!warning] Three GARCH Pitfalls
+> 1. **Structural breaks:** Assumes fixed $(\omega, \alpha, \beta)$—sudden crises or rule overhauls can break pre-crisis parameters.
+> 2. **Outliers:** Squaring a corrupted exchange price glitch explodes $\sigma_t^2$—clean data first!
+> 3. **In-sample fit $\neq$ out-of-sample safety:** Good historical MLE fit can still fail in a brand-new regime.
 
-## Classical Models vs. Machine Learning
+## Classical Models vs. Machine Learning in Finance
 
-Should you throw GBDTs or neural nets at everything? Empirical benchmarks say *it depends on the shape of the problem*. **Hansen & Lunde** tested $330$ volatility models and found complex specs rarely beat plain $\text{GARCH}(1, 1)$ on univariate asset returns—extra flexibility just fits noise. By contrast, **Gu, Kelly, & Xiu** showed ML shines across huge cross-sectional panels (thousands of stocks, $100+$ firm characteristics, multi-decade histories) rich in nonlinear interactions.
+Two landmark studies draw a clear boundary:
+- **Hansen & Lunde:** Tested $330$ complex volatility models on single-asset returns—almost none beat plain **$\text{GARCH}(1,1)$** out-of-sample (extra complexity just overfits noise).
+- **Gu, Kelly, & Xiu:** Across thousands of stocks with $100+$ company features over decades, **ML** (gradient-boosted trees, neural nets) beat linear models by capturing **nonlinear feature interactions**.
 
-| Best Fit | Conditions | Worked Case-Study Examples |
-| :--- | :--- | :--- |
-| **Classical (ARIMA / GARCH)** | Small-to-moderate univariate samples, weak signal-to-noise, low/medium frequency, regulated explainability | **Nifty 50** daily vol ($5$ yrs $\approx 1{,}250$ obs); **SBI** $5$-min univariate vol ($10$ yrs); small bank **quarterly deposit growth** ($15$ yrs $= 60$ obs) |
-| **Machine Learning (GBDT / NN)** | Large cross-sections, dozens-to-hundreds of features, nonlinear interactions, sustained MLOps capacity | Next-month returns for **$3{,}000$ stocks** with **$100+$ features** over $20$ years |
+| Choose **Classical (ARIMA / GARCH)** When... | Choose **Machine Learning (GBDT / Neural Nets)** When... |
+| :--- | :--- |
+| Small-to-moderate **single-series** history (daily/quarterly) | Massive panels (thousands of stocks) or millisecond **HFT** (high-frequency trading) order books |
+| Few predictors, weak signal-to-noise | Dozens/hundreds of features with nonlinear interactions |
+| Regulators & **risk committees** demand high **explainability** | Team can sustain heavy tuning, drift checks, and re-validation |
 
-Even when ML squeaks ahead, replacing a live classical model takes months with **SMEs** and **risk committees** because you must verify six things: **explainability**, **statistical/economic significance of the gain**, **stability across regimes**, a **strict leakage audit**, **net-of-cost P&L / risk impact**, and **operational maintainability** (regulatory **model-risk maintenance**).
+*(Quick 4-case exam guide: **Nifty 50 5-yr daily vol** → GARCH; **3,000 stocks $\times$ 100+ features over 20 yrs** → ML; **SBI 5-min intraday vol** → Classical GARCH/HF volatility baseline; **Small bank 15-yr quarterly deposits** [only 60 rows!] → Classical ARIMA.)*
+
+Before replacing a working classical model with ML in production, **SMEs** (subject matter experts) and **risk committees** verify **6 gates**: **(1) Explainability**, **(2) Significant statistical/economic gain**, **(3) Stability across regimes**, **(4) Strict leakage audit**, **(5) Real net P&L** (*Profit and Loss*) or risk gain after costs, and **(6) Operational maintainability** (periodic **model-risk maintenance**).
 
 ---
 
-# 9.3 Walk-Forward Validation and Forecast-Driven Backtesting
+# 9.3 Walk-Forward Validation and Backtesting
 
-## No Peeking: Look-Ahead Bias and Walk-Forward Validation
+Shuffling a time series into random train/test splits (putting March and July in `train` and April in `test`) lets the model peek at July's market regime to predict April—causing **look-ahead bias (temporal data leakage)**. Centered rolling averages (using $t+1, t+2$) do the same.
 
-Once you build a nice ARIMA–GARCH or ML model, you face the classic time-series trap: **random train-test splitting**. If you shuffle a year of daily returns, March and July land in `train` while April sits in `test`, letting the model absorb future volatility regimes before predicting April. That is **look-ahead bias (temporal data leakage)**—and building centered rolling averages does the exact same thing. It extends the anti-leakage mindset of Weeks 6–7 straight into time.
+**Walk-forward validation** enforces strict time order:
+1. Train on past window $[1, T_0]$ (e.g., Year 1 = days $1\text{–}365$).
+2. Forecast the immediately following unseen block ($T_0+1$ or block $[T_0+1, T_0+k]$).
+3. Slide forward by step $k$, add realized outcomes, refit, and repeat across all remaining years.
+*(Trade-offs: larger initial window $T_0$ stabilizes estimates but leaves fewer test steps; refit cadence $k$—e.g., every $20$ days instead of daily—saves compute and should **match your live production retraining schedule**.)*
 
-The cure is **walk-forward validation**: train strictly on historical data $[1, T_0]$, forecast the next unseen day or block, roll forward to fold realized outcomes into history, refit, and repeat—aggregating errors *only* over unseen out-of-sample steps. In the $5$-year daily example, you start by training on Year $1$ to predict Day $366$, then Days $1\text{–}366$ for Day $367$, and so on. It is compute-heavy, yet it mirrors live production honestly. Two knobs shape the trade-off:
-- **Initial window size ($T_0$):** Larger gives steadier parameter estimates, smaller leaves more out-of-sample test steps.
-- **Refit cadence ($k$):** Daily refitting ($k=1$) is granular but slow; block refitting (e.g., every $k=20$ trading days while recursively updating daily forecasts inside each block) saves compute and should **match your real production retraining schedule**.
+## Backtesting: From Forecasts to Real Money
 
-## Backtesting: When Forecasts Meet Real Money
+**Backtesting** simulates actual trades/risk rules driven by walk-forward forecasts and measures real profit and risk *after* trading costs. Never judge by raw total return alone—it hides **leverage** (borrowing to double exposure, which doubles both gains and crashes!). Use four standard metrics:
 
-Great RMSE or variance accuracy still doesn't guarantee a safe or profitable strategy. **Backtesting** wraps your walk-forward forecasts inside simulated trading, allocation, or risk-control decisions—and grades them net of real-world friction. Never judge by total cumulative return alone, because cranking up **leverage** (e.g., $2.0\times$ borrowed exposure) doubles both wins and crashes. Use four risk-adjusted metrics instead:
-
-1. **Sharpe Ratio ($\text{SR}$):**
+1. **Annualized Sharpe Ratio ($\text{SR}$):** Average **excess return** (above the **risk-free rate**, like government Treasury bills; often $\approx 0$ in short daily tests) per unit of volatility:
    $$
    \text{SR} = \frac{\bar{r}^{\text{strat}}}{\sigma_{r^{\text{strat}}}} \times \sqrt{252}
    $$
-   In plain English, this measures **annualized excess return** (return above the **risk-free rate**, approximated as $0$ in short-horizon daily comparisons) **per unit of annualized volatility**.
-2. **Sharpe Uncertainty ($\text{SE}(\widehat{\text{SR}})$):** Short backtests lie! Over $T_{\text{years}} = 2$ years with $\widehat{\text{SR}} = 0.5$, the standard error is $\approx 0.75$ (a rough $95\%$ confidence interval of $[-1.0, +2.0]$). Cutting that uncertainty in half requires **$4\times$ as many years** of data.
-3. **Maximum Drawdown (MDD):** The worst peak-to-trough percentage drop before recovery *(distinct from drawing down a loan)*—e.g., $100 \to 120 \to 96\text{ INR}$ is a $20\%$ drawdown.
-4. **Average Daily Turnover:** The average fraction of portfolio weight traded each day ($\frac{1}{T}\sum |w_t - w_{t-1}|$), which directly drives your fee bill.
+2. **Sharpe Standard Error (Uncertainty):** Over $T_{\text{years}}$ years:
+   $$
+   \text{SE}(\widehat{\text{SR}}) \approx \sqrt{\frac{1 + 0.5\,\widehat{\text{SR}}^2}{T_{\text{years}}}}
+   $$
+   *(Halving uncertainty needs $4\times$ more years! Over $2$ years, $\widehat{\text{SR}} = 0.5$ has $\text{SE} \approx 0.75$ → $95\%$ CI $[-1.0, +2.0]$: short backtests rarely prove real skill!)*
+3. **Maximum Drawdown (MDD):** Worst percentage drop from a peak to a later trough before recovering (e.g., $100 \to 120 \to 96\text{ INR}$ is a $20\%$ drawdown).
+4. **Average Daily Turnover:** $\frac{1}{T}\sum_{t=1}^{T}|w_t - w_{t-1}|$ — fraction of portfolio traded daily (drives costs!).
 
-## Execution Frictions, Pitfalls, and Healthy Skepticism
+**Real trading frictions** (measured in **basis points [bps]**, where $1\text{ bp} = 0.01\%$ and $10\text{ bps} = 0.10\%$): **bid-ask spread** (gap between buyer and seller prices), **brokerage commissions** (broker/exchange fees), **slippage** (worse fill price than expected), and **market impact** (your own large order pushing the price against you).
 
-Every trade pays real friction measured in **basis points** ($1\text{ bp} = 0.01\%$, so $10\text{ bps} = 0.10\%$): the **bid-ask spread** (crossing the order book), **brokerage commissions**, **slippage** (worse fill price than theoretical), and **market impact** (your own order pushing the price away). Three classic pitfalls ruin backtests:
-
-> [!warning] Three Backtest Killers
-> 1. **Ignoring Transaction Costs:** High-turnover strategies look magical until $10\text{ bps}$ per trade eats the profits alive.
-> 2. **Survivorship Bias:** Testing only on *today's* NIFTY 50 members erases delisted or failed firms and inflates returns.
-> 3. **Overfitting / Data Snooping:** Trying dozens of rules on one historical sample and crowning the winner fits pure noise.
-
-Treat even a gorgeous backtest as *provisional evidence*, never proof. Before risking real capital, test across **multiple regimes and markets**, scrutinize suspiciously smooth equity curves for hidden leakage, and run live **paper trading** or a small **limited pilot** to check actual fills, latency, and costs.
+> [!warning] Three Classic Backtesting Traps (and Safeguards)
+> 1. **Ignoring transaction costs:** High-turnover strategies look profitable on paper and lose money after $10\text{ bps}$ per trade.
+> 2. **Survivorship bias:** Testing only today's surviving index members (e.g., current NIFTY 50) while ignoring failed/delisted companies inflates returns.
+> 3. **Overfitting / Data snooping:** Testing hundreds of tweaks on one history memorizes noise.
+>
+> **Safeguards:** Treat great backtests skeptically—test across **multiple regimes/markets**, audit too-smooth curves for leaks, and run live **paper trading** (real-time signals with fake money) or a tiny pilot first!
 
 ---
 
-# 9.4 Experiential Learning: Meridian Asset Management Lab
+# 9.4 Meridian Asset Management Lab: Interval Honesty & Leakage Audit
 
-## The Setup and Leak-Free Utilities
+In `Week9_ELC_Starter.ipynb`, you serve the **CRO** (*Chief Risk Officer*) of **Meridian Asset Management** on an **equity index fund** ($1{,}500$ synthetic daily closing prices in `index_prices.csv`; chronological split at `2024-11-01`; $1$-day-ahead forecasts refit every $20$ days).
 
-Section 9.4 puts every piece to work as a market-risk quant at **Meridian Asset Management**, reporting to the **Chief Risk Officer (CRO)** on a passive **equity index fund**. The lab uses `index_prices.csv`—$1{,}500$ daily *synthetic* closing levels engineered with trend, fat tails, volatility clustering, a weak mean signal, and an embedded crisis (so findings prove *methodology*, not live-market alpha). Returns are daily percent log returns split strictly at `2024-11-01`, forecasted $1$ day ahead with `refit_every=20`.
-
-Four starter utilities enforce honesty:
-- **`walk_forward_arima` & `walk_forward_garch`:** Fit parameters strictly before each $20$-day block $[b_0, b_1)$, freeze them during the block, and produce strictly causal recursive one-step-ahead forecasts inside it.
-- **`z_standardized_t`:** Computes the two-sided Student-$t$ multiplier, rescaling by $\sqrt{(\nu - 2)/\nu}$ so the distribution has unit variance matching $\hat{\sigma}_t$ (approaching $1.96$ as $\nu \to \infty$).
-- **`qlike` (Quasi-Likelihood Variance Loss):**
+- **Step 1–3 (Structure, ARIMA, GARCH):** Log prices fail ADF ($p \approx 0.169$); daily percent log returns pass ($p \approx 0$), showing **fat tails** (excess kurtosis $\approx 4.56$) and **clustering** (lag-1 $r_t^2$ ACF $\approx 0.15$). Walk-forward ARIMA barely beats naive zero/expanding-mean baselines, and squared residuals still fail Ljung-Box. Student-$t$ $\text{GARCH}(1,1)$ beats Gaussian on AIC ($\alpha \approx 0.089, \beta \approx 0.872, \nu \approx 5.17$, half-life $\approx 17.4$ days).
+- **Step 4–6 ($95\%$ Interval Honesty, Structural Break & CRO Note):** We compare constant expanding volatility ($\hat{\mu}_t \pm 1.96\hat{\sigma}$) against Student-$t$ GARCH ($\hat{\mu}_t \pm z_{0.95,\nu_t}\hat{\sigma}_{\text{GARCH}}$, where `z_standardized_t` rescales Student-$t$ by $\sqrt{(\nu-2)/\nu}$ to unit variance). Variance accuracy is judged by **QLIKE** (lower is better):
   $$
   \text{QLIKE} = \frac{1}{N}\sum_{t=1}^{N}\left(\ln v_t + \frac{y_t^2}{v_t}\right)
   $$
-  In plain English, lower is better—and because crashes blow up the $y_t^2 / v_t$ ratio while cautious over-estimates grow only logarithmically ($\ln v_t$), **QLIKE punishes *underestimating* risk far harder than overestimating it**.
-
-## The Nine-Step Story: What the Data Actually Showed
-
-Follow the lab's arc as each step answers the CRO's question and raises the next:
-
-- **Steps 1–2 (Diagnose & Mean Model):** `adfuller` confirms raw log prices fail stationarity ($p \approx 0.169$ on the first $1{,}000$ observations), while returns pass cleanly ($p \approx 0$). Excess kurtosis hits $\approx 4.56$ and lag-$1$ squared-return autocorrelation hits $\approx 0.15$—screaming fat tails and clustering. An AIC-selected $\text{ARIMA}(p, 0, q)$ grid search leaves raw residuals looking respectable on lag-$10$ Ljung-Box, yet **squared residuals stay strongly autocorrelated**, and mean forecasts barely beat expanding-mean or zero baselines on RMSE and directional hit rate.
-- **Steps 3–4 ($\text{GARCH}(1, 1)$ & "95%" Interval Honesty):** Student-$t$ GARCH beats Gaussian GARCH decisively on AIC ($\alpha \approx 0.089, \beta \approx 0.872, \nu \approx 5.17$; persistence $0.961$; half-life $17.4$ days). Comparing walk-forward $95\%$ intervals against an expanding constant-volatility band shows overall coverage near **$\approx 95.4\%$**—but aggregate coverage is a mirage! Constant volatility buys its average by being *too wide* in calm markets and *dangerously narrow* in storms, which **QLIKE** immediately exposes.
-- **Steps 5–6 (Structural Break & CRO Communication):** To detect a crisis causally without hindsight, the lab flags the first test date where **$5$-day rolling return std exceeds $1.75\times$ training std**, splitting the test set into **Calm**, **Acute Stress (Days 1–20)**, **Transition (Days 21–60)**, and **Post-Stress (After Day 60)**. Because $\sigma_t^2$ updates *after* shocks arrive, GARCH lags briefly right at crisis onset before adapting rapidly through $\alpha \varepsilon_{t-1}^2$. Varying `refit_every` $\in \{5, 20, 60\}$ separates recursive variance updating from parameter re-estimation. Step 6 translates the math into an $80$-day **fan chart** ($50\%, 80\%, 95\%$ bands), a next-day live forecast, and a crisp CRO note explaining that $95\%$ still expects $\approx 1$ in $20$ breaches in normal times and can break during sudden shocks.
-- **Step 7 (Volatility-Targeted Backtest):** Using strictly **ex-ante** volatility forecasts known before the open, the strategy sets daily weight $w_t = \operatorname{clip}(0.8 / \hat{\sigma}_t, 0, 2.0)$ (targeting $0.8\%$ daily / $\approx 12.7\%$ annualized vol, capped at $2.0\times$, no shorting) and deducts **$10\text{ bps}$ per unit turnover**. Volatility targeting stabilizes realized risk and cushions drawdowns compared to Buy-and-Hold, though turnover costs trim net returns and the $\approx 2$-year test window yields wide Sharpe confidence intervals.
-- **Step 8 Stretch (ML vs. GARCH & Two Ways to Leak):** A causal `HistGradientBoostingRegressor` (`max_depth=3, learning_rate=0.05, max_iter=150`, variance floored at $0.05$) trained walk-forward on $5$ lagged $|r|$ values plus $5/20/60$-day `.shift(1)` rolling averages runs head-to-head against GARCH. During unfamiliar stress spikes, **GARCH often holds its own or wins**, because decision-tree leaves *cannot extrapolate* beyond training maxima, whereas GARCH scales smoothly with $\varepsilon_{t-1}^2$. Injecting **Leak 1** (`KFold(5, shuffle=True)`) or **Leak 2** (`rolling(5, center=True)`) both artificially slash QLIKE—proving why auditors always check split chronology and `.shift(1)` alignment.
-- **Step 9 (Recommendation & Bridge Ahead):** Wrap up with a $150\text{–}250$ word jargon-free CRO memo balancing weak mean skill, regime-level interval reliability, cost-adjusted vol-targeting gains with wide Sharpe SE, and honest limits (short sample, single crisis, synthetic single-index data)—plus pre-production checks before live limits. And because prices move on news wires and disclosures long before quarterly numbers drop, **Week 10** pivots to **NLP in Finance**.
+  *Why QLIKE?* Under-predicting risk in a crash makes $y_t^2/v_t$ explode, punishing underestimation far harder than conservative overestimation! Overall coverage can look similar ($\approx 95.4\%$ for GARCH), yet constant volatility hides disaster: it is **too wide in calm times** and **breaks badly in stress**. Detecting a **structural break** causally ($5$-day rolling std $> 1.75\times$ train std) splits the test window into 4 regimes (Calm, Acute Stress Days 1–20, Transition 21–60, Post-Stress). GARCH lags briefly at crash onset (updates *after* shocks hit) before adapting fast via $\alpha \varepsilon_{t-1}^2$. Communicate to the CRO via an $80$-day **fan chart** ($50\%/80\%/95\%$ bands) and clarify that "$95\%$" still means $\approx 1$ in $20$ breach days with no worst-case cap.
+- **Step 7 (Volatility-Targeted Backtest):** Using strictly **ex-ante** (known before market open) $\hat{\sigma}_t$, target $0.8\%$ daily vol capped at $2.0\times$ leverage and no shorting: $w_t = \operatorname{clip}(0.8/\hat{\sigma}_t, 0, 2.0)$, with net return $r_t^{\text{strat}} = w_t r_t - |w_t - w_{t-1}|\times 0.10$ ($10\text{ bps}$ cost). Volatility targeting stabilizes risk and shrinks drawdowns, though turnover costs nibble gains and a $2$-year window leaves a wide Sharpe CI.
+- **Step 8 (Stretch — ML vs. GARCH & Two Leaks):** A leak-free walk-forward `HistGradientBoostingRegressor` using `.shift(1)` past $|r|$ features (predicting $r_t^2$, floored at $0.05$) struggles to beat GARCH in unfamiliar crashes because **decision trees cannot extrapolate beyond training-set maxima**, whereas GARCH scales linearly with $\varepsilon_{t-1}^2$! Injecting **Leak 1** (random 5-fold CV) or **Leak 2** (`rolling(5, center=True)`) artificially makes QLIKE look amazing—proving why `.shift(1)` and chronology audits are mandatory.
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# Quick Exam Cheat Sheet
 
-## Key Terms & Plain-English Meanings
+## Plain-English Word List
 
-| Term | Plain-English Meaning |
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Weak Stationarity** | Constant mean, constant variance, and autocovariance depending only on lag $k$—required by classical models. |
-| **Unit Root / ADF vs. KPSS** | Permanent shock accumulation; ADF tests $H_0$: non-stationary, KPSS tests $H_0$: stationary. |
-| **Log vs. Simple Returns** | Log returns add across *time* (used in ARIMA/GARCH); simple returns add across *portfolio assets* (used in P&L). |
-| **Volatility Clustering** | Large moves follow large moves; low autocorrelation in $r_t$, high positive autocorrelation in $r_t^2$. |
-| **Fat Tails / Excess Kurtosis** | Extreme crashes occur far more often than Gaussian predicts; modelled using Student's $t$ ($\nu$). |
-| **$\text{GARCH}(1, 1)$ Persistence** | $\alpha + \beta < 1$; closer to $1$ means longer volatility half-life $h_{1/2}$ after shocks. |
-| **Look-Ahead Bias** | Temporal leakage from random splits or centered rolling features peeking at future data. |
-| **Walk-Forward Validation** | Strictly chronological train-forecast-roll-refit loop matching production retraining cadence. |
-| **Sharpe Ratio & SE** | Annualized excess return per unit vol ($\times \sqrt{252}$); short samples yield huge standard errors. |
-| **Maximum Drawdown (MDD)** | Worst peak-to-trough percentage drop before recovery. |
-| **QLIKE** | Asymmetric variance loss punishing risk *underestimation* during crashes far more than overestimation. |
-| **Volatility Targeting** | Scaling exposure inversely with ex-ante forecast volatility, capped and evaluated net of turnover costs. |
-| **Ex-Ante vs. Ex-Post** | Known *before* the market moves vs. known only *afterward* with hindsight. |
+| **Stationarity** | Constant mean, variance, and lag structure over time—violated by trending raw stock prices. |
+| **Differencing / Log Return** | Measuring period-to-period change; log returns ($\ln(P_t/P_{t-1})$) add across days, simple returns add across portfolio assets. |
+| **ADF / KPSS Tests** | Unit-root stationarity checks (ADF: $p<0.05$ = stationary; KPSS reverses the null). |
+| **ARIMA($p,d,q$)** | Forecasts average direction using past values (AR), differencing (I), and past errors (MA). |
+| **Volatility Clustering / Fat Tails** | Big moves cluster together ($r_t^2$ autocorrelated); extreme crashes occur far more often than a normal bell curve predicts (use Student-$t$). |
+| **$\text{GARCH}(1,1)$** | $\sigma_t^2 = \omega + \alpha\varepsilon_{t-1}^2 + \beta\sigma_{t-1}^2$: forecasts **risk size** (not direction!); needs $\alpha+\beta<1$. |
+| **Half-Life ($h_{1/2}$)** | Trading days for half of a volatility spike to decay: $\ln(0.5)/\ln(\alpha+\beta)$. |
+| **VaR / Margin / Clearing House** | Worst normal loss threshold / pledged cash safety deposit / central settlement guarantor. |
+| **Look-Ahead Bias / Walk-Forward** | Peeking at future data via random splits or centered windows / strict past-to-future rolling retraining. |
+| **Sharpe Ratio / MDD / Turnover** | Return per unit of risk ($\times\sqrt{252}$) / worst peak-to-trough drop / daily traded fraction driving costs. |
+| **Basis Points (bps) / Slippage** | $1\text{ bp} = 0.01\%$ ($10\text{ bps} = 0.10\%$) / gap between expected trade price and actual fill price. |
+| **Survivorship Bias / Data Snooping** | Testing only surviving stocks (ignoring failed ones) / tuning on one history until memorizing noise. |
+| **QLIKE** | Asymmetric variance loss ($\ln v_t + y_t^2/v_t$) that heavily punishes underestimating crash risk. |
+| **Volatility Targeting / Ex-Ante** | Scaling exposure inversely with forecast risk ($w_t = \text{clip}(0.8/\hat{\sigma}_t, 0, 2.0)$) using only info known *before* trading. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **"Why can't we run standard regression / random splits on raw stock prices?"** → Hit weak stationarity (mean/variance/autocovariance), random walk & Efficient Market intuition, drifting mean vs. changing variance, differencing/log returns + ADF & KPSS, and look-ahead bias (temporal leakage).
-2. **"How do ARIMA and GARCH differ, and why use them together?"** → Conditional mean ($\mu_t$) vs. conditional variance ($\sigma_t^2$); Ljung-Box on *raw* vs. *squared* residuals; GARCH is for risk/magnitude (VaR, margin, options, vol targeting), *not* directional buy/sell signals; cite $\alpha$ (shock reaction), $\beta$ (persistence), $\alpha+\beta < 1$, half-life, and Student-$t$ fat tails.
-3. **"Classical econometrics vs. ML in finance—when do you pick each?"** → Cite **Hansen & Lunde** ($330$ models vs. $\text{GARCH}(1,1)$ on univariate vol) vs. **Gu, Kelly, & Xiu** (high-dimensional cross-sectional panels); contrast sample size, dimensionality, nonlinearity, explainability, and tree extrapolation limits; list the 6 governance checks (SMEs, risk committees, significance, stability, leakage audit, net P&L, model-risk maintenance).
-4. **"How do you honestly validate and backtest a financial strategy?"** → Walk-forward validation ($T_0$ window + production-matched refit cadence); Sharpe + `SE(SR)` (4× time to halve error), MDD, turnover; execution frictions (bps, bid-ask spread, commissions, slippage, market impact); pitfalls (missing costs, survivorship bias, data snooping); safeguards (multi-regime tests, paper trading, limited pilot).
-5. **"Why isn't overall 95% interval coverage enough to trust a risk model?"** → Calm/crisis cancellation hiding constant-vol miscalibration; regime-level evaluation across structural breaks (`5-day std > 1.75× train std`); QLIKE's crash-sensitive asymmetry; brief onset adaptation lag in GARCH; plain-language CRO honesty about tail losses and breach frequency.
-
-## Common Traps to Avoid
-
-- **Confusing $\alpha, \beta$, drift, margin, drawdown, or bps across courses:** In GARCH, $\alpha$ and $\beta$ are variance-update weights (not CAPM alpha/beta or Type I error); financial *drift* is price slope (not ML concept drift); trading *margin* is collateral (not profit margin or SVM margin); *drawdown* is peak-to-trough loss (not drawing a loan); *bps* are $0.01\%$ (not basis vectors).
-- **Treating GARCH as a buy/sell indicator:** High forecast volatility says a big swing is likely—it never tells you whether the market goes *up* or *down*.
-- **Forgetting `.shift(1)` or evaluating gross of costs:** A single unshifted rolling window or missing `10 bps` cost assumption can turn a losing strategy into a fake winner.
-- **Trusting a high Sharpe ratio from a short backtest:** Over $2$ years, sampling noise easily dwarfs a $0.5$ Sharpe estimate—always quote uncertainty alongside the headline number.
+1. **"Why can't we fit ARIMA directly to raw stock prices, and how do we fix it?"** — Raw prices follow a random walk with drifting mean and changing variance (non-stationary). Transform via first-order differencing or **log returns** (time-additive; simple returns are portfolio-additive), confirm with **ADF** ($p < 0.05$) and **KPSS**, pick $(p,q)$ via ACF/PACF + AIC, and check **Ljung-Box** on *both* raw and squared residuals.
+2. **"Explain GARCH(1,1) parameters and how ARIMA and GARCH work together."** — ARIMA predicts conditional **mean** (weak signal in markets), while GARCH predicts conditional **variance/volatility** ($\sigma_t^2 = \omega + \alpha\varepsilon_{t-1}^2 + \beta\sigma_{t-1}^2$) to size risk (VaR, margin, volatility targeting—never buy/sell direction!). Cite $\alpha$ (shock reaction), $\beta$ (persistence $\gg\alpha$), $\alpha+\beta<1$ (stationarity), half-life $h_{1/2}$, and Student-$t$ ($\nu$) for fat tails.
+3. **"When should a financial firm choose classical ARIMA/GARCH over ML?"** — Cite **Hansen & Lunde** (plain GARCH beats 330 rivals on single-series volatility) vs. **Gu, Kelly, & Xiu** (ML wins on 3,000 stocks $\times$ 100+ features with nonlinear interactions). Classical wins on small/univariate data, explainability, and crisis extrapolation (trees can't extrapolate past training maxima!). List the 6 production governance checks before switching.
+4. **"Why does random splitting fail on time series, and what traps ruin backtests?"** — Random splits and centered rolling windows cause **look-ahead bias** (future regimes leak into past). Use chronological **walk-forward validation** matching production refit cadence. Evaluate net of costs (**spreads, commissions, slippage, market impact**) using **Sharpe ratio (+ SE!)**, **MDD**, and **turnover**, guarding against **missing costs**, **survivorship bias**, and **data snooping**, plus **paper trading**.
+5. **"Why can two 95% interval models have similar overall coverage yet very different quality?"** — Constant volatility averages out being **too wide in calm regimes** (wasting capital) and **dangerously too narrow during structural breaks/crashes**. Regime-split coverage and asymmetric **QLIKE** expose this failure, showing why adaptive Student-$t$ GARCH is far more honest (even with a brief onset lag).

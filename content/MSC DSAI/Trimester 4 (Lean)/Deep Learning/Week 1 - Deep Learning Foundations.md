@@ -1,308 +1,266 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Week 1 builds deep learning from the ground up in four layers—how neural networks learn representations via backpropagation, how optimizers and losses steer them across tricky landscapes, how matrix math meets GPU memory limits, and how all of it plays out in a real PyTorch churn classifier.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Deep Learning/Week 1 - Deep Learning Foundations.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** How does a neural network learn patterns automatically from raw data, tune its own weights using math, run efficiently on GPU hardware, and get built from scratch in PyTorch?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Deep Learning/Week 1 - Deep Learning Foundations.md>)
 
----
+# The Big Picture: Teaching Computers to Learn Features on Their Own
 
-# The Big Picture: What This Week Is Really About
+In traditional machine learning, humans do the heavy detective work first—hand-crafting neat spreadsheet columns (like "average monthly spend" or "number of edges") before a simple algorithm fits a rule on top. That breaks down completely on messy, real-world inputs like photos, audio clips, and free-form text. **Deep learning** flips the script: feed raw numbers straight into stacked layers of simple math units, and let the network discover its own useful patterns automatically.
 
-Imagine you are trying to teach a computer to recognize a dog in a photo, transcribe speech, or predict whether a telecom customer is about to cancel their plan. In traditional machine learning, you spent most of your energy acting as a detective—manually inventing clean spreadsheet columns (**features**) before the algorithm ever saw the data. That breaks down fast on raw pixels, audio, and free-form text, where a single pixel tells you almost nothing on its own.
+Week 1 builds the entire foundation in four clear steps: **how neural networks learn and avoid training collapse** (`1.1`) → **how optimizers, loss functions, and regularization guide learning across tricky terrain** (`1.2`) → **how layers turn into matrix math running on CPUs and GPUs** (`1.3`) → **building and benchmarking a real PyTorch churn classifier** (`1.4`).
 
-Week 1 tells the story of how deep learning replaces hand-crafted rules with **learned pipelines**, and then immediately confronts the three real-world headaches that show up once you try to make them work. First (**1.1**), we turn raw inputs into stacked mathematical functions trained by **backpropagation** and **gradient descent**—and watch deep stacks stall unless we fix **vanishing gradients** and **overfitting**. Second (**1.2**), we realize bare-bones gradient descent bounces clumsily through steep valleys and flat plateaus, so we bring in tuned **learning rates**, adaptive **optimizers** (`Adam`, `RMSProp`, Momentum), task-matched **loss functions**, and **regularization**.
-
-Third (**1.3**), theory hits silicon: every layer becomes giant matrix multiplications (**GEMMs**) where moving bytes—not doing math—is the real bottleneck on GPUs, framed by the **Roofline Model**. Finally (**1.4**), everything lands in a hands-on **PyTorch** telecom churn classifier, proving a crucial exam lesson: a model can brag about `75.7%` accuracy while quietly failing on the minority class you actually care about.
+```mermaid
+flowchart LR
+    A["1.1 Network Anatomy & Backprop"] --> B["1.2 Loss, Optimizers & Regularization"]
+    B --> C["1.3 Matrix Math & GPU Roofline"]
+    C --> D["1.4 PyTorch Churn Lab"]
+```
 
 ---
 
 # 1.1 Foundations of Deep Learning
 
-## From Hand-Crafted Features to Representation Learning
+## Traditional Machine Learning vs. Deep Learning
 
-In classical ML, domain experts craft **features** (measurable attributes or spreadsheet columns) so algorithms can fit weights on clean **structured (tabular) data**. On complex modalities like raw images, audio waveforms, video, or text (**unstructured data**), that approach hits four walls: brittle rules that break under noise or lighting shifts, no natural tabular mapping for raw sensory inputs, an unscalable manual feature-engineering bottleneck, and **early performance saturation** (accuracy plateaus no matter how much more data you feed in).
+In classical ML, a **feature** (an explicitly measured attribute or column of data) must be designed manually by domain experts (**feature engineering**). This works great on clean **structured (tabular) data** (neat rows and columns), but hits **four major walls** on complex data:
+1. **Fragility:** Hand-written rules shatter when lighting, camera angle, or background noise shifts.
+2. **Unstructured data blind spot:** Raw pixels, audio waves, video, and raw text (**unstructured data**) have no standalone meaning per single number (one pixel intensity tells you nothing on its own).
+3. **Manual bottleneck:** Designing and maintaining features by hand does not scale.
+4. **Early plateau:** Accuracy hits a ceiling once fixed hand-crafted features cannot capture subtler patterns, no matter how much extra data you add.
 
-Deep learning skips manual feature crafting by stacking layers—an **input layer**, multiple **hidden layers** (intermediate stages without explicit labels), and an **output layer**—so the network learns its own **representation**. Think of it as untangling a messy knot: raw pixels form a **default representation** where the same dog under different lighting looks completely unrelated by Euclidean distance. Stacked non-linear layers map that into a **semantic representation**, clustering similar concepts cleanly from the bottom up: early layers detect edges and textures, middle layers combine them into parts and curves, and deep layers assemble whole objects.
-
-That shift—from writing explicit rules to **curating data and specifying differentiable objectives**—powers modern computer vision, NLP/LLMs, speech, healthcare (like AlphaFold), reinforcement learning (AlphaGo), and scientific modeling, while delivering **continuous scaling** as data, parameters, and depth grow. Still, deep learning does not win everywhere:
+**Deep learning** removes manual feature crafting. Data enters an **input layer**, passes through multiple **hidden layers** (middle processing stages whose intermediate values are learned automatically rather than labeled by humans), and exits an **output layer** (a number or class probability vector). Unlike traditional ML, deep models show **continuous scaling**—adding more data, **parameters** (learnable weights and biases), and **depth** (stacked layers) keeps improving performance, powering modern Generative AI and Agentic AI.
 
 | Dimension | Traditional Machine Learning | Deep Learning |
 | :--- | :--- | :--- |
-| **Best Data** | Structured, tabular (rows & columns) | Unstructured (images, audio, video, text) |
-| **Features** | Manual domain engineering | Automated hierarchical representation learning |
-| **Data Need** | Works well on small datasets | Needs large data volumes |
-| **Compute Cost** | Fast, cheap, CPU-friendly | Expensive; relies on GPUs/accelerators |
-| **Interpretability** | Transparent and explainable | Mostly an opaque **"black box"** |
-| **Scaling** | Plateaus early | Keeps improving with more data & parameters |
+| **Best Data Type** | Structured, tabular spreadsheets | Unstructured (images, audio, video, text) |
+| **Feature Engineering** | Manual, domain-expert driven | Automatic via stacked layers |
+| **Data Needed** | Works well on small datasets | Needs massive datasets |
+| **Compute & Cost** | Fast, cheap, low hardware needs | Expensive, needs **GPUs** (Graphics Processing Units) |
+| **Interpretability** | Easy to inspect and explain | Often an opaque **"black box"** |
+| **Scaling Behavior** | Plateaus early | Scales continuously with data & size |
 
-## Neural Networks as Composed Functions (and Why Depth Wins)
+## Neural Networks as Math Functions & Representation Learning
 
-Mathematically, a neural network is just one giant parameterized function $\text{Input} \to f_{\theta}(\text{Input}) \to \text{Output}$, where $\theta$ collects all learnable **weights** (input sensitivities) and **biases** (additive shifts per neuron). Data travels between layers as **tensors**—scalars (`0`-D), vectors (`1`-D), matrices (`2`-D), or higher-dimensional arrays like image batches (`4`-D: batch size, channels, height, width).
+A neural network is just one big adjustable math function $f_{\theta}(\text{Input}) \to \text{Output}$, where $\theta$ holds every learnable **weight** (how strongly a **neuron** [basic math unit] reacts to an input) and **bias** (an adjustable constant offset added per neuron): $z = \sum_i w_i x_i + b$, followed by a non-linear **activation function** (a curved bend that lets the network learn non-straight patterns). Data travels between layers as a **tensor** (a multi-dimensional number grid: 0-D scalar, 1-D vector, 2-D matrix, or 4-D RGB image batch).
 
-The **Universal Approximation Principle** guarantees that even *one* hidden layer with non-linear activations and enough **width** (neurons side by side) can approximate virtually any continuous non-linear relationship. So why build deep networks instead of giant wide pancakes? Two reasons: a shallow wide network can need exponentially many neurons to match a compact deep one, and **depth** unlocks **hierarchical feature reuse**—early edge detectors learned once are shared across higher-level detectors for wheels, doors, or text. That same stacking idea powers sequential text models too, from **RNNs** (stepping token by token with hidden state) to **Transformers** (comparing all tokens simultaneously via attention).
+> [!warning] Watch Out — Three Different Meanings of "Bias"!
+> - **Neural network bias ($b$):** A learnable shift number added inside a layer (this week!).
+> - **Statistical bias:** Systematic error from an overly simple model (**underfitting**).
+> - **Social / dataset bias:** Skewed or unfair real-world training data.
 
-## How a Network Actually Learns: The Four-Step Loop
+**Why go deep instead of just wide?**
+- **Universal Approximation Principle:** Theoretically, even *one* hidden layer with non-linear activations and enough **width** (neurons side by side) can approximate almost any continuous pattern.
+- **Why depth wins in practice:** A shallow, ultra-wide network can need *exponentially* many neurons to capture layered patterns. Stacking layers (**depth**) gives **hierarchical feature reuse**—early layers learn basic building blocks (like edges) once, and deeper layers share and recombine them into complex ideas (wheels, doors, faces).
+- **Representation Learning:** Raw pixels sit in a messy **default representation** (the same dog in dim vs. bright light looks totally different mathematically). Stacked non-linear layers bend this space into a clean **semantic representation** grouped by *meaning*, forming a bottom-up hierarchy: **Early layers** (edges, corners, textures) $\to$ **Middle layers** (parts, curves) $\to$ **Deepest layers** (whole objects like faces or cars).
+- **Across modalities & real life:** Vision uses spatial layers; text uses **RNNs** (Recurrent Neural Networks—reading word-by-word with memory) and **Transformers** (comparing all words simultaneously via attention). Real-world uses span **Computer Vision** (self-driving cars, tumors, defects), **NLP** (Natural Language Processing—ChatGPT, translation), **Audio** (Siri, transcription), **Healthcare** (drug discovery, AlphaFold protein folding), **Reinforcement Learning** (AlphaGo, robotics), and **Science** (climate, physics, genomics). The big software shift: instead of writing rigid `if/else` rules, engineers curate data and define differentiable goals so optimization writes the program!
 
-Starting from random weights (meaning garbage predictions), every network trains through a tight four-step feedback loop until loss stabilizes (**convergence**):
+## The 4-Step Training Loop, Backpropagation & Gradient Descent
 
-```mermaid
-flowchart LR
-    A["1. Forward Pass (Predict y-hat)"] --> B["2. Loss Calculation (Score Error)"]
-    B --> C["3. Backpropagation (Chain Rule Gradients)"]
-    C --> D["4. Weight Update (Optimizer Step)"]
-    D --> A
-```
-
-**Backpropagation** is simply the chain rule of calculus run in reverse. By caching forward-pass values and reusing upstream derivatives from output to input, it computes the gradient $\nabla_{\theta}\mathcal{L}$ for all $P$ parameters in **one backward sweep**—$O(P)$ work instead of poking each parameter one by one at $O(P^2)$ cost.
-
-Because the gradient points **uphill** (steepest ascent on the **loss landscape**), **gradient descent** steps in the opposite direction:
+Weights start out completely **random**, so early guesses are garbage. Training fixes them via a **4-step feedback loop** repeated until error stops dropping (**convergence**):
+1. **Forward Pass:** Push inputs through every layer to produce a prediction $\hat{y} = f_{\theta}(\mathbf{x})$.
+2. **Error Calculation:** A **loss function** compares $\hat{y}$ against the true answer (**ground truth** $y$) and gives one error score.
+3. **Backpropagation:** Send error blame *backward* from output to input using the calculus **chain rule** to compute the **gradient** ($\nabla_{\theta}\mathcal{L}$—a sensitivity score telling each weight which way nudges loss up or down). By reusing saved forward-pass values, **backpropagation** computes gradients for all $P$ parameters in a single backward sweep ($O(P)$ time instead of testing each weight one by one in $O(P^2)$ time!).
+4. **Weight Update:** An **optimizer** nudges every weight downhill on the **loss landscape** (an error terrain where lower elevation = better model):
 
 $$
 w_{\text{new}} = w_{\text{old}} - \eta \frac{\partial \mathcal{L}}{\partial w}
 $$
 
-In plain English, this just says: *take your current weight and nudge it downhill by the slope, scaled by a step size $\eta$ (the **learning rate**).* If the slope is positive (`+4.0`), you subtract to move left (`2.0 -> 1.6` at $\eta = 0.1$); if it is negative (`-4.0`), you move right (`2.0 -> 2.4`).
+Here $\eta > 0$ is the **learning rate** (step size). Why the minus sign? Because the gradient points *uphill*, so subtracting it walks *downhill*. *(Quick check: if $w_{\text{old}} = 2.0$, $\eta = 0.1$, and slope $= +4.0$, then $w_{\text{new}} = 2.0 - 0.1(4.0) = 1.6$; if slope $= -4.0$, $w_{\text{new}} = 2.4$.)*
 
-## Vanishing Gradients and Activation Functions
+## Vanishing Gradients & Activation Functions
 
-Here is the first nasty surprise of going deep: without **non-linear activation functions**, stacking linear layers collapses algebraically into *one* flat linear map, killing all expressive power. Yet classic smooth activations like **Sigmoid** saturate (flatten out) at large inputs, and its derivative never exceeds `0.25`.
+> [!warning] The Vanishing Gradient Trap
+> Backpropagation multiplies local layer derivatives together backward through the network. If each layer's derivative is below $1$—for example, $0.25$ across $10$ layers—the signal shrinks to $0.25^{10} \approx 9.5 \times 10^{-7}$! Early layers receive almost zero update and freeze. Classic **saturating** functions like **Sigmoid** ($\sigma(z) = \frac{1}{1+e^{-z}}$, max slope $0.25$, flattens near $0$ at extremes) trigger this badly.
 
-Multiply small derivatives across deep layers via the chain rule and you trigger the **vanishing gradient problem**. For example, across `10` layers with a factor of `0.25` each, the gradient shrinks by $0.25^{10} \approx 9.5 \times 10^{-7}$—early layers practically freeze. Three breakthroughs fix this:
+**Three heroes that fixed vanishing gradients:**
+1. **ReLU** (Rectified Linear Unit, $\max(0, z)$): Slope is cleanly **$1$** for all $z > 0$—no exponential shrinking!
+2. **Batch Normalization:** Re-centers each mini-batch's layer outputs to mean $0$, variance $1$ (plus learnable scale/shift), keeping numbers out of flat danger zones.
+3. **Skip (Residual) Connections:** Computes $\mathbf{y} = F(\mathbf{x}) + \mathbf{x}$, giving gradients a direct $+1$ highway straight past deep blocks.
 
-1. **ReLU ($\max(0, z)$):** Keeps a constant slope of `1` for all positive inputs, stopping exponential shrink.
-2. **Batch Normalization:** Re-centers and rescales hidden outputs per mini-batch (with learnable scale/shift), keeping values out of flat saturated zones and smoothing training.
-3. **Skip (Residual) Connections:** Computes $\mathbf{y} = F(\mathbf{x}) + \mathbf{x}$, where the identity path adds a `+1` gradient highway straight through deep blocks.
+**Why are non-linear activation functions mandatory?** Without them, stacking two linear layers ($\mathbf{W}_2(\mathbf{W}_1\mathbf{x}) = \mathbf{W}_{\text{eff}}\mathbf{x}$) collapses algebraically into *one* flat linear layer—making depth pointless! *(Watch the wording: an **activation function** is the math rule like ReLU; **activations** are the actual numerical outputs produced during a forward pass, which eat up GPU memory.)*
 
-| Activation | Output Range | Why You Pick It | Watch Out For |
+| Activation Function | Output Range | Main Strength | Main Catch |
 | :--- | :--- | :--- | :--- |
-| **Sigmoid** | $(0, 1)$ | Clean probability interpretation (binary outputs) | Saturates hard; max slope `0.25` causes vanishing gradients; not zero-centered (zigzag updates) |
-| **Tanh** | $(-1, 1)$ | Zero-centered outputs balance updates better than Sigmoid | Still saturates at $\pm 1$ |
-| **ReLU** | $[0, \infty)$ | Fast, simple, constant slope `1` for $z > 0$ (workhorse) | **Dead neurons** if pre-activations stay $\le 0$ (permanent zero gradient) |
-| **Leaky ReLU / ELU** | $(-\infty, \infty)$ | Small negative slope / smooth negative tail prevents dead neurons | Slightly more tuning or compute than plain ReLU |
+| **Sigmoid** | $(0, 1)$ | Clean probability feel (binary outputs) | Saturates at extremes $\to$ vanishing gradients; not zero-centered (causes zigzag updates) |
+| **Tanh** ($\tanh$) | $(-1, 1)$ | **Zero-centered** (more balanced updates than Sigmoid) | Still flattens at $\pm 1$ $\to$ vanishing gradients |
+| **ReLU** | $[0, \infty)$ | Fast, slope $= 1$ for $z > 0$; default workhorse | **Dead neurons** (if $z \le 0$ permanently, output & gradient stay $0$ forever) |
+| **Leaky ReLU / ELU** | $(-\infty, \infty)$ | Keeps a tiny slope ($\alpha z$ or smooth curve) for $z < 0$ $\to$ no dead neurons | Slightly more math/tuning than plain ReLU |
 
-## Overfitting, Generalization, and Keeping Models Honest
+## Generalization, Overfitting & Core Regularization
 
-High capacity is a double-edged sword: a network can memorize training noise instead of true patterns (**overfitting**). That shows up as falling training loss paired with rising **validation loss**, and poor accuracy on unseen data. Always separate the **training set** (updates weights), **validation set** (monitors generalization and tunes choices during development), and locked **test set** (final one-time score).
+The real goal is **generalization** (doing well on *unseen* data). Always split data into **training** (learns weights), **validation** (tunes choices during development), and a locked **test set** (final unbiased exam). **Overfitting** happens when a network memorizes training noise instead of true patterns—spotted when training accuracy rises while validation accuracy drops (or validation loss climbs upward while training loss falls).
 
-Four core **regularization** tools push the model back toward genuine **generalization**: **Dropout** (randomly switches off `20%`–`50%` of neurons per training pass to stop fragile co-adaptation), **$L_1$/$L_2$ penalties** (discouraging extreme weights), **early stopping** (halting when validation error stops improving), and **data augmentation** (creating label-preserving variations like flips, crops, or mild noise).
+**Four classic regularizers** (guardrails that stop memorization):
+1. **Dropout:** Randomly turns off $20\%$–$50\%$ of hidden neurons during each training pass (all stay active at test time), forcing redundant backup paths instead of fragile teamwork.
+2. **$L_1$ and $L_2$ Regularization:** Adds a penalty for overly large weights to keep models simpler.
+3. **Early Stopping:** Checks validation error after every **epoch** (one full pass over the dataset) and stops once validation quits improving.
+4. **Data Augmentation:** Creates realistic extra variations (flips, crops, mild noise) without changing true labels.
 
 ---
 
-# 1.2 Optimisation and Cost Functions
+# 1.2 Optimization, Cost Functions & Loss Landscapes
 
-Once you know *how* a single weight updates, the next headache is making millions of weights converge quickly and reliably without blowing up or getting stuck.
+## Parameters vs. Hyperparameters, Batches & Learning Rate
 
-## Knobs, Batches, and the Goldilocks Learning Rate
+- **Parameters** (weights & biases): Learned *automatically* by the model during training.
+- **Hyperparameters** (learning rate, batch size, epochs, dropout rate, layer sizes): External settings chosen by the *engineer* before training starts.
 
-First, keep two roles crystal clear: **parameters** (weights and biases) are learned *automatically* by the model; **hyperparameters** (learning rate, batch size, epochs, dropout, architecture) are set *by you* before training starts.
+Rather than waiting for the entire dataset (**full-batch** = 1 update per epoch), we slice data into **mini-batches**. *(Example: $1{,}000$ samples with **batch size** $100$ gives $10$ mini-batches $\to$ $10$ weight updates [**steps/iterations**] = $1$ **epoch**.)*
+- **Small batches:** Less memory, many updates per epoch, but noisier gradient estimates.
+- **Large batches:** Smoother, lower-variance gradients, but eat more memory and make fewer updates per epoch.
 
-Instead of pushing an entire dataset through memory for one update (**full-batch**), we slice it into **mini-batches**. Think of `1,000` samples with batch size `100`: that gives `10` mini-batches, `10` parameter updates (**iterations/steps**), and `1` complete pass (**epoch**). Small batches use less memory and update often but give noisier gradients; large batches give steadier gradient estimates but burn more memory and perform fewer updates per epoch.
+**The Learning Rate ($\eta$) Goldilocks Problem:** Too low $\to$ painfully slow and stuck; too high $\to$ overshoots valleys, bounces wildly, or explodes to $\infty$; sweet spot $\to$ fast, smooth descent. **Three training stabilizers:** (1) **Learning Rate Decay** (shrink $\eta$ over time via step decay or $1/t$ so big early strides become gentle fine-tuning), (2) **Early Stopping**, and (3) **Data Shuffling** (reorder samples every epoch so batches stay fair and sequence order isn't memorized).
 
-Your most sensitive knob is the **learning rate** ($\eta$)—a classic Goldilocks problem:
-- **Too low:** Crawls painfully slowly, wastes compute, stalls in shallow basins.
-- **Too high:** Overshoots valleys and ricochets off steep walls until loss explodes ($\mathcal{L} \to \infty$).
-- **Just right:** Descends quickly and smoothly.
+## Modern Optimizers: Navigating Steep Ravines
 
-To stay stable over time, pair a good starting $\eta$ with **learning rate decay** (like step decay or $1/t$ schedules—big strides early, tiny steps to settle), **early stopping**, and **data shuffling** every epoch so batches stay unbiased.
+Plain **SGD** (Stochastic Gradient Descent—*stochastic* because each mini-batch is a noisy random estimate of the full gradient) bounces back and forth across steep canyon walls (**ravines**) and stalls on flat plateaus. Modern upgrades fix this:
 
-## Beyond Vanilla SGD: Momentum, RMSProp, and Adam
-
-Mini-batch gradient descent is called **stochastic** because each batch only approximates the true full-dataset slope. Vanilla **SGD** uses *only* the current step's gradient, so inside narrow **steep ravines** (steep walls, gentle valley floor) it zigzags furiously back and forth while barely moving forward, and stalls on flat plateaus.
-
-Modern optimizers add memory and per-parameter scaling:
-
-| Optimizer | Core Idea (Plain English) | Strength | Typical Use Case |
+| Optimizer | Plain-English Idea | Big Advantage | Best Use |
 | :--- | :--- | :--- | :--- |
-| **SGD** | Follow the current batch slope straight downhill | Simple baseline | Simple terrain or carefully tuned schedules |
-| **SGD + Momentum** | Keep a running average (**velocity**) of past slopes | Opposite wall zigzags cancel; builds speed along floors & plateaus | Steep valleys and noisy gradients |
-| **RMSProp** | Divide each weight's step by the RMS of its recent squared gradients | Tames steep axes while boosting flat axes | Non-stationary tasks (e.g., RNNs) |
-| **Adam** | Momentum (1st moment) + RMSProp scaling (2nd moment) | Fast, stable, adapts per parameter with little tuning | Default go-to optimizer for most DL tasks |
+| **SGD** | Step straight opposite current mini-batch slope | Simple baseline | Easy terrain or hand-tuned schedules |
+| **SGD + Momentum** | Keep a running **velocity** of past slopes | Opposite wall zigzags cancel out; steady valley direction speeds up & rolls past flats | Noisy landscapes & steep valleys |
+| **RMSProp** | Track running average of **squared gradients** per weight; shrink steep steps, boost flat ones | Stops steep directions from overcorrecting | Shifting (**non-stationary**) tasks like RNNs |
+| **Adam** | **Momentum + RMSProp** combined (tracks mean & squared gradients per weight) | Fast, smooth, needs very little hand-tuning | Go-to default for most deep learning |
 
-## Picking the Right Loss Function
+## Loss vs. Cost & Choosing the Right Objective
 
-A **loss function** scores error on *one* sample; a **cost function** averages those losses across the whole dataset or batch. Picking the right objective follows a four-step checklist: **define the task** (regression vs. classification), **audit the data** (outliers, noise, imbalance), **match the loss**, and **watch training/validation curves**.
+A **loss function** scores error on *one single example*; a **cost function** averages those losses across the *whole batch or dataset* (the big objective the optimizer minimizes).
 
-For binary or multi-class classification, **Cross-Entropy** converts raw scores (via **Sigmoid** for binary, **Softmax** for multi-class) into probabilities and scores the true class with:
-
-$$
-\mathcal{L}_{\text{CE}} = -\log(p_{\text{true}})
-$$
-
-In plain English, this *lightly rewards confident right guesses and violently punishes confident wrong ones.* Using natural logs, `p = 0.99` costs just `0.01`, a coin-flip `0.50` costs `0.693`, and a cocky miss at `0.01` costs `4.61` (shooting toward $+\infty$ as confidence in the wrong answer hits `100%`).
-
-| Loss Function | Task | Behavior / Intuition | When to Use It |
+| Loss Function | Task | Math / Behavior | Best Scenario & Catch |
 | :--- | :--- | :--- | :--- |
-| **MSE** | Regression | Squares errors (error of `10` hurts `100×` more than error of `1`) | Precision-critical regression; **very sensitive to outliers** |
-| **MAE** | Regression | Linear penalty ($\lvert y - \hat{y} \rvert$) | Noisy targets/outliers; **non-differentiable kink at `0`** |
-| **Huber Loss** | Regression | Quadratic near `0`, linear for big errors | Best of both worlds: smooth minimum + outlier robustness |
-| **Cross-Entropy** | Classification | $-\log(p_{\text{true}})$ with Sigmoid/Softmax | Default classification objective |
-| **Focal Loss** | Imbalanced Classification | Down-weights easy majority samples | Rare events (e.g., rare disease screening) |
-| **KL Divergence** | Distribution Matching | Gap between two continuous probability distributions | Generative models (**VAEs**) and **knowledge distillation** |
+| **MSE** *(Mean Squared Error)* | Regression | $\frac{1}{N}\sum(y_i - \hat{y}_i)^2$ — squares error (10$\times$ error $\to$ 100$\times$ penalty) | Precision regression; **very sensitive to outliers** |
+| **MAE** *(Mean Absolute Error)* | Regression | $\frac{1}{N}\sum\lvert y_i - \hat{y}_i\rvert$ — linear error penalty | Great with noisy outliers; **sharp corner at $0$** (non-differentiable $\to$ jitter near optimum) |
+| **Huber Loss** | Regression | Quadratic (MSE) near $0$, linear (MAE) for huge errors | Smooth landing + outlier safety! |
+| **Cross-Entropy** | Classification | $-\log(p_{\text{true}})$ using **Sigmoid** (binary **BCE**) or **Softmax** (multi-class) | Standard classifier loss; crushes confident mistakes ($50/50 \to 0.693$; $1\%$ on true class $\to 4.61$!) |
+| **Focal Loss** | Imbalanced classification | Shrinks penalty on easy majority examples | Rare events (e.g., rare disease screening) so minority cases drive learning |
+| **KL Divergence** | Distribution matching | Measures distance between two full probability curves | Generative **VAEs** (Variational Autoencoders) & **knowledge distillation** (small student copying big teacher) |
 
-## Navigating High-Dimensional Landscapes and Regularization
+**4-Step Loss Picker:** `1. Define task (regression / classification / ranking)` $\to$ `2. Audit data (imbalance, noise, outliers)` $\to$ `3. Match loss` $\to$ `4. Watch train & validation curves`.
 
-In small 2D bowls, you worry about getting trapped in a **local minimum**. In deep networks with millions of parameters ($P \sim 10^6+$), **saddle points**—flat spots where some directions slope up and others slope down—*dominate*, because making *every single* direction curve upward at once is astronomically unlikely.
+## High-Dimensional Landscapes, Curvature & Regularization
 
-Exact curvature lives in the $P \times P$ **Hessian matrix**, which is completely intractable to build ($P = 10^6$ means $10^{12}$ entries!). That is why **Adam** and momentum are so clever: they mimic diagonal curvature scaling cheaply using only first-order gradients, clearing plateaus, calming ravines, and slipping off saddle points.
+In a million-parameter loss landscape, you encounter **global minima** (best overall valley), **local minima** (trapped side valleys), **flat plateaus** (zero slope), **data noise** (bumpy jitter), and **saddle points** (flat points curving *up* in some directions and *down* in others—like a horse saddle).
 
-**Regularization** literally reshapes this terrain so simpler weights sit in lower-cost valleys:
-- **$L_2$ (Ridge):** Adds a squared-weight penalty ($\lambda \sum w_j^2$), smoothing sharp curvature and shrinking weights evenly.
-- **$L_1$ (Lasso):** Adds an absolute-weight penalty ($\lambda \sum \lvert w_j \rvert$), creating sharp axis corners that snap useless weights to **exact zero** (**sparse** models).
-- **Batch Normalization** bonus: Beyond fighting vanishing gradients, it smooths the loss surface so you can safely crank up the learning rate.
+> [!note] Golden Geometry Insight: Saddle Points Dominate!
+> In $10^6+$ dimensions, **saddle points—NOT local minima—are the main trap**, because a true local minimum requires *all* million directions to curve upward at once! True curvature lives in the $P \times P$ **Hessian matrix** (second derivatives), which has $10^{12}$ entries for $1\text{M}$ weights—way too huge to compute. **Adam** sidesteps this by approximating curvature cheaply via squared gradients and rolling off saddles with momentum.
 
-> [!warning] Exam Distinction: $L_2$ Regularization vs. Weight Decay
-> Adding $L_2$ loss and applying **weight decay** ($-\eta \lambda w$) are identical in plain **SGD**, but adaptive optimizers like **Adam** rescale gradients per parameter—decoupling loss-level $L_2$ penalties from true decoupled weight decay.
+**How Regularization Reshapes the Terrain:**
+- **$L_2$ Regularization (Ridge):** Adds $\lambda \sum w_j^2$—smooths sharp curves and shrinks all weights evenly so no single feature dominates. *(Watch out: PyTorch calls this **weight decay**; in plain SGD they are identical, but in Adam per-weight rescaling separates loss-level $L_2$ from decoupled weight decay.)*
+- **$L_1$ Regularization (Lasso):** Adds $\lambda \sum \lvert w_j\rvert$—creates sharp axis corners that push useless weights to **exact $0$**, giving **sparse** (compact) models.
+- **Batch Normalization** smooths the landscape so much that you can safely use noticeably larger learning rates.
 
 ---
 
-# 1.3 Architecture, Parameter Counting, and Hardware Efficiency
+# 1.3 Matrix Math, Parameter Counting & Hardware Efficiency
 
-Clean math still has to run on physical silicon. Once models grow large, understanding **shapes, parameter counts, and GPU memory physics** separates designs that fly from designs that crash.
+## Linear Layers & Exact Parameter Counting
 
-## Inside a Linear Layer (and Counting Every Parameter)
-
-A **fully connected (linear / dense) layer** connects all $n$ inputs to all $m$ output neurons:
+A **fully connected (linear / dense) layer** connects every one of $n$ inputs to every one of $m$ outputs:
 
 $$
 \mathbf{y} = f(\mathbf{W}\mathbf{x} + \mathbf{b})
 $$
 
-In plain English: multiply the input vector $\mathbf{x}$ ($n \times 1$) by weight matrix $\mathbf{W}$ ($m \times n$ — one row per output neuron), add one bias per output $\mathbf{b}$ ($m \times 1$), and pass through non-linearity $f$. That yields exact parameter count:
+Check the shapes: $\mathbf{x} \in \mathbb{R}^{n \times 1}$, weight matrix $\mathbf{W} \in \mathbb{R}^{m \times n}$ ($m$ rows for outputs, $n$ columns for inputs), bias $\mathbf{b} \in \mathbb{R}^{m \times 1}$, so $\mathbf{y} \in \mathbb{R}^{m \times 1}$. Counting weights ($m \cdot n$) plus biases ($m$) gives:
 
 $$
 \text{Total Parameters} = m \cdot n + m = m(n + 1)
 $$
 
-In plain English: *every output neuron gets $n$ incoming weights plus `1` bias.* So `4 -> 3` needs `3 × 5 = 15` parameters, while `1,000 -> 1,000` already eats `1,001,000`!
+*(Examples: $n = 4 \to m = 3$ needs $3(4+1) = 15$ parameters; $1{,}000 \to 1{,}000$ needs $1{,}001{,}000$!)*
 
-> [!note] Weights Are NOT the Whole Memory Bill
-> During training, GPU memory must hold **parameters**, **activation memory** (cached forward-pass tensors needed for backprop), and **optimizer states** (e.g., **Adam** stores first- and second-moment buffers per weight, tripling parameter state memory).
+> [!note] GPU Training Memory $\neq$ Just Weight Storage!
+> A GPU must simultaneously store **(1) model weights**, **(2) cached forward-pass activations** (saved for backprop), and **(3) optimizer states** (Adam stores two extra running averages per weight—**tripling** parameter state memory!).
 
-## Matrix Math, GEMMs, and Why GPUs Crush CPUs
+In real training, $B$ samples pack into one matrix $\mathbf{X} \in \mathbb{R}^{n \times B}$. The forward pass computes $\mathbf{W}\mathbf{X} + \mathbf{b}$ (**broadcasting** $\mathbf{b}$ across all $B$ columns without copying it), and backpropagation passes gradients backward using the transpose $\mathbf{W}^T$. On GPUs, these big matrix products run as **GEMMs** (General Matrix Multiplications), sped up by wider layers (more parallelism), good batch sizes (**tiling** matrices into fast on-chip memory blocks), and **contiguous memory** (letting GPU threads grab wide chunks together via **coalesced reads**).
 
-In real training, we pack $B$ samples into a matrix $\mathbf{X}$ ($n \times B$) so the forward pass becomes $\mathbf{W}\mathbf{X} + \mathbf{b}$ (where $\mathbf{b}$ adds across all $B$ columns via **broadcasting** with no extra copying), and backpropagation multiplies incoming gradients by the transpose $\mathbf{W}^T$. These dense matrix–matrix multiplies are **GEMMs** (*General Matrix Multiplications*)—and GPUs eat them for breakfast when layers are wide, batch sizes support on-chip **tiling**, and data sits contiguously in memory for **coalesced reads**.
+## The Efficiency Crisis, CPUs vs. GPUs & The Roofline Model
 
-Here is the hardware twist: transistor scaling has slowed while models exploded, so **moving data from external High Bandwidth Memory (HBM) to cores—not doing arithmetic—dominates time and energy** (for scale, an autonomous car prototype generating `~6 GB` of sensor data every `30 s` needs liquid cooling).
+Modern AI faces a **Memory Wall**: moving tensors from external **HBM** (High Bandwidth Memory) to chip cores costs orders of magnitude more energy and time than doing the math itself! *(Real-world scale: a self-driving car prototype generating $\sim 6\text{ GB}$ of sensor data every $30\text{ s}$ needs liquid cooling just to shed compute heat.)*
 
-| Characteristic | CPU | GPU |
+| Feature | CPU *(Central Processing Unit)* | GPU *(Graphics Processing Unit)* |
 | :--- | :--- | :--- |
-| **Cores** | A few complex cores | Thousands of simpler specialized cores |
-| **Strength** | Sequential logic, branching, control flow | Massive parallel matrix math |
-| **Optimizes For** | **Low latency** (finish one task fast) | **High throughput** (finish tons of math/sec) |
-| **Execution** | Runs standard sequential code natively | Uses parallel **kernels** (e.g., CUDA GEMM libraries) |
+| **Cores** | A few very complex, smart cores | Thousands of simpler parallel cores |
+| **Best At** | Step-by-step logic, branching decisions | Millions of simultaneous matrix operations |
+| **Goal** | **Low latency** (finish one task fast) | **High throughput** (finish huge batches together) |
+| **Software** | Runs regular code directly | Uses specialized parallel **kernels** (e.g., CUDA GEMMs) |
 
-## The Roofline Model and the Memory Wall
+> [!warning] Memory Capacity vs. Memory Bandwidth — And Why "Peak TFLOPs" Misleads!
+> **Capacity** (e.g., $80\text{ GB}$) is how much fits in storage; **bandwidth** (GB/s) is how fast data travels to math cores. A model can fit in memory easily and still crawl!
 
-Never confuse **memory capacity** (how much fits, e.g., `80 GB`) with **memory bandwidth** (how fast bytes move, GB/s or TB/s). A model can fit easily in VRAM and still crawl because it is starved for bytes.
-
-The **Roofline Model** measures **arithmetic intensity** (FLOPs done per byte loaded from memory—where `1 TFLOP` = $10^{12}$ floating-point ops). Vector addition has terrible intensity (mostly loading bytes for one add), while multiplying two `1,000 × 1,000` matrices loads `2 × 10⁶` scalars to perform `2 × 10⁹` multiply–adds (`1,000×` reuse!). That splits every workload into two regimes:
-- **Memory-Bound (diagonal slope — "The Memory Wall"):** Cores sit idle waiting on bandwidth. Buying faster FLOPs does *nothing* without better cache/register reuse.
-- **Compute-Bound (flat ceiling):** Data reuse is high enough to keep math units maxed out.
-
-The total execution time is always governed by whichever limit hurts more:
+The **Roofline Model** links real speed (**FLOPs/s**, where $1\text{ TFLOP} = 10^{12}$ math operations) to **Arithmetic Intensity** (math done per byte moved):
 
 $$
-\text{Runtime} = \max\left(\frac{\text{Total Compute}}{\text{Peak Compute}},\; \frac{\text{Total Data Movement}}{\text{Peak Bandwidth}}\right)
+\text{Arithmetic Intensity} = \frac{\text{Total Math Operations (FLOPs)}}{\text{Total Bytes Transferred}}, \qquad \text{Runtime} = \max\left(\frac{\text{Total Compute}}{\text{Peak Compute}},\; \frac{\text{Total Data Movement}}{\text{Peak Bandwidth}}\right)
 $$
 
-In plain English: *a job finishes no faster than its slower bottleneck—either the raw math ceiling or the memory-pipe speed.* That is why advertised **peak TFLOPs** can be deceptive on low-intensity workloads.
+- **Memory-Bound (diagonal slope — "The Memory Wall"):** Low arithmetic intensity (like simple vector addition) leaves cores sitting idle waiting for data. Faster peak TFLOPs give **zero speedup** unless you reuse data inside fast on-chip **registers/caches**!
+- **Compute-Bound (flat ceiling):** High arithmetic intensity (like $1{,}000 \times 1{,}000$ matrix multiplication reusing numbers $1{,}000\times$) keeps cores fully busy.
 
-## Hardware and Software Co-Design
-
-Modern AI breaks the memory wall by co-designing chips and software:
-- **NVIDIA Tensor Cores** (e.g., A100) do single-cycle matrix multiply–accumulate using **mixed precision** (heavy GEMMs in `16`-bit to halve traffic, master weights in `32`-bit for stability).
-- **Google TPUs** use **systolic arrays**—2D grids passing operands and partial sums directly between neighboring cores to avoid constant HBM round-trips.
-- **Quantization:** Shrinks FP32 weights (`4` bytes) to INT8 (`1` byte, `4×` smaller traffic) or `4`-bit (`0.5` bytes) for faster inference.
-- **Batching:** Reuses the loaded weight matrix $\mathbf{W}$ across $B$ inputs, sliding workloads *up* the Roofline slope toward compute-bound efficiency.
-- **Kernel Fusion:** Combines consecutive ops (like $\text{ReLU}(\mathbf{W}\mathbf{x} + \mathbf{b})$) into one kernel so intermediate values stay in fast on-chip registers instead of bouncing back to HBM.
+**Hardware + Software Co-Design Fixes:**
+- **NVIDIA Tensor Cores** (e.g., A100): Single-cycle matrix blocks using **mixed-precision** ($16$-bit math halves memory traffic while $32$-bit master weights keep stability).
+- **Google TPUs** (Tensor Processing Units): 2D **systolic arrays** pass numbers directly neighbor-to-neighbor on chip, slashing trips to external memory.
+- **Software tricks:** **Quantization** (shrinking $32$-bit weights to $8$-bit integers [$4\times$ less memory/traffic] or $4$-bit), **Batching** (reusing one loaded $\mathbf{W}$ across $B$ inputs to climb the Roofline), and **Kernel Fusion** (combining `Linear + ReLU` in one pass so intermediate values stay on chip).
 
 ---
 
-# 1.4 Experiential Learning: Customer Churn Prediction in PyTorch
+# 1.4 PyTorch Lab: Customer Churn Prediction
 
-This lab puts every piece of Week 1 together on the Kaggle **Telco Customer Churn** dataset (`7,043` rows, `21` columns, `19` customer/service attributes) framed via the **STAR** method (Situation, Task, Action, Result):
+Using the **STAR method** (Situation, Task, Action, Result), this lab builds a binary classifier on the Kaggle *Telco Customer Churn* CSV ($7{,}043$ customers, $19$ attributes). Inspection catches two classic real-world traps: **class imbalance** ($73.46\%$ `No` vs. $26.54\%$ `Yes`—so predicting "No" always already scores $73.5\%$!) and **hidden text blanks** ($11$ empty spaces inside `TotalCharges`).
 
-```mermaid
-flowchart LR
-    A["Raw CSV (7,043 rows)"] --> B["Clean, One-Hot & Split"]
-    B --> C["Leak-Free Scale & Tensors"]
-    C --> D["ChurnNetwork (1,537 params)"]
-    D --> E["BCEWithLogitsLoss + Optimizers"]
-    E --> F["Eval: Metrics & Confusion Matrix"]
-```
+**5-Step Cleaning Pipeline:** (1) Drop `customerID` (no memorization), (2) coerce `TotalCharges` to numeric and drop the $11$ bad rows ($7{,}032$ left), (3) map `Churn` to $1/0$ and **one-hot encode** categories with `drop_first=True` (avoids redundant **multicollinearity** $\to 30$ features), (4) **stratified** $80/20$ split ($5{,}625$ train / $1{,}407$ test) and fit `StandardScaler` **only on train** to prevent **data leakage**, (5) convert to `float32` tensors on `device` (`cpu`/`cuda`) and reshape `y` via `.view(-1, 1)`.
 
-## Framing and Cleaning Real-World Tabular Data
+**Model (`ChurnNetwork` — a 3-layer MLP [Multi-Layer Perceptron]):**
+`Linear(30, 32) -> ReLU -> Linear(32, 16) -> ReLU -> Linear(16, 1)`
+- Total learnable parameters: $(30\times 32 + 32) + (32\times 16 + 16) + (16\times 1 + 1) = 992 + 528 + 17 = \mathbf{1{,}537}$.
+- **Why `BCEWithLogitsLoss()` instead of `Sigmoid` + `BCELoss`?** The final layer outputs a raw **logit** (unbounded log-odds score $z \in (-\infty, +\infty)$ where $z = 0 \iff p = 0.5$). `BCEWithLogitsLoss()` fuses Sigmoid + BCE internally using the **log-sum-exp trick** so extreme values never cause $\log(0)$ crashes; at test time we call `torch.sigmoid(logits)`.
 
-Initial inspection immediately catches two classic real-world traps: **class imbalance** (`73.46%` `No` churn vs. `26.54%` `Yes` churn—so guessing "No" every time already scores `~73.5%` accuracy!), and **hidden missing values** (`df.isna()` showed zero nulls, yet `TotalCharges` loaded as text because `11` rows held blank strings).
+**The Canonical PyTorch Loop:** `model.train()` $\to$ forward pass $\to$ loss $\to$ `optimizer.zero_grad()` *(mandatory because PyTorch adds new gradients onto old ones by default!)* $\to$ `loss.backward()` $\to$ `optimizer.step()` $\to$ `loss.item()` *(detaches graph to save RAM)*. At test time: `model.eval()` + `with torch.no_grad():`.
 
-The five-step cleanup fixes those traps before a single neuron runs: drop non-predictive `customerID`, coerce `TotalCharges` to numeric and drop the `11` bad rows (`7,032` left), map `Churn` to `1/0` and one-hot encode categoricals with `drop_first=True` (avoiding perfect **multicollinearity**, giving `30` features), do a **stratified `80/20` split** (`5,625` train / `1,407` test) and fit `StandardScaler` **only on training data** (preventing **data leakage** while smoothing scale-induced ravines), and convert to `float32` tensors with targets reshaped to `(N, 1)` to prevent silent broadcasting bugs.
+## Controlled Optimizer Benchmark (50 Full-Batch Epochs, $\eta = 0.001$)
 
-## Building the Network and Training Loop
+Resetting `torch.manual_seed(42)` right before creating each model gives every optimizer the exact same starting point *(note: an earlier un-reset baseline Adam run got $75.69\%$ accuracy with only $16\%$ churn recall because prior random calls shifted its starting weights!)*:
 
-`ChurnNetwork` subclasses `nn.Module` with `nn.Sequential`: `Linear(30, 32) -> ReLU -> Linear(32, 16) -> ReLU -> Linear(16, 1)`. Using $m(n+1)$ per layer gives **`992 + 528 + 17 = 1,537` learnable parameters**.
-
-Notice the final layer has **no Sigmoid**! It outputs a raw unbounded **logit** $z$ (log-odds; $z=0 \iff p=0.5$), paired with **`nn.BCEWithLogitsLoss()`**. Fusing Sigmoid and BCE via the log-sum-exp trick stops numerical underflow and $\log(0)$ blow-ups; you apply `torch.sigmoid(logits)` only at inference to get probabilities.
-
-In the PyTorch training loop (`50` full-batch epochs on CPU, `seed=42`, Adam `lr=0.001`), five habits are exam staples: `model.train()` enables training behavior, **`optimizer.zero_grad()`** wipes old gradients (PyTorch *accumulates* them by default!), `loss.backward()` runs autograd, `optimizer.step()` updates weights, and `loss.item()` grabs a plain float so the autograd graph doesn't leak memory. At test time, switch to `model.eval()` and `with torch.no_grad():`.
-
-The baseline Adam loss dropped cleanly from `0.6586` (epoch `10`) to `0.4835` (epoch `50`), hitting **`75.69%` test accuracy**—yet its `Churn` recall was a dismal **`0.16`** (precision `0.68`, $F_1$ `0.26`). It looked good overall only by leaning heavily on `No Churn` (recall `0.97`).
-
-## The Controlled Optimizer Benchmark: SGD vs. Adam vs. RMSprop
-
-To compare optimizers fairly, the lab reset `torch.manual_seed(42)` *inside* `train_model()` right before creating each network, keeping architecture, data, `BCEWithLogitsLoss`, `lr = 0.001`, and `50` full-batch epochs identical:
-
-| Optimizer | Final Training Loss | Test Accuracy | What Happened (50 Full-Batch Steps, $\eta = 0.001$) |
+| Optimizer | Final Train Loss | Test Accuracy | Plain-English Diagnosis |
 | :--- | :---: | :---: | :--- |
-| **SGD** | `0.7178` | `30.63%` | No momentum or adaptive scaling—stalled near coin-flip BCE (`ln 2 ≈ 0.693`) |
-| **Adam** | `0.5452` | `73.42%` | Escaped the plateau smoothly, though more conservative in just `50` steps |
-| **RMSprop** | **`0.4222`** | **`79.96%`** | Immediate squared-gradient rescaling drove the fastest, lowest-loss descent |
+| **SGD** | $0.7178$ | $30.63\%$ | Barely moved—stuck near random $50/50$ guessing ($\ln 2 \approx 0.693$)! |
+| **Adam** | $0.5452$ | $73.42\%$ | Escaped the flat start, progressing steadily but conservatively in $50$ steps. |
+| **RMSprop** | **$0.4222$** | **$79.96\%$** | Rescaled steep/flat features immediately—best loss & accuracy! |
 
-> [!note] Why Did Adam Score `75.69%` Earlier vs. `73.42%` Here?
-> An earlier `ChurnNetwork` instantiation consumed PyTorch's RNG state after `torch.manual_seed(42)`, giving the baseline a luckier starting point! Resetting the seed inside `train_model()` removes initialization bias—and proves short `50`-step runs are sensitive to starting weights (plus hardware/PyTorch versions).
+**Best Model (`RMSprop`) Confusion Matrix ($1{,}407$ test customers):** $913$ True Negatives, $120$ False Positives, $162$ False Negatives (missed churners!), $212$ True Positives $\implies$ Churn **Recall** $= \frac{212}{374} = 56.68\%$, **Precision** $= \frac{212}{332} = 63.86\%$.
 
-Checking **RMSprop's** confusion matrix (`1,407` test rows: `TN = 913`, `FP = 120`, `FN = 162`, `TP = 212`) shows **`56.68%` churn recall**, **`63.86%` churn precision**, and **`79.96%` accuracy**—far better than baseline Adam, yet still missing `162` of `374` real churners.
+**Why was minority churn recall still weak (and how to fix it)?** (1) **Class imbalance** ($73.5\%$ vs. $26.5\%$) lets `No Churn` dominate gradients, (2) **small dataset ($5{,}625$ rows)** risks overfitting without regularizers, and (3) **full-batch training** did only $50$ total updates. **Fixes:** Use mini-batch `DataLoader`, upweight positives via `pos_weight` or **Focal Loss**, lower the decision threshold below $0.5$, and add Dropout/$L_2$/early stopping.
 
-## Why High Accuracy Lied (and Why MLPs Hit a Wall on Images)
-
-Three culprits explain the weak minority recall: **class imbalance** (`73.5%` / `26.5%` under unweighted loss and a `0.5` threshold), **overfitting risk** on just `5,625` rows with no regularization, and **crude full-batch training** (`50` total updates, no mini-batch `DataLoader`, no LR schedule). The practical fixes map straight back to Sections 1.1–1.2: mini-batch `DataLoader`, optimizer-specific tuning (higher $\eta$ + momentum for SGD), `pos_weight` in `BCEWithLogitsLoss` or **Focal Loss**, **threshold tuning** below `0.5`, Dropout/$L_2$ + early stopping, and tracking class-level precision, recall, $F_1$, and confusion matrices.
-
-And notice the grand bridge to **Week 2**: our MLP thrived here because `30` flat columns have no spatial layout (`1,537` parameters). Flatten a single `224 × 224 × 3` RGB image (`150,528` inputs) into just *one* `1,000`-unit dense layer and you destroy 2D geometry while exploding past **`150 million` parameters**. That sets up **Convolutional Neural Networks (CNNs)**.
+*(Bridge to Week 2: A dense MLP worked here because $30$ flat columns take only $1{,}537$ weights—but feeding a $224 \times 224 \times 3$ photo into a dense layer destroys 2D pixel layout and explodes past $150\text{ million}$ weights in Layer 1 alone!)*
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# Quick Exam Cheat Sheet
 
-## Key Terms & Plain-English Meanings
+## Plain-English Word List
 
-| Term | Plain-English Meaning |
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Representation Learning** | Automatically turning raw tangled inputs into layered semantic features (edges → parts → objects). |
-| **Backpropagation** | Reverse-mode chain rule computing all $P$ gradients in one $O(P)$ backward sweep by caching forward activations. |
-| **Vanishing Gradient** | Repeated multiplication of `< 1` local derivatives shrinks early-layer gradients near zero, stalling training. |
-| **Dead Neuron** | ReLU unit stuck at $z \le 0$, outputting `0` with `0` gradient permanently. |
-| **Epoch / Iteration / Batch** | Epoch = 1 full dataset pass; Batch = samples per update; Iteration = 1 mini-batch weight update. |
-| **Saddle Point** | Zero-gradient spot curving up in some directions and down in others—dominates high-dimensional DL surfaces. |
-| **GEMM** | Dense matrix–matrix multiplication—the core compute primitive GPUs optimize via tiling and coalesced reads. |
-| **Arithmetic Intensity** | FLOPs computed per byte moved from memory; separates memory-bound vs. compute-bound workloads. |
-| **Roofline Model** | Charts throughput vs. arithmetic intensity, bounded by peak bandwidth ("memory wall") or peak FLOPs. |
-| **Logit vs. Probability** | Logit = unbounded raw log-odds ($z \in (-\infty, \infty)$); apply Sigmoid/Softmax to get probabilities in $(0, 1)$. |
-| **Data Leakage** | Fitting scalers/transforms using test data (e.g., fitting `StandardScaler` before the train/test split). |
-| **Precision / Recall / $F_1$** | Precision = purity of positive flags; Recall = share of real positives caught; $F_1$ = their harmonic mean. |
+| **Feature / Feature Engineering** | A measurable data column / humans manually crafting those columns for classical ML. |
+| **Tensor** | Multi-dimensional number grid (scalar, vector, matrix, or 4-D image batch). |
+| **Parameters vs. Hyperparameters** | Internal weights/biases learned by training vs. external settings chosen by the engineer. |
+| **Representation Learning** | Automatically bending raw messy inputs into an organized space grouped by meaning. |
+| **Backpropagation** | Applying the calculus chain rule backward (output $\to$ input) to score every weight's error blame in $O(P)$ time. |
+| **Vanishing Gradient** | Gradients shrinking exponentially ($<1$ multiplied across deep layers) until early layers freeze. |
+| **ReLU / Dead Neuron** | $\max(0, z)$ keeps slope $= 1$ for $z > 0$ / neuron stuck forever at $z \le 0$ with $0$ gradient (fixed by Leaky ReLU/ELU). |
+| **Epoch / Mini-Batch / Iteration** | One full dataset pass / one small slice of samples / one weight update. |
+| **Momentum / RMSProp / Adam** | Gradient velocity / per-weight squared-gradient scaling / both combined (default optimizer). |
+| **Saddle Point / Hessian** | Flat point curving up in some axes and down in others (main deep-net trap) / huge $P \times P$ curvature matrix. |
+| **$L_1$ (Lasso) vs. $L_2$ (Ridge)** | Penalty forcing useless weights to exact $0$ (sparse) vs. smoothly shrinking all weights. |
+| **GEMM / Arithmetic Intensity** | Fast GPU matrix multiplication / math ops performed per byte moved from memory. |
+| **Roofline Model / Memory Wall** | Chart separating bandwidth-starved workloads from full-speed compute-bound workloads. |
+| **Quantization / Kernel Fusion** | Shrinking 32-bit weights to 8/4-bit / merging adjacent ops on chip to cut memory trips. |
+| **Logit / `BCEWithLogitsLoss`** | Raw unbounded log-odds score before Sigmoid / numerically safe fused Sigmoid + binary cross-entropy. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **Why Deep Learning over Traditional ML—and why depth over width?**
-   Contrast manual features + early saturation + tabular focus vs. automated representation learning + continuous scaling + unstructured data; cite the **Universal Approximation Principle** vs. **hierarchical feature reuse** and exponential efficiency of depth; note traditional ML still wins on small, clean tabular datasets requiring interpretability.
-2. **Explain vanishing gradients and how modern networks beat them.**
-   Walk through chain-rule multiplication of small derivatives (Sigmoid max slope `0.25`; $0.25^{10} \approx 9.5 \times 10^{-7}$), then give the three fixes: **ReLU** (unit slope for $z > 0$), **Batch Normalization** (keeps inputs out of saturation, smooths surface), and **Skip/Residual Connections** ($\mathbf{y} = F(\mathbf{x}) + \mathbf{x}$ gives `+1` gradient highway).
-3. **Compare optimizers and loss functions for a given scenario.**
-   Map **SGD** (baseline, struggles in ravines), **Momentum** (velocity cancels zigzagging), **RMSProp** (per-parameter squared-gradient damping for non-stationary tasks), and **Adam** (both combined, default choice). Pair **MSE** (outliers hurt), **MAE** (robust, kink at `0`), **Huber** (hybrid), **Cross-Entropy** (punishes confident wrongs), **Focal Loss** (imbalanced rare events), and **KL Divergence** (VAEs/distillation).
-4. **Compute linear layer parameters/memory and diagnose hardware bottlenecks.**
-   Use $m(n+1)$ per layer plus activation memory and optimizer states (Adam triples parameter state). Explain CPU (low latency) vs. GPU (high throughput), **Roofline** memory-bound vs. compute-bound regimes, and fixes: **Tensor Cores / mixed precision**, **TPU systolic arrays**, **quantization**, **batching**, and **kernel fusion**.
-5. **Critique a PyTorch binary classifier beyond accuracy.**
-   Mention `BCEWithLogitsLoss` (log-sum-exp numerical stability over `Sigmoid + BCELoss`), `zero_grad()` (default accumulation), `model.eval()` + `torch.no_grad()`, train-only scaling (no leakage), controlled seed resetting, why accuracy misleads on imbalanced churn (`73.5%` majority), and fixes (`pos_weight`, Focal Loss, threshold tuning, `DataLoader`, regularization).
-
-## Common Traps to Avoid
-
-- **Overloaded words:** Layer **bias** ($b$, additive shift) $\neq$ statistical bias (underfitting) $\neq$ dataset/social bias. An **activation function** (e.g., ReLU) $\neq$ **activations** (the cached forward-pass output tensors eating VRAM).
-- **Peak TFLOPs illusion:** High advertised FLOPs mean nothing if your workload is **memory-bound** (low arithmetic intensity)—bandwidth, not capacity or FLOPs, is the bottleneck.
-- **Weight decay vs. $L_2$:** Equivalent in vanilla SGD, **not** identical under adaptive optimizers like Adam.
-- **PyTorch silent bugs:** Forgetting `optimizer.zero_grad()` accumulates gradients across steps; forgetting `.view(-1, 1)` on targets causes shape broadcasting bugs; adding `nn.Sigmoid()` before `BCEWithLogitsLoss` double-applies Sigmoid!
+1. **"When should you choose Deep Learning over Traditional ML, and why do deep networks beat shallow wide ones?"** — Contrast tabular/small/interpretable tasks (Traditional ML) against unstructured images/text/audio with massive data and continuous scaling (Deep Learning). Cite the **Universal Approximation Principle** (one wide layer works in theory), then explain **hierarchical feature reuse** (deep layers share edges $\to$ parts $\to$ objects compactly instead of exponentially many neurons).
+2. **"What causes the Vanishing Gradient Problem, and how do modern networks solve it?"** — Explain reverse chain-rule multiplication of derivatives $< 1$ (e.g., Sigmoid max slope $0.25 \implies 0.25^{10} \approx 10^{-6}$ freezing early layers). Give the 3 fixes: **ReLU** (constant slope $1$ for $z > 0$), **Batch Normalization** (keeps activations out of flat saturation zones), and **Skip/Residual Connections** ($F(x)+x$ adds a $+1$ gradient highway).
+3. **"Compare SGD, Momentum, RMSProp, and Adam, and explain what dominates high-dimensional loss landscapes."** — Show how vanilla SGD zigzags in steep ravines and stalls on plateaus; **Momentum** builds velocity to cancel zigzags, **RMSProp** scales each weight by squared gradients, and **Adam** combines both. Highlight that **saddle points** (not local minima!) dominate in $10^6+$ dimensions, and since the $P \times P$ Hessian is intractable, Adam approximates curvature cheaply.
+4. **"Explain the Roofline Model and why high advertised GPU TFLOPs don't guarantee fast training."** — Distinguish memory capacity vs. bandwidth and define **Arithmetic Intensity** ($\text{FLOPs}/\text{Bytes}$). Quote $\text{Runtime} = \max(\text{Compute}/\text{Peak Compute}, \text{Data}/\text{Peak Bandwidth})$: low-intensity ops hit the **Memory Wall** (cores wait on HBM). Explain how **Tensor Cores (mixed precision)**, **TPU systolic arrays**, **quantization**, **batching**, and **kernel fusion** cut memory traffic.
+5. **"Walk through the PyTorch churn pipeline and diagnose why 76%–80% accuracy still hides weak churn detection."** — Cover cleaning (`TotalCharges` blanks, `drop_first=True`, leakage-free `StandardScaler`, stratified split), `ChurnNetwork` ($1{,}537$ params via $m(n+1)$), `BCEWithLogitsLoss` stability, and the 5-step loop (`zero_grad` $\to$ `backward` $\to$ `step`). Point out the $73.5\% / 26.5\%$ imbalance (Adam got $16\%$ recall; RMSprop beat SGD/Adam at $79.96\%$ acc / $56.68\%$ recall) and prescribe `DataLoader`, `pos_weight`/Focal Loss, threshold tuning, and Dropout/$L_2$.

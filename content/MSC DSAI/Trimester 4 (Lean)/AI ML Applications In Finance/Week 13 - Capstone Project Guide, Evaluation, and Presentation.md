@@ -1,232 +1,168 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Week 13 takes off the training wheels—turning an ambiguous financial business problem into a leakage-free, baseline-benchmarked, governance-ready capstone analysis that non-specialists can actually act on.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/AI ML Applications In Finance/Week 13 - Capstone Project Guide, Evaluation, and Presentation.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** How do you take a vague real-world finance problem—with no pre-cleaned dataset or preset target—scope one sharp question, audit and model it honestly without leaking future data, and defend your recommendation to executives, risk officers, and technical peers?
+> **Read Time:** ~9 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/AI ML Applications In Finance/Week 13 - Capstone Project Guide, Evaluation, and Presentation.md>)
+> *(Currency key: **₹** = Indian Rupees; 1 lakh = 100,000; 1 crore = 100 lakh = 10 million.)*
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: Putting All 12 Weeks Together Without Training Wheels
 
-For twelve weeks, the course handed you clean pieces of the puzzle one at a time. Weeks 1–4 built the institutional world (digital identity, DPI, capital markets, insurance). Weeks 5–6 hammered home data auditing and honest validation. Weeks 7–11 gave you the modeling toolkit—credit risk, fraud, time series, NLP, and GenAI—and Week 12 wrapped everything in compliance, financial crime, and open-banking governance.
-
-In real banking and fintech, though, nobody hands you a tidy CSV with a pre-labeled target column and a neat lab prompt. Problems walk through the door as messy business symptoms: *"Delinquencies are creeping up,"* or *"Our fraud team is drowning in manual alerts."* Week 13 is the final dress rehearsal where you act like a real financial AI practitioner from start to finish. You have to frame one decision-linked question, source compliant data and hunt down hidden traps, build honest baselines before touching complex models, and defend your limits in front of executives, risk reviewers, and fellow quants.
-
-The story moves in four crisp acts: **scope** one sharp question (13.1), **source, audit, and justify** your data and modeling choices (13.2), **evaluate and present** honestly to a mixed institutional audience (13.3), and execute the whole journey inside the checkpoint-driven **Capstone Workbook** (13.4).
+In Weeks 1–12, every lab handed you a clean question and starter files. **Week 13 takes off the training wheels!** Real finance jobs start with messy business symptoms (*"late payments are rising"* or *"our fraud team is buried in alerts"*), not tidy Kaggle CSVs. Your capstone proves you can act like a trustworthy financial AI practitioner across four stages: scope one material question (`13.1`) → source ethical data, run real EDA & justify every choice (`13.2`) → pass an executive/risk review cleanly (`13.3`) → execute the checkpoint-driven **End-to-End Capstone Workbook** (`13.4`).
 
 ---
 
-# 13.1 Scoping a Real Financial Question (Before Touching Code)
+# 13.1 Capstone Requirements, Course Integration & Scoping
 
-The single biggest mistake newcomers make is rushing straight into Python. The capstone instead mirrors institutional reality: it rewards **depth on one focused problem** over superficial breadth across five flashy algorithms. A complete project stands on four pillars: **problem framing**, **data and methodology**, **actual results**, and a candid **limitation assessment**.
+A strong capstone picks **one real financial problem**, applies at least one substantial course AI/ML method, and delivers **four integrated pillars**:
+1. **Problem Framing:** One clear, decision-linked business question.
+2. **Data & Methodology:** Ethical sourcing, quality audit, domain features, and leak-free modeling.
+3. **Actual Results:** Honest metrics benchmarked against a **real operational baseline** (the bank's current rule, DTI cutoff, or simple logistic scorecard—**NOT** a dummy majority-class guess!).
+4. **Limitation Assessment:** Candid statement of where the model fails and must not be trusted.
 
-And notice one huge twist about **baselines**. In a generic ML class, a baseline might be a dummy majority-class guesser. In finance, your baseline is the **incumbent production policy**—the rule-based fraud filter, fixed debt-to-income cutoff, or interpretable logistic regression scorecard already running the business.
+**Rule of thumb: Depth on ONE focused problem beats shallow breadth across five fancy models!** Every capstone MUST combine **Modules 5 & 6** (mandatory data quality + leak-free evaluation) with $\ge 1$ **applied module (Modules 7–12)**:
+- *Modules 2–3:* Pipelines & **reconciliation matching logic** (matching two independent records, e.g., bank ledger vs. card-network file, to fix mismatches).
+- *Module 7:* Credit **default** ($90+$ days overdue—distinct from software default!), scorecards & **cutoff analysis** (approval thresholds balancing interest income vs. loan losses).
+- *Module 8:* Fraud & **card-testing velocity features** (spotting bursts of tiny ₹$50$ / USD $1$ stolen-card test charges).
+- *Module 9:* Chronological **walk-forward backtesting** & stationarity.
+- *Modules 10–12:* Financial NLP, GenAI guardrails, and **RegTech / model risk governance** (independent challenge committees & audit trails—not just IT logins!).
 
-## How the Whole Course Plugs Together
+**Timeline & Format:** Plan backward from the deadline across 4 phases (*Scoping → Data & EDA → Modeling & Evaluation → Write-up & Presentation*). **Front-load scoping!** Use live sessions and discussion prompts like real pre-coding design reviews. *Individual capstones* give full control (tight scope needed); *group capstones* handle larger workstreams (watch coordination & fragmented writing).
 
-Every capstone is required to combine two **mandatory foundations** (Modules 5 and 6) with at least one **applied domain module** (Modules 7–12). You also carry forward engineering patterns from Modules 2–3.
+## Narrowing a Big Idea into a Material, Answerable Question
 
-| Module(s) | Core Technical Focus | Role in the Capstone |
-|---|---|---|
-| **Modules 2 & 3** | Pipelines, reconciliation matching logic, governance basics | Reusable matching (e.g., comparing internal bank ledgers vs. card-network settlement files) and structure |
-| **Module 5** | Data quality assessment & EDA | **Mandatory:** auditing missingness, duplicates, outliers, and formatting |
-| **Module 6** | Honest splits, evaluation rigor, class imbalance | **Mandatory:** leakage-free validation, decision-matched metrics, precision–recall trade-offs |
-| **Module 7** | Credit risk, scorecards, explainability | Predicting **default** ($90+$ days past due), scorecards, and approval **cutoff analysis** |
-| **Module 8** | Fraud & anomaly detection | Transaction fraud, rolling **velocity features** for card-testing micro-probes (e.g., ₹50 or \$1) |
-| **Module 9** | Time-series forecasting & backtesting | Stationarity/differencing and strict chronological **walk-forward validation** |
-| **Modules 10 & 11** | Financial NLP & Generative AI | Document classification, sentiment, and responsible GenAI extensions with controls |
-| **Module 12** | Financial crime, RegTech & governance | Compliance framing, independent challenge committees, audit trails, and accountability |
+In finance, a finding is **material** only if its economic impact (losses avoided, margin saved, staff hours freed) is big enough to change a real decision. A well-scoped topic has **(1) one clear question**, **(2) verified data access**, **(3) weeks-not-months feasibility**, and **(4) direct course alignment**.
 
-*(Quick vocabulary check: financial **default** means contractual failure to repay—usually $90+$ days past due—not a software preset. And institutional **governance** means challenge committees, audit trails, and regulatory accountability over customer-affecting models, not IT login permissions.)*
+Use the **Three-Stage Narrowing Funnel**:
+1. **Stage 1 — Broad Domain:** e.g., *Fraud detection* (too vague—lumps together incompatible **application fraud**, **insider trading**, **money laundering**, **insurance claims fraud**, and **payment fraud**!).
+2. **Stage 2 — Specific Subtype:** *Transaction fraud on real-time payment authorization logs*.
+3. **Stage 3 — Concrete, Testable Question:** *"Can velocity-based features meaningfully improve detection of card-testing fraud specifically, compared to a baseline model without them?"*
 
-## Timeline, Collaboration, and Choosing the Right Size
-
-Plan **backward** from the deadline across four phases: (1) scoping, (2) data sourcing & EDA, (3) modeling & evaluation, and (4) writing & presenting. Front-load scoping—if your objective is fuzzy or your data is missing, no amount of hyperparameter tuning at the end will save you. Live sessions and discussion prompts serve the same role as pre-coding design reviews with bank sponsors: surfacing blind spots early.
-
-| Dimension | Individual Capstone | Group Capstone |
-|---|---|---|
-| **Decision ownership** | Unilateral control over scope and narrative | Shared ownership requiring early consensus |
-| **Feasible scope** | Tightly bounded to solo bandwidth | Broader workstreams via task division |
-| **Primary risk** | Over-scoping beyond one person's time | Coordination drag and fragmented writing |
-
-## Narrowing an Idea & Respecting Legal Boundaries
-
-A good financial question respects **materiality**—meaning the economic impact (losses avoided, margin saved, analyst hours freed) is big enough to actually change a decision. Four checks define a well-scoped topic: **one clear business question**, a **realistic data path**, **time-bounded feasibility**, and **direct course alignment**.
-
-To turn a vague urge into a testable hypothesis, run it through the **three-stage narrowing funnel**:
-
-```mermaid
-flowchart LR
-    A["Stage 1: Broad Domain (e.g., Fraud detection)"] --> B["Stage 2: Specific Subtype (e.g., Real-time payment auth logs)"]
-    B --> C["Stage 3: Testable Question (Velocity features vs. baseline on card-testing)"]
-```
-
-Why does this funnel matter? The worked example nails it: *"fraud"* is not one problem. **Application fraud** (fake loan identities), **insider trading**, **money laundering**, **insurance claims fraud**, and **payment fraud** have completely different data schemas and stakeholders. Narrowing from *"build a fraud model"* to *"Do velocity-based features meaningfully improve card-testing fraud detection over a baseline without them?"* pins down the exact phenomenon, the Module 8 mechanism, and the benchmark.
-
-> [!warning] Three Scoping Traps (and Two Legal Lines You Cannot Cross)
-> **Traps:** (1) committing before confirming labeled data exists, (2) chasing breadth over depth, and (3) picking buzzword-heavy architectures for impressiveness over feasibility.
-> **Legal boundaries:** Great topic ideas often come from workplace bottlenecks or unresolved course tensions (like eKYC onboarding friction vs. fraud prevention, or **cloud concentration risk**). Still, workplace access never waives confidentiality: you may **never** expose **PII** (Personally Identifiable Information—names, tax IDs, account numbers) or **MNPI** (Material Non-Public Information—confidential market-moving corporate facts). Stick strictly to public, synthetic, or formally authorized anonymized/aggregated data.
+> [!warning] Three Classic Scoping Traps (and Data Ethics!)
+> 1. **Picking a topic before checking data exists.**
+> 2. **Chasing breadth over depth** (cramming 4 models shallowly).
+> 3. **Picking buzzwords over feasibility** (fancy architecture that stalls on bad data).
+>
+> **Strict Data Ethics:** Even if inspired by your workplace (or course tensions like **eKYC friction** vs. fraud, or **cloud concentration risk**), **NEVER** use unauthorized **PII** (customer names/IDs/accounts) or **MNPI** (secret market-moving corporate figures). Use only public, synthetic, or formally approved anonymized data!
 
 ---
 
-# 13.2 Data Sourcing, Auditing, and Documenting the "Why"
+# 13.2 Data Sourcing, EDA & Documenting the "Why"
 
-Once your question is sharp, the story shifts to trust. In finance, even a brilliant model collapses if the data breaks licensing rules, encodes silent bias, or peeks into the future.
+| Sourcing Path | Examples | Mandatory Checks |
+| :--- | :--- | :--- |
+| **Public Datasets** | Kaggle, government portals, academic repos | Verify license/terms, quality & fit *before* committing |
+| **Synthetic Data** | Programmatically generated (like course labs) | Document generation rules, assumptions & limits openly |
+| **Organizational Data** | Approved workplace extracts | Written authorization + full anonymization/aggregation |
 
-## Picking Data Without Importing Hidden Biases
+**Audit 3 classic financial data hazards:** **(1) Licensing/redistribution rules** (publicly viewable $\neq$ free to scrape/share), **(2) Survivorship bias** (missing bankrupt/delisted firms inflates backtests), and **(3) Selection bias** (loan tables only record repayment for *approved* borrowers, never rejected ones!).
 
-| Sourcing Path | Examples | What You Must Verify & Document |
-|---|---|---|
-| **Public Datasets** | Kaggle, government portals, academic repos | Data quality, license/redistribution terms, and fit to your question |
-| **Synthetic Data** | Generated tables mirroring course labs | Exact generation assumptions, structural patterns, and extrapolation limits |
-| **Organizational Data** | Proprietary workplace extracts | Formal coursework authorization plus complete anonymization or aggregation |
+## Module 5 Data Quality Audit & Purposeful EDA
 
-Watch for three classic financial data hazards across all paths: **licensing restrictions** (publicly viewable regulatory or exchange tables often ban scraping or redistribution), **survivorship bias** (historical datasets that quietly drop bankrupt firms, delisted stocks, or closed funds inflate backtests), and **selection bias** (lending datasets only show repayment outcomes for *approved* borrowers—never rejected ones).
+Before touching any model, check four things:
+1. **Missing values & Informative Missingness:** Never blindly fill medians! A missing credit-bureau score often marks a "thin-file" first-time borrower—a real risk signal you destroy if you overwrite it without a missingness flag!
+2. **Duplicates:** Retried payment-gateway settlement rows inflate counts or leak across train/test.
+3. **Implausible outliers:** Separate data bugs (negative counts, paise-vs.-rupee glitches) from true extremes (huge corporate wires, market crashes).
+4. **Inconsistent formatting:** Currency symbols in number columns, messy text categories, UTC vs. local exchange timestamps.
 
-## Module 5 Quality Audits & EDA That Drives Decisions
+**Good EDA** logs every issue fixed, uses **purposeful question-driven charts** (not random decorative heatmaps), notes narrow **market regimes** (e.g., low-rate boom vs. high-inflation hike cycle), and **visibly drives modeling choices** (imbalance → PR metrics; non-stationarity → differencing; informative missingness → flags). **Time-box EDA** so you don't polish charts forever!
 
-Before fitting a single model, audit four data-quality dimensions:
+## Modeling Documentation: Explain "Why," Not Just "What"
 
-1. **Missing values & informative missingness:** Check whether blanks correlate with the target before imputing. In lending, a missing bureau score often flags a *"thin-file"* first-time borrower—slapping in the median destroys a real risk signal.
-2. **Duplicate records:** Catch exact or near-duplicates (like retried payment-gateway settlement messages) that double-count volume or leak the same entity into both train and test sets.
-3. **Implausible outliers:** Separate genuine corruption (negative counts, paise-vs.-rupee or cent-vs.-dollar unit mismatches) from real extreme events (corporate treasury wires, market crashes).
-4. **Inconsistent formatting:** Standardize mixed data types, dirty category strings, currency symbols inside numeric fields, and UTC vs. local exchange timestamps.
+Follow a strict sequence: restate question → domain-justified features → **leak-free operation order** (scale, impute, and resample strictly *after* splitting to stop **look-ahead bias**) → benchmark against transparent baselines.
 
-Good EDA is **not** a wall of pretty heatmaps. It delivers a **decision log** of every defect found and fixed, **purposeful charts** answering specific questions, and candid **data limitations**—including whether your sample only spans one **market regime** (for instance, a low-rate credit boom rather than a high-inflation downturn). Crucially, every EDA finding must drive a modeling choice: severe **class imbalance** ($<1\%$ fraud or prime defaults) pushes you to precision–recall metrics; **non-stationarity** justifies differencing (Module 9); informative missingness argues for missingness flags. And **time-box EDA** so you actually leave time to model.
+Banks' **Model Risk Management (MRM)** teams care about **why**:
+- **Why this model?** E.g., Logistic regression fits small samples and consumer-lending **adverse action** rules (banks must legally tell rejected applicants *specific* understandable reasons like high utilization or recent missed payments!).
+- **Why this metric?** Match the decision: **AUC-ROC** or **KS statistic** (maximum vertical gap between cumulative score curves of "bads" and "goods") for ranking, **average precision** for rare fraud/AML under high false-alarm costs, **walk-forward RMSE** for time series.
+- **Honest reporting & code reuse:** Briefly report failed runs (no cherry-picking!). Reusing course lab code is great *if* you adapt and justify every piece.
 
-## Documenting "Why" Over "What"—and Translating to P&L
-
-Structure your modeling story in order: restate the question and algorithm fit $\to$ justify engineered domain features $\to$ enforce **strict operation ordering** (all scaling, imputation, and resampling happen strictly *after* splitting to prevent **look-ahead bias**) $\to$ benchmark against transparent baselines.
-
-Your code already shows *what* ran. Your narrative must justify **why**—the exact standard a bank's **Model Risk Management (MRM)** team and external auditors enforce:
-
-- **Model selection rationale:** Under consumer-lending **adverse action** rules, banks must give declined applicants clear, intelligible denial reasons (like high utilization or recent delinquency). That regulatory reality often favors a transparent scorecard over an opaque black box.
-- **Metric selection rationale:** Match the metric to the decision. Use **AUC-ROC** or the **Kolmogorov–Smirnov (KS) statistic** (maximum vertical gap between cumulative score curves of "bads" and "goods") for ranking/cutoff discrimination; **average precision** for rare events with steep false-alarm costs; **walk-forward RMSE** for chronological forecasting.
-- **Honest results & reused code:** Summarize unsuccessful experiments instead of cherry-picking your best run. Reusing earlier lab code (like Module 3 reconciliation or Module 7 scorecards) is welcome as *thoughtful adaptation*—understand, tailor, and justify it.
-
-> [!warning] The Most Commonly Missed Step: Translating Metrics into Money
-> Stopping at *"AUC = 0.82"* leaves decision-makers stranded. Connect statistical lift directly to **P&L materiality**: in credit, shifting a cutoff trades **expected credit loss avoided** against interest foregone from good borrowers, tracked in **basis points** ($1\text{ bp} = 0.01\% = 0.0001$, so cutting credit losses from $2.40\%$ to $2.15\%$ saves $25\text{ bps}$) of net lending **margin** *(here, profitability spread or trading collateral—not an SVM boundary margin)*. In fraud, tune thresholds across prevented fraud losses, **false-decline revenue preserved**, and **analyst review hours saved**.
+> [!warning] The #1 Most Commonly Missed Capstone Step: Business / P&L Translation!
+> Stopping at *"AUC = 0.84"* gives executives nothing to act on! Always translate scores into **financial materiality** on the P&L:
+> - **Credit:** Moving a score cutoff cuts expected credit loss from $2.40\%$ to $2.15\%$ = **$25\text{ bps}$** ($1\text{ bp} = 0.01\%$) of net lending **margin** saved *(profit spread—different from SVM margin!)* vs. lost interest on good customers.
+> - **Fraud:** Balancing fraud losses prevented vs. **false-decline revenue preserved** (not annoying good cardholders!) and **analyst review hours saved**.
 
 ---
 
-# 13.3 Evaluation, Mixed-Audience Storytelling, and Discipline
+# 13.3 Evaluation Rubric, Mixed-Audience Presentation & Practitioner Discipline
 
-Even flawless technical work dies in committee if reviewers spot overclaiming, tacked-on charts, or jargon-heavy slides. Capstone grading mirrors the pre-deployment checklist of an **MRM team** or **Credit Committee**—and notice that *algorithmic complexity is not on the rubric*.
+Grading mirrors a real **MRM** or **Credit Committee** review across **four criteria**: **(1) Problem Framing & Business Relevance**, **(2) Technical Execution** (leak-free splits, realistic baselines, matched metrics), **(3) Critical Thinking & Honest Limitations**, and **(4) Communication Clarity**. *(Notice: algorithmic complexity is NOT graded—an airtight logistic regression with clean P&L logic beats an unexplained deep net!)*
 
-| Rubric Dimension | What Reviewers Actually Check | Strong Signal |
-|---|---|---|
-| **1. Problem Framing & Relevance** | Is the question clear, motivated, and answerable? | Tight decision scope, verified data fit, clean method alignment |
-| **2. Technical Execution** | Are techniques, splits, and imbalance handled right? | Leakage-free order, realistic baselines, domain features, matched metrics |
-| **3. Critical Thinking & Limitations** | Do you honestly engage with where the model breaks? | Explicit data gaps, generalization limits, failed runs, next steps |
-| **4. Communication & Clarity** | Can a stranger read it and understand the decision? | Clean structure, purposeful visuals, transparent logs, P&L translation |
+> [!warning] Two Pitfalls That Sink Good Projects
+> 1. **Overclaiming Production Readiness:** Pretending historical accuracy guarantees live safety ignores **assumption risk** (future regimes changing) and creates unguarded monetary **exposure** (actual rupees at risk). Committees trust **failure-mode honesty**—clearly naming where the model must NOT be used!
+> 2. **Retroactive EDA:** Skipping upfront data checks and bolting on disconnected charts afterward.
 
-## Two Pitfalls & the Four-Question Self-Check
+**4-Question Pre-Submission Self-Check:** (1) Do results connect back to the opening business question? (2) Is *why* documented for every choice? (3) Are ugly limitations stated plainly? (4) Can a stranger follow the whole report alone?
 
-Two failure modes reliably sink otherwise solid projects. First is **overclaiming results**: promising live production readiness ignores **assumption risk** (assuming tomorrow's regime looks like yesterday's training window) and creates unhedged financial **exposure** *(the actual dollar or rupee amount at risk of loss—not publicity)*. Committees respect **failure-mode honesty**: saying clearly where your model should *not* be trusted (such as unseen new-to-credit segments or macro shocks). Second is **insufficient or retroactive EDA**—silent defects left inside the pipeline, disguised with decorative post-hoc charts.
+## Presenting to Three Audiences at Once
 
-Before submitting, ask yourself four quick questions: (1) Does the business question line up cleanly with final outputs and policy recommendations? (2) Did I document *why* every major choice was made? (3) Are inconvenient caveats stated plainly? (4) Could an unfamiliar reviewer follow the whole chain standalone?
+Real financial reviews put three groups in one room:
+- **Business Leaders** (Credit Committee, Underwriting Leads, Portfolio Managers, Ops Heads): care about P&L, friction, staffing.
+- **Risk & Compliance** (CRO, Compliance, MRM, Auditors, Regulators): care about legality, explainability, subgroup fairness, audit trails, tail risk.
+- **Technical Peers** (Data Scientists / Quants): probe leakage, baselines, uncertainty, reproducibility.
 
-## Talking to Three Rooms at Once
+**Solution:** Split deliverables into a decision-first **Executive Summary** + reproducible **Technical Appendix**. Follow three presentation rules: **(1) Lead with the business question & headline answer first**, **(2) Use clean visuals over giant number tables**, and **(3) Pass the One-Sentence Simplicity Test** (explain your core mechanism in one plain sentence!).
 
-Financial reviews put three distinct audiences in the same room:
-- **Business Leaders** (Credit Committee chairs, Underwriting Leads, Portfolio Managers, Operations Heads) care about P&L impact, customer friction, and operational feasibility.
-- **Risk & Compliance Reviewers** (CROs, Compliance Heads, independent MRM, internal auditors, regulatory examiners) care about legal defensibility, explainability, subgroup fairness, audit trails, and tail risk.
-- **Technical Peers** probe split integrity, leakage, baseline fairness, statistical uncertainty, and reproducibility.
+**Handling tough limitation questions:** Remember **"validation"** means two things—an ML holdout split vs. a bank's independent **model validation** stress-testing stability across different **market cycles** (booms + recessions). Model answer when asked *"Is it ready for live production?"*:
+> *"This model performs well specifically on the historical period I tested, but I would want to validate it further across an additional, different market cycle before fully trusting it in live production use."*
 
-Solve this by splitting your deliverable in two: a decision-first **executive summary** (question, headline result with uncertainty, recommendation, explicit non-claims) backed by a reproducible **technical appendix**. During the presentation itself: **lead with the question and key finding first**, **favor visuals over dense numeric tables**, and pass the **one-sentence simplicity test**—if you cannot explain your core mechanism in one jargon-free sentence, you don't own it yet.
-
-When risk reviewers push back on assumptions, don't get defensive and don't collapse into vague hedging. Remember also that **validation** is an overloaded word: in ML notebooks it means a holdout split; in regulated banking, **model validation** is an independent review (separate from model builders) checking conceptual soundness, data lineage, stress sensitivity, and stability across distinct **market cycles**. So if asked whether your model is ready for live deployment, the worked example gives the golden template: *"It performs well specifically on the historical period I tested, but I would want to validate it further across an additional, different market cycle before fully trusting it in live production."*
-
-> [!summary] Four Pillars of Enduring Practitioner Discipline
-> 1. **Problem First, Model Second** — anchor in a real financial decision before picking algorithms.
-> 2. **Problem-Matched Evaluation** — align splits, baselines, and metrics to real constraints.
-> 3. **Point-in-Time Honesty** — separate what was knowable *at decision time* from hindsight knowledge.
-> 4. **Transparent Communication** — pair evidence-bounded findings with explicit limits, while keeping up with evolving supervisory guidance (such as circulars and annual reports from the **Reserve Bank of India (RBI)** and global regulators).
+**Four Enduring Pillars of Financial AI Discipline:** (1) **Problem first, model second**; (2) **Problem-matched evaluation**; (3) **Point-in-time honesty**; (4) **Transparent communication**—plus staying current with central-bank circulars (like **RBI** rules on digital lending, AI governance, and operational risk).
 
 ---
 
-# 13.4 Inside the Capstone Workbook (Your 11-Hour Playbook)
+# 13.4 End-to-End Capstone Workbook (`Week13_Capstone_Workbook.ipynb`)
 
-Section 13.4 turns all of that theory into `Week13_Capstone_Workbook.ipynb`—a free, standard-stack (`pandas`, `numpy`, `scikit-learn`, `matplotlib`, `RANDOM_STATE = 42`) scaffold with an ~11-hour budget and a companion reference (`Week13_Worked_Example.ipynb`, whose topic you may *not* copy; any voluntary paid tool must be disclosed with a free alternative).
+An $11$-hour guided scaffold targeting the 3-stakeholder mixed audience (using only Python/`pandas`/`numpy`/`scikit-learn`/`matplotlib`; **never copy** `Week13_Worked_Example.ipynb`!). Choose one of **3 Tracks**: **Track A (Public Dataset)**, **Track B (Extend a Week 5–12 Lab with a NEW question & NEW method)**, or **Track C (Own Synthetic Data with $\ge 1$ deliberately planted flaw** like informative missingness or temporal shift).
 
-First, pick one of three **tracks**:
-- **Track A (Public Dataset):** Real external sourcing, schema checks, and license/bias auditing.
-- **Track B (Extend an Earlier Lab):** Reuse a Week 5–12 dataset to answer a **new** question with a **different** method.
-- **Track C (Own Synthetic Data):** Generate data with documented assumptions and at least one deliberately planted flaw (e.g., informative missingness, severe imbalance, or temporal shift).
+## Five Built-In Diagnostic Helpers (`RANDOM_STATE = 42`)
 
-## Five Reusable Diagnostic Helpers (What They Do & Why They Matter)
+1. **`quality_report(df)`:** Prints rows, columns, exact duplicates, and per-column `dtype`, `missing_%`, `distinct` count, and sample value.
+2. **`leakage_scan(df, target, threshold=0.75)`:** Skips ID columns ($\ge 95\%$ unique) and computes **symmetric single-column ROC-AUC** to catch both positive and *inverse* post-outcome leaks (e.g., `days_before_writeoff` with $a_c = 0.08 \to 0.92$!):
+   $$
+   \text{AUC}_{\text{sym}}(c) = \max\bigl(a_c,\; 1 - a_c\bigr) \in [0.5, 1.0]
+   $$
+   Flags $\ge 0.75$ for point-in-time domain review (strong real signal vs. hindsight leak!).
+3. **`bootstrap_ci(metric_fn, y, scores, n=1000)`:** Computes a $95\%$ non-parametric **percentile bootstrap confidence interval** $[Q_{2.5}, Q_{97.5}]$ (skipping single-class rare-event resamples). *Key takeaway:* If a complex model's CI overlaps the simple baseline's CI (e.g., $[0.74, 0.84]$ vs. $[0.75, 0.83]$), extra complexity isn't justified!
+4. **`calibration_table(y, p, bins=5)`:** Splits scores into $5$ quintiles comparing `mean_predicted` vs. `observed_rate`—essential whenever raw probabilities set loan prices or reserves!
+5. **`capacity_report(y, scores, share=0.10)`:** Evaluates top-$n$ operational queues (`acted_on`, `found`, `precision`, `recall`, and **`lift`** $= \text{precision} / \text{base rate}$). *(Example: $10{,}000$ transactions, $1\%$ fraud base rate [$100$ frauds], $10\%$ capacity [$1{,}000$ reviews] catching $70$ frauds $\implies 7\%$ precision, $70\%$ recall, **$7.0\times$ lift** over random!)*
 
-Rather than writing boilerplate from scratch, the workbook gives you five guardrails enforcing Modules 5, 6, and 13:
+## Eight-Section Workflow & Five Final Pre-Flight Gates
 
-| Helper Function | What It Checks | Why It Matters in an Exam / Real Bank |
-|---|---|---|
-| `quality_report(df)` | Row/column counts, exact duplicates, per-column `dtype`, `missing_%`, `distinct`, sample row | Instantly flags text-typed numbers, IDs, constants, and missingness patterns |
-| `leakage_scan(df, target, threshold=0.75)` | Drops near-unique IDs ($\ge 95\%$ unique), encodes categories/medians, ranks single-column symmetric ROC-AUC | Catches *both* positive and inverse post-outcome leaks (e.g., `days_before_writeoff` at $0.08$ folds to $0.92$) |
-| `bootstrap_ci(metric_fn, y, scores, n=1000)` | $95\%$ percentile bootstrap CI (with a single-class guard for rare-event resamples) | Stops you from upgrading to a complex model when CIs overlap with a simple baseline |
-| `calibration_table(y, p, bins=5)` | Quintile comparison of mean predicted probability $\bar{p}_b$ vs. observed event rate $\bar{y}_b$ | Crucial when decisions need true probabilities (loan pricing, reserves, insurance), not just rankings |
-| `capacity_report(y, scores, share=0.10)` | Top-$n$ queue metrics: `acted_on`, `found`, `precision`, `recall`, and `lift` | Mirrors real staffing limits—e.g., reviewing only the top $10\%$ of daily transactions |
+| Section | Time | Core Work & Risk Controls | Checkpoint Question |
+| :--- | :---: | :--- | :--- |
+| **0. Scope** | 1h | 1-page plan: stakeholder, exact question, success metric, constraints, $\ge 2$ out-of-scope items | Can someone else tell what a *failed* project looks like? |
+| **1. Source Log** | 1h | 6-field Data Source Log (source, license, date, size/period, target definition, limits) | Do you have the legal right to use/share this data? |
+| **2. Understand Data** | 2h | `quality_report`, informative missingness, **temporal drift**, `leakage_scan`, $\ge 3$ question-titled charts | Log *every* removed/changed column and why. |
+| **3. Plan & Build** | 2.5h | Deployment-matched split (random, time-based, or **group-based** keeping one entity on one side), $\ge 2$ baselines, 4-column decision table | If the fancy model isn't clearly better, what will you recommend? |
+| **4. Evaluate Honestly** | 1.5h | **Single untouched test-set run**, `capacity_report`, `bootstrap_ci`, `calibration_table`, **subgroup error analysis** | State result + uncertainty in **one sentence** for a business head! |
+| **5. Risks & Governance** | 1h | 7-item **Model Card** (intended/non-intended use, limits, CI performance, weak subgroups, explainability, **post-launch monitoring & review triggers**, governance) | Which *single* limitation worries you most, and what would reduce it? |
+| **6. Mixed Presentation** | 1h | $\le 200$-word executive summary + **5-slide outline** (title + 1 point per slide) | Bridges business, risk, and technical readers |
+| **7. Career Plan** *(ungraded)* | 1h | Rate $8$ course skills ($1\text{–}5$ + evidence), pick $2$ of $7$ finance pathways (credit/MRM, fraud/AML, quant, data/ML eng, NLP/GenAI, RegTech, product), write **90-day plan** | Personal career roadmap |
 
-The one tiny formula worth remembering from `leakage_scan` is the symmetric fold:
-
-$$
-\text{AUC}_{\text{sym}}(c) = \max(a_c,\, 1 - a_c)
-$$
-
-In plain English, this treats a feature that predicts the *opposite* of the target just as suspiciously as one that predicts it directly—because an inverse post-outcome field leaks just as much hindsight as a positive one. Any column clearing $0.75$ isn't automatically guilty; domain point-in-time auditing decides whether it's a legitimate star signal or a hindsight leak.
-
-And in `capacity_report`, **lift** is simply $\text{lift} = \bar{y}_T / \bar{y}$—in plain English, how many times richer in true cases your top-ranked review queue is compared to picking randomly. If $10{,}000$ daily transactions have a $1\%$ fraud rate ($100$ frauds) and your team can only inspect the top $10\%$ ($1{,}000$ cases), catching $70$ frauds delivers $7.0\%$ precision, $70\%$ recall, and a $7.0\times$ lift.
-
-## The Eight-Section Workflow & Its Mandatory Checkpoints
-
-Notice the four institutional risk controls woven across these steps: **temporal drift** checks, **group-based splits** (keeping all rows of a customer/entity on one side to stop memorization), **subgroup error analysis** (fair-lending and reputational checks), and a **Model Card** with **post-launch monitoring and review triggers** (tripwires that force re-validation or shutdown).
-
-| Section | Time | Core Deliverable | Mandatory Checkpoint Question |
-|---|---|---|---|
-| **0: Scope** | ~1 hr | 1-page scope (stakeholder, question, metric vs. alternative, constraints, $\ge 2$ out-of-scope items, plan) | Could someone tell, from your statement alone, what a *failed* project looks like? |
-| **1: Source Data** | ~1 hr | 6-field **Data Source Log** (source, license, date, size/period, target definition, limits) | Do you have the right to use and share/describe this data? |
-| **2: Understand Data** | ~2 hrs | `quality_report`, informative missingness, drift, `leakage_scan`, $\ge 3$ question-titled charts | Write down every column you removed or changed, and why. |
-| **3: Plan & Build** | ~2.5 hrs | Deployment-matched split, $\ge 2$ baselines, training-only CV, 4-column decision table | If your stronger model isn't clearly better than the simple one, what will you recommend? |
-| **4: Evaluate** | ~1.5 hrs | **Single untouched test run**, `capacity_report`, `bootstrap_ci`, `calibration_table`, subgroup errors | State your result in one sentence a business head understands, *with uncertainty*. |
-| **5: Risks & Gov.** | ~1 hr | 7-item **Model Card** (intended/non-intended use, limits, uncertainty, weak segments, explainability, monitoring triggers, governance) | Which single limitation worries you most, and what would reduce it? |
-| **6: Present** | ~1 hr | $\le 200$-word executive summary + **5-slide** outline (title + one core point per slide) | *(Bridges business, risk, and technical audiences)* |
-| **7: Skills Forward** | ~1 hr *(ungraded)* | Rate $8$ skill areas ($1$–$5$) with evidence, pick $2$ of $7$ finance pathways, build a **90-day plan** | *(Personal career roadmap)* |
-
-*(The 7 unranked pathways span credit-risk/model validation, fraud/financial crime, quant/markets, data & ML engineering, text/GenAI, compliance/RegTech, and AI-evaluating product/strategy roles.)*
-
-Finally, before turning anything in, clear the **five pre-flight gates**: (1) clean top-to-bottom **reproducibility**, (2) **single-touch test integrity** (test set opened *exactly once* after locking choices), (3) full **feature audit trail**, (4) headline performance paired with **`bootstrap_ci`** and **baselines**, and (5) **evidence-bounded claims**.
+**Five Final Pre-Submission Gates:** (1) Clean top-to-bottom reproducibility, (2) **Single-touch test set** evaluated strictly *once*, (3) Full feature audit trail, (4) Headline metric paired with `bootstrap_ci` and baselines, and (5) Zero unsubstantiated claims!
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# Quick Exam Cheat Sheet
 
-## Key Terms & Plain-English Meanings
+## Plain-English Word List
 
-| Term | Plain-English Meaning |
-|---|---|
-| **Financial baseline** | The incumbent production decision policy (rules, fixed cutoff, or logistic scorecard)—not a dummy predictor |
-| **Materiality** | Economic impact large enough (losses avoided, margin saved, hours freed) to alter an institutional decision |
-| **Default** | Contractual failure to repay principal or interest (conventionally $90+$ days past due) |
-| **Velocity features** | Rolling short-window transaction count/spend features catching rapid card-testing bursts |
-| **Reconciliation matching** | Comparing two independent financial records (e.g., internal ledger vs. settlement file) to resolve gaps |
-| **PII / MNPI** | Regulated personal data (names, IDs, accounts) / confidential market-moving corporate info |
-| **Survivorship / Selection bias** | Dropping bankrupt or delisted entities / observing outcomes only for approved applicants |
-| **Informative missingness** | Missing values correlated with the target (e.g., missing bureau score = thin-file borrower) |
-| **Market regime / cycle** | Distinct macro environment (e.g., low-rate boom vs. high-inflation downturn) where relationships shift |
-| **Look-ahead bias** | Future or test-set statistics bleeding into training (e.g., scaling/imputing before splitting) |
-| **Adverse action rules** | Consumer-lending rules requiring clear, specific denial reasons for declined applicants |
-| **KS statistic** | Max vertical gap between cumulative score distributions of "bads" and "goods" (cutoff discrimination) |
-| **Basis point (bp)** | $0.01\%$ ($0.0001$); $25\text{ bps}$ = $0.25\%$ improvement in credit loss or net lending margin |
-| **MRM / Model validation** | Independent bank team & review checking soundness, data lineage, stress sensitivity, and cross-cycle stability |
-| **Assumption risk / Exposure** | Risk that future regimes differ from training data / actual monetary amount at risk of loss |
-| **Model Card & review triggers** | Governance dossier documenting limits plus quantitative tripwires mandating re-validation or shutdown |
+| Term | Simple Meaning |
+| :--- | :--- |
+| **Operational Baseline** | The bank's actual current policy (rule, DTI cutoff, logistic scorecard)—NOT a dummy majority-class guess. |
+| **Financial Materiality** | Economic impact (loss avoided, bps of margin saved) large enough to change a real business decision. |
+| **Three-Stage Narrowing Funnel** | Refining a topic from Broad Domain $\to$ Specific Subtype $\to$ Concrete, Testable Question. |
+| **Informative Missingness** | When a missing value itself carries signal (e.g., missing bureau score = "thin-file" new borrower). |
+| **Adverse Action Rules** | Consumer-lending laws requiring specific, clear denial reasons for rejected loan applicants. |
+| **KS Statistic** | Max vertical gap between cumulative score curves of "bads" and "goods" (measures cutoff separation). |
+| **Assumption Risk / Exposure** | Risk that future market regimes break historical assumptions / actual monetary amount at risk of loss. |
+| **Model Validation (Banking)** | Independent cross-cycle stress testing separate from developers (not just a notebook holdout split!). |
+| **Symmetric Leakage AUC** | $\max(a_c, 1 - a_c)$ inside `leakage_scan`—catches both positive and inverse post-outcome leaks. |
+| **Bootstrap CI / Calibration** | Non-parametric uncertainty bounds $[Q_{2.5}, Q_{97.5}]$ / checking predicted odds vs. observed event rates across quintiles. |
+| **Lift (`capacity_report`)** | Queue precision divided by portfolio base rate (how many times better than random sampling). |
+| **Group-Based Split / Subgroup Audit** | Keeping all rows of one customer on one split side / checking error disparities across demographic or product segments. |
+| **Model Card & Review Triggers** | Structured governance sheet with quantitative tripwires (drift, hit rate) forcing re-validation or shutdown. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **How do you scope an ambiguous financial AI problem?** Apply the four pillars, check materiality, and run the **three-stage narrowing funnel** (broad domain $\to$ specific subtype $\to$ testable question with baseline and mechanism). Verify data access and PII/MNPI compliance *before* coding.
-2. **What makes financial data auditing and modeling documentation different from generic ML?** Cite Module 5 checks (especially informative missingness and unit mismatches), survivorship/selection bias, strict post-split operation ordering (no look-ahead bias), adverse action explainability, and translating AUC/RMSE into **P&L materiality** (basis points of margin, false-decline revenue, analyst hours).
-3. **How do you evaluate and justify whether a complex model beats a baseline?** Use a single-touch, deployment-matched split (time- or group-based when needed), compare against an operational baseline, attach **`bootstrap_ci`** (overlapping CIs = no justification for extra complexity), check **`calibration_table`** for probability-driven tasks, run **`capacity_report`** under staffing limits, and audit subgroup errors.
-4. **How do you present findings and handle tough risk-committee questions?** Split into a $\le 200$-word decision-first **executive summary** and a reproducible **technical appendix**, use visuals over dense tables, pass the **one-sentence simplicity test**, and frame production readiness honestly—distinguishing ML holdout splits from independent cross-cycle bank **model validation**.
-5. **What governance controls belong in a production-minded capstone?** Complete a 7-item **Model Card** covering intended/non-intended use, uncertainty, weaker segments, explainability, **post-launch monitoring & review triggers**, and regulatory alignment (e.g., RBI circulars, Modules 7/11/12).
-
-## Common Traps to Avoid
-
-- **Treating algorithmic complexity as a goal:** Complexity isn't on the rubric; an airtight logistic regression with clean validation and P&L linkage beats an unexamined black box.
-- **Forgetting to convert metrics to money:** Reporting AUC/RMSE without an operational cutoff, basis-point impact, or review-queue trade-off is the most commonly missed capstone step.
-- **Touching the test set repeatedly or pre-split preprocessing:** Tuning on test results or imputing/scaling before splitting destroys validity through look-ahead bias.
-- **Overclaiming live production readiness (or skipping upfront EDA):** Ignoring assumption risk, market-cycle shifts, or tacking on post-hoc charts immediately fails MRM-style review.
+1. **"How do you scope a strong financial AI capstone, and what traps ruin scoping?"** — Apply the **4 criteria** (single clear decision, verified data, feasible timeline, course alignment), **materiality**, and the **3-Stage Narrowing Funnel** (e.g., *Fraud $\to$ Payment authorization logs $\to$ Velocity features for card-testing vs. baseline*). Avoid the **3 traps**: committing before verifying data, breadth over depth, and buzzwords over feasibility—and strictly protect **PII/MNPI**.
+2. **"Why is EDA mandatory before modeling, and what is the #1 missed step in financial ML projects?"** — Module 5 EDA catches **informative missingness** (thin-file borrowers), duplicates, outliers, formatting/timestamp mismatches, and narrow **market regimes**, directly shaping pipeline design (time-boxed!). The **#1 missed step** is **business / P&L translation**—converting AUC/RMSE into concrete cutoffs, **bps of net lending margin saved**, false-decline revenue preserved, or analyst hours freed.
+3. **"Explain the five diagnostic helpers in the Capstone Workbook and why each prevents bad decisions."** — (1) `quality_report` catches missingness/types/duplicates; (2) `leakage_scan` uses symmetric $\max(a_c, 1-a_c)$ to flag post-outcome hindsight leaks; (3) `bootstrap_ci` tests whether complex-model lift is statistically real or overlaps the simple baseline; (4) `calibration_table` checks probability honesty for pricing/reserves; (5) `capacity_report` measures operational `precision`, `recall`, and `lift` inside fixed staff queues.
+4. **"How should you present financial AI findings to a mixed audience and answer 'Is this production-ready?'"** — Separate a decision-first **Executive Summary** (for business leaders & risk/compliance) from a reproducible **Technical Appendix** (for technical peers). Lead with the business question/answer, use clean visuals, and pass the **One-Sentence Simplicity Test**. Never overclaim readiness—defend tested-period performance while specifying independent **model validation** across a different **market cycle** before live deployment.
+5. **"What governance controls and pre-submission gates distinguish a trustworthy financial AI system?"** — Document **why** over **what** (MRM & **adverse-action** explainability), run **group/time splits**, touch the test set **exactly once**, complete a **7-item Model Card** (intended/non-intended use, subgroup errors, post-launch **monitoring & review triggers**), and enforce the **4 Pillars of Practitioner Discipline** (problem first, problem-matched evaluation, point-in-time honesty, transparent communication).

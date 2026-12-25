@@ -1,7 +1,7 @@
 # Trimester 4 (Lean) — 2-Day Exam Roadmap
 
-> [!info] How to Use This Lean Pack
-> Every week across all 4 Trimester 4 subjects has been distilled into a **5–8 minute story-driven briefing** focused on big-picture intuition, how concepts connect, key comparisons, and ready-to-write exam points — without getting bogged down in derivations or code dumps. Whenever you want deeper formulas, proofs, or code, click the **Full** link on any row (or at the top of each Lean note) to jump straight to the original note.
+> [!info] How to Use This Beginner-Friendly Lean Pack
+> Every week across all 4 Trimester 4 subjects has been rewritten into a **beginner-friendly, plain-English exam briefing (~8–10 min each)**—avoiding heavy technical jargon, explaining essential finance/ML terms briefly in brackets, and ending with a **Plain-English Word List** and **5 Subjective Exam Question Blueprints**. Whenever you want deeper formulas, proofs, or code, click the **Full** link on any row (or at the top of each Lean note) to jump straight to the original note.
 
 ## Subject Overview
 

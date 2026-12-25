@@ -1,287 +1,198 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Credit VaR translates a bank's loan-book tail risk into a single capital number—and this week builds both flagship engines behind it (**CreditMetrics** for wholesale mark-to-market portfolios and **CreditRisk+** for granular retail books), before showing why ML underwriting models must optimize dollar profit rather than raw accuracy.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Financial Risk Analytics/Week 12 - Value at Risk for Credit Risk.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** For the loans and bonds a bank keeps on its balance sheet, how do you measure the worst-case portfolio credit loss over a year (**Credit VaR**), model how defaults bunch up in recessions (**CreditMetrics** vs. **CreditRisk+**), and set profit-maximising loan approval cutoffs in machine learning?
+> **Read Time:** ~9–10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Financial Risk Analytics/Week 12 - Value at Risk for Credit Risk.md>)
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: Measuring Worst-Case Portfolio Credit Crashes
 
-Imagine you run a bank. Last week's securitisation lets you bundle and ship some credit risk off your balance sheet through an SPV—but what about the massive pile of corporate loans, bonds, and mortgages you *keep*? Average losses aren't what kill banks; you already price those into interest rates and stash money aside in loan-loss provisions. What actually pushes a bank into insolvency is a **bad year where defaults cluster together**, eating through equity capital until remaining assets can no longer cover deposits and debt.
-
-This week walks you through the entire toolkit banks use to size that danger and keep it profitable. First, **12.1** adapts Value at Risk from liquid trading desks to slow, lopsided loan books, separates routine expected losses from capital-draining unexpected losses, and introduces **rating transition matrices** to track credit risk across multiple years. Then come two legendary 1997 portfolio engines that consume those transition probabilities differently: **CreditMetrics (12.2)** cares about every rating wobble and revalues wholesale loans and bonds mark-to-market, while **CreditRisk+ (12.3)** borrows actuarial insurance math to blast through millions of small retail loans by counting defaults alone. **12.4** pits them side-by-side so you know when to deploy each—and how banks actually run *both* together. Finally, **12.5** zooms into loan origination with a real ML lab, proving that even the best-ranking classifier can bleed money if you blindly trust its default $0.5$ cutoff.
+Week 11 showed how to move credit risk off the balance sheet. **Week 12 measures worst-case tail losses on the loans a bank keeps!** On a bank's balance sheet, **assets** (loans/bonds) minus **liabilities** (deposits/debt) equals **capital** (shareholders' equity — the owners' safety cushion). Average routine defaults are covered by **provisions** (reserves funded from interest income); if a recession causes huge **unexpected losses** that eat through equity capital, the bank becomes **insolvent** (unable to pay depositors!).
 
 ```mermaid
 flowchart LR
-    A["Transition Matrix (P)"] --> B["CreditMetrics (MTM + Copula)"]
-    A --> C["CreditRisk+ (Default-Mode + Gamma-Poisson)"]
-    B --> D["Portfolio Credit VaR & Economic Capital"]
+    A["12.1 Credit VaR & Transition Matrices"] --> B["12.2 CreditMetrics (MTM + Copula)"]
+    A --> C["12.3 CreditRisk+ (Default-Only + Poisson)"]
+    B --> D["12.4 Comparison & Portfolio Strategy"]
     C --> D
-    E["ML Underwriting Lab (Profit Threshold)"] -.->|"Feeds borrower PD & approvals"| D
+    D --> E["12.5 Lab: Profit-Optimal ML Thresholding"]
 ```
 
 ---
 
-# 12.1 Credit Value at Risk and Rating Transitions
+# 12.1 Credit Value at Risk (Credit VaR) & Rating Transition Matrices
 
-## Why Trading-Desk Risk Tools Break on Loan Books
+## What Credit VaR Is — And Why Market VaR Cannot Be Reused
 
-A bank's balance sheet has loans and bonds as **assets**, deposits and issued debt as **liabilities**, and equity **capital** ($\text{Assets} - \text{Liabilities}$) as the permanent loss-absorbing cushion. Day-to-day average credit losses are handled by **provisions** funded from interest income; insolvency hits only when unexpected losses wipe out equity.
+**Credit VaR** is the maximum portfolio credit loss over a chosen horizon (typically **1 year**) that will not be exceeded at a high confidence level $\alpha$ (e.g., $95\%, 99\%, 99.9\%$):
 
-You can't just reuse a trading desk's daily **Market VaR** engine on commercial loans in the banking book, for three structural reasons:
-- **Illiquidity:** Loans are multi-year commitments you can't dump overnight without steep discounts or damaging client relationships.
-- **Cyclical, asymmetric payoffs:** Upside is capped (the borrower simply pays back interest and principal), while downside can erase principal—especially in cyclical industries like energy.
-- **Right-skewed tail clustering:** In recessions, borrowers fail together, producing fat right tails rather than tidy, symmetric bell-curve swings.
+$$
+P(\text{Credit Loss} \le \text{Credit VaR}_\alpha) = \alpha, \qquad \text{Economic Capital} = \text{Credit VaR}_\alpha - \text{Expected Loss (EL)}
+$$
 
-| Dimension | Market VaR | Credit VaR |
+- *Sign convention:* Reported as a positive dollar loss in the **right tail** of losses $L_\alpha$ (same as initial value minus left-tail ending value, $V_0 - V_{1-\alpha}$). *Example:* USD 20M portfolio (USD 10M A-loan + USD 10M BB-loan); across 10,000 trials, the $5\text{th}$ percentile ending value is USD 18.5M $\implies$ 1-yr $95\%$ Credit VaR $= 20.0 - 18.5 = \mathbf{\text{USD }1.5\text{M}}$!
+- *Why subtract EL?* Routine average losses (**EL**) are already covered by **loan spreads & provisions** (*reserves*); **Economic Capital** (internal equity) covers only **Unexpected Loss (UL)** so you don't double-count! *(Example: $\text{EL} = \text{USD }0.4\text{M}$, $99.9\%$ Credit VaR $= \text{USD }2.9\text{M} \implies \text{EC} = \mathbf{\text{USD }2.5\text{M}}$.)*
+- **Dual Capital Architecture:** Banks track **Regulatory Capital** (Basel III statutory floor using standard rules) alongside **Economic Capital** (internal proprietary model feeding loan pricing and **RAROC** [Return on Risk-Adjusted Capital]).
+
+**Why Trading-Desk Market VaR Fails on Commercial Loans:**
+
+| Dimension | Market VaR (Trading Book) | Credit VaR (Banking Book) |
 | :--- | :--- | :--- |
-| **Typical Horizon** | One day | One year |
-| **Liquidity** | Liquid, exchange-traded; closed out or hedged in ~1 day | Illiquid multi-year loans and bonds |
-| **Loss Shape** | Continuous, dense, roughly symmetric swings | Rare, discrete defaults and migrations; heavily right-skewed |
-| **Core Method** | Historical simulation of past daily returns | Transition matrices, CreditMetrics, CreditRisk+ |
+| **Time Horizon** | **1 day** (liquid stocks/bonds can be sold or **hedged** overnight) | **1 year** (illiquid multi-year loans; matches annual capital planning) |
+| **Loss Distribution** | Smooth, roughly symmetric bell curve | Rare discrete events; **heavily right-skewed** fat right tail (capped upside, huge downside in **cyclical** downturns!) |
+| **Core Method** | Historical simulation of daily returns | Transition matrices, **CreditMetrics** (**mark-to-market** [captures downgrades + defaults]), **CreditRisk+** (**default-mode** [defaults only]) |
 
-## Defining Credit VaR and Economic Capital
+> [!note] Golden Two-Step Rule: Real-World vs. Risk-Neutral Probabilities!
+> Running a 1-year Credit VaR simulation uses **two different probability types**:
+> 1. **Step 1 — Scenario Generation (Use REAL-WORLD historical probabilities):** Simulating who upgrades, downgrades, or defaults must reflect *actual* real-economy frequencies!
+> 2. **Step 2 — Year-End Valuation (Use RISK-NEUTRAL market-implied probabilities):** Repricing surviving loans/bonds/derivatives at Year 1 must use market **credit spreads** (which include **systemic risk & illiquidity premiums**, matching **CVA**).
+>
+> *Why it matters:* Risk-neutral PDs are **higher** than real-world PDs (e.g., $1.50\%$ market spread vs. $0.50\%$ historical loss). Using risk-neutral PDs in Step 1 wildly exaggerates crash frequency and inflates Credit VaR!
 
-**Credit VaR** asks: *over a given horizon (usually one year), what is the worst credit loss we won't exceed at confidence level $\alpha$ (such as $95\%$, $99\%$, or $99.9\%$)?* In a two-loan simulation worth \$20 million initially, if the 5th-percentile worst-case year-end value is \$18.5 million, the one-year $95\%$ Credit VaR is \$1.5 million.
+**Credit Correlation — The Central Danger:** In booms, company-specific (**idiosyncratic**) risk dominates and default correlation stays low ($\approx 15\%$–$20\%$). In severe recessions, shared economy-wide (**systemic**) shocks push correlation **above $60\%$**! Raising correlation leaves **Expected Loss completely unchanged**, *but* flattens the middle of the loss curve and shoves mass into the **fat right tail**—spiking Credit VaR!
 
-By convention, Credit VaR is reported as a positive loss magnitude in the right tail of the loss distribution—equivalently, the shortfall from initial value $V_0$ to the $(1 - \alpha)$ left tail of ending portfolio value. Two philosophies define what counts as a "loss": **default-mode** (only outright missed payments) and **mark-to-market** (rating upgrades and downgrades too).
+## Multi-Period Transition Matrices & Ratings Momentum
 
-Now comes a crucial distinction: don't hold equity equal to the *entire* Credit VaR, or you'll double-count average **Expected Loss (EL)** already covered by loan pricing and provisions. Capital exists for **Unexpected Loss (UL)** above the mean:
+A **1-year rating transition matrix $P$** (from Moody's/S&P/Fitch or internal grades) lists starting grades on rows and ending grades on columns (rows sum to $100\%$, **main diagonal** = staying put, left = upgrades, right = downgrades, rightmost column = 1-yr default, bottom row = Default **absorbing state** [$100\%$ stays in Default]). Notice Moody's 1970–2013 data jumps >240-fold from **A** ($0.06\%$ 1-yr PD) to **Caa** ($14.55\%$)!
 
-$$
-\text{Economic Capital} = \text{Credit VaR}_{\alpha} - \text{Expected Loss}
-$$
-
-In plain English, this just says your equity cushion only needs to cover the *surprise* tail loss beyond what you already expected to lose in a normal year. (For example, a \$2.9 million $99.9\%$ Credit VaR with \$0.4 million EL needs \$2.5 million of economic capital.)
-
-Banks actually maintain a **dual capital architecture**:
-- **Regulatory Capital:** The statutory floor mandated by supervisors (e.g., **Basel III**) using standardized rating matrices and fixed correlation rules to prevent systemic failures and regulatory arbitrage.
-- **Economic Capital:** The bank's own internal best estimate using granular internal grades, state-dependent correlations, and ML models—driving loan pricing, capital allocation, and **RAROC** (Return on Risk-Adjusted Capital, covered in Week 13).
-
-## The Two-Step Engine: Real-World vs. Risk-Neutral Probabilities
-
-Running a one-year Credit VaR simulation splits cleanly into two steps, and mixing up their probability measures is a classic exam mistake:
-1. **Step 1 — Scenario Generation (Real-World / Historical):** Simulate whether borrowers upgrade, downgrade, or default using actual historical frequencies.
-2. **Step 2 — Horizon Valuation (Risk-Neutral / Market-Implied):** Value each surviving loan, bond, or derivative at year-end using probabilities backed out of market **credit spreads** (excess yield over a matching risk-free government bond), matching market pricing and **CVA** (Credit Valuation Adjustment).
-
-Why are risk-neutral default probabilities higher than real-world ones? Because investors dislike defaults clustering in recessions and dislike illiquid corporate debt, so spreads embed a **systemic risk premium** and an **illiquidity premium** on top of actuarial loss. (If a bond pays a $1.50\%$ spread while historical loss averages $0.50\%$, risk-neutral pricing packs the extra $1.00\%$ into an inflated implied default probability.) Feed risk-neutral probabilities into Step 1 by mistake, and you confuse investor fear with crash frequency—overstating Credit VaR and capital needs.
-
-## Credit Correlation: The Real Villain
-
-If $1{,}000$ small loans with $1\%$ default probability were independent, the Law of Large Numbers would pin defaults right around $10$. In reality, shared macroeconomic shocks pull firms down together. Pairwise correlation sits around **$15\%$–$20\%$** in calm expansions (where firm-specific, **idiosyncratic** factors dominate), but jumps **above $60\%$** in severe recessions (where **systemic** shocks dominate).
-
-Here's the nasty twist: raising correlation leaves **Expected Loss completely unchanged** (averages simply add up), yet drains probability mass out of the safe middle and dumps it into the **right tail**—fattening tails and spiking Credit VaR. Assuming static correlation or independence leaves banks undercapitalized right when a crisis hits.
-
-## Rating Transition Matrices and Multi-Period Risk
-
-Both flagship models start from a one-year **rating transition matrix** $P$ (from Moody's, S&P, Fitch, or internal bank grades). Moody's scale **Aaa, Aa, A, Baa, Ba, B, Caa, D** mirrors S&P/Fitch's **AAA, AA, A, BBB, BB, B, CCC, D**, with **Aaa–Baa / AAA–BBB** as investment-grade. Each row gives probabilities summing to $1$ from an initial rating to every ending rating: the largest numbers sit on the **main diagonal** (staying put), upgrades sit left, downgrades sit right, the rightmost column is one-year default probability, and the bottom row (Default) is an **absorbing state** ($100\%$ chance of staying in Default).
-
-In Moody's 1970–2013 data, one-year default probability jumps more than **$240$-fold** from A ($0.06\%$) to Caa ($14.55\%$), while retention drops from roughly $91\%$ to $71.07\%$. That's why scaling a one-year rate linearly over a five-year bond (e.g., $0.06\% \times 5 = 0.30\%$) wildly understates risk: a borrower can step *down* the ladder first ($\text{A} \to \text{Baa} \to \text{Ba} \to \text{B} \to \text{D}$) into far riskier hazard zones. Under the **Markov property** (tomorrow depends only on *today's* rating, not past history), multi-year and sub-annual matrices follow matrix powers and fractional roots:
+**Why Multi-Year Risk Compounds Non-Linearly:** You *cannot* multiply a 1-yr PD by 5 ($0.06\% \times 5 = 0.30\%$) for a 5-year bond! An A-rated firm can step down $\text{A}\to\text{Baa}\to\text{Ba}\to\text{B}\to\text{D}$, hitting much higher default odds along the way! Under the **Markov property** (next year depends only on *current* rating):
 
 $$
-P^{(n)} = P^n \qquad \text{and} \qquad P^{(1/k)} = P^{1/k}
+n\text{-Year Matrix: } P^{(n)} = P^n \qquad \Big(\text{e.g., } P^5\Big) \qquad\qquad \text{Sub-Annual Matrix: } P^{(1/k)} = P^{1/k} \qquad \Big(\text{e.g., } P^{1/12}\text{ monthly}\Big)
 $$
 
-In plain English, this just says multiplying the one-year matrix by itself $n$ times chains all possible stepping-stone paths over $n$ years (and taking a $1/k$ root slices it into six-month, quarterly, or monthly steps). On a \$50 million five-year A-rated bond, five-year propagation blows expected loss up from the myopic one-year \$30,000 figure to **\$1.05 million** ($2.1\%$ of value)—a $35$-fold jump! Even in a tiny 3-state two-year example, the indirect path $A \to B \to D$ pushes cumulative default to **$4.32\%$** instead of the naive $4.00\%$. That compounding hazard is why **Basel maturity adjustments** charge more capital for longer loans.
+- *Multi-Year Impact:* On a USD 50M 5-yr A-rated bond, 1-yr EL is just USD 30,000, but 5-yr propagation ($P^5$) jumps EL $35$-fold to **USD 1.05M ($2.1\%$)**—which is why Basel adds **maturity adjustments** for longer loans!
+- *2-Year Path Example (States A, B, D):* From A: $92\%$ stay A, $6\% \to\text{B}$, $2\% \to\text{D}$. From B: $4\% \to\text{A}$, $88\%$ stay B, $8\% \to\text{D}$. Two-year default probability from A adds all 3 paths: $(A\to A\to D: 0.92\times 0.02 = 1.84\%) + (A\to B\to D: 0.06\times 0.08 = 0.48\%) + (A\to D\to D: 0.02\times 1.00 = 2.00\%) = \mathbf{4.32\%}$ (higher than naive $2 \times 2\% = 4.00\%$ because of the stepping-stone path through B!).
 
-> [!warning] The Markov Blind Spot: Ratings Momentum
-> Real borrowers aren't memoryless. **Ratings momentum** means a firm *recently downgraded* is much more likely to slide again than a firm sitting stably at that same rating—driven by lingering distress and agencies' habit of adjusting grades in small steps. Because $P^n$ erases history, matrix-derived multi-year default rates sit **slightly below** realized empirical rates. Treat the raw matrix number for a freshly downgraded firm as a **conservative floor**, not the whole story.
-
-Today, ML upgrades this pipeline in four places: granular transition/hazard models (capturing downgrade history and macro cycles), ML surrogates that approximate expensive simulations in milliseconds, dynamic regime-switching correlation engines, and automated backtesting for drift.
+> [!warning] Caveat: Ratings Momentum Breaks the Markov Assumption!
+> **Ratings momentum** means a firm *recently downgraded* (e.g., $\text{BBB}\to\text{BB}$ last year) is **much more likely to fall again** than a firm that has stably sat at $\text{BB}$ for years! Because Markov $P^n$ forgets past history, $P^5$ sits **slightly below** actual empirical 5-year default rates. Treat a static matrix's $12\%$ BB-downgrade rate as a **conservative floor** and apply an upward overlay (or ML survival models with downgrade history) for recently downgraded firms!
 
 ---
 
-# 12.2 The CreditMetrics Framework
+# 12.2 The CreditMetrics Framework (JPMorgan, 1997)
 
-Released by **JPMorgan in 1997**, **CreditMetrics** takes the *entire* transition matrix and builds a full wholesale portfolio loss distribution—covering corporate bonds, commercial loans, and OTC derivatives.
+**CreditMetrics** uses the **entire transition matrix** under a **Mark-to-Market (MTM)** philosophy: if an A-rated bond is downgraded to BBB *without defaulting*, a default-only model books USD 0 loss—but its real tradable market price drops immediately because investors now demand a wider **credit spread** (e.g., $+60\text{ bps} \to +120\text{ bps}$, where **$1\text{ bp}=0.01\%$**), pushing up the discount rate on its fixed future coupons and **face value** (principal)!
 
-## Mark-to-Market: Why Downgrades Hurt Before Default
+## Dual-Outcome Revaluation & OTC Derivatives
 
-Suppose you hold a performing \$5 million, five-year A-rated bond paying a $4\%$ coupon. If the issuer gets downgraded to BBB—no missed payments, no default—a default-only book-value model logs **\$0 loss**. In reality, the bond's market price drops right away! CreditMetrics uses a **mark-to-market (MTM)** approach because a downgrade widens the issuer's **credit spread** (quoted in **basis points**, where $100\text{ bps} = 1\%$), bumping up the discount rate applied to fixed future coupons and principal.
+On each Monte Carlo trial (10,000+ runs), Step 1 simulates correlated year-end ratings (real-world), and Step 2 values every exposure (risk-neutral):
+1. **Non-Default (Migration/Stability):** Discount remaining cash flows using the new grade's **credit spread term structure** (grid by rating & maturity):
+   - *Downgrade Example:* USD 5M, 5-yr A-rated bond ($4\%$ coupon, $3\%$ risk-free rate). Downgrade $\text{A}\to\text{BBB}$ lifts discount rate from $3.6\%$ to $4.2\%$, cutting Year-1 bond value to **USD 4,914,000** = an instant **USD 73,000 MTM loss** with zero missed payments!
+   - *Forward-Probability Form (for derivatives/exposures with discounted expected net exposure $v_i$):*
+     $$
+     \text{Migration Loss (no default)} = \sum_i (1 - R)(q_i^* - q_i)\, v_i
+     $$
+     Downgrade ($q_i^* > q_i$) $\implies$ positive loss; upgrade ($q_i^* < q_i$) $\implies$ negative loss (MTM gain!).
+2. **Default:** Scheduled payments stop $\implies \text{Default Loss} = \text{EAD} \times (1 - R)$. *(Comparison on USD 10M loan, $40\%$ recovery: Default loses **USD 6.0M**—$7.5\times$ bigger than a **USD 0.8M** downgrade loss! That creates a loss curve with a dense low-loss **body** [>90% of years] plus a **secondary hump** for downgrades and a **heavy right tail** for clustered defaults!)*
+3. **OTC Derivatives:** Incorporates netting and collateral (margin) via a CVA-style formula $\sum_i (1-R)q_i v_i$ from Year 1 onward.
 
-In the lecture's illustration, widening from $60\text{ bps}$ (A) to $120\text{ bps}$ (BBB) knocks the bond's value down to \$4,914,000—an immediate **\$73,000 MTM loss** with zero missed payments. Because spreads vary with maturity, CreditMetrics assigns a full **term structure of credit spreads** to each rating (either frozen today or linked to a stochastic credit spread index).
+## Correlated Migrations via the Gaussian Copula
 
-## Dual-Outcome Monte Carlo Valuation
-
-On every trial of a **$10{,}000+$ run Monte Carlo simulation**, CreditMetrics simulates correlated year-end ratings using real-world probabilities (Step 1), then prices every exposure at risk-neutral values (Step 2) using one of two branches:
-- **No default (migration or unchanged):** Revalue remaining cash flows at the new rating's spread curve; loss equals baseline PV minus new PV (positive for downgrades, negative/gain for upgrades).
-- **Default:** Scheduled cash flows stop, and the bank takes a **Loss Given Default (LGD)** hit:
-
-$$
-\text{Default Credit Loss} = \text{EAD} \times (1 - R)
-$$
-
-In plain English, this says you lose whatever portion of your Exposure at Default ($\text{EAD}$) you *can't* salvage via the recovery rate $R$. Compare both branches on a \$10 million exposure with $40\%$ recovery: a downgrade might cost \$0.8 million, whereas default costs **\$6.0 million**—$7.5\times$ bigger. Across thousands of trials, that gap creates a **two-regime loss distribution**: a crowded low-loss body ($>90\%$ of trials) from small migrations, and a long, heavy right tail from rare clustered defaults.
-
-What about **OTC derivatives** like swaps or forwards? Unlike a fixed loan, their exposure swings randomly—you only lose money if the counterparty defaults *when the contract is worth something to you*. **Netting** (offsetting trades with the same counterparty) and **collateral (margin)** shrink that net exposure. CreditMetrics slices future time into forward intervals $i$ and books a **CVA-style expected default cost** (summing LGD $\times$ forward default probability $q_i$ $\times$ discounted net exposure $v_i$). For non-default rating shifts, the migration loss simply tracks the change in those forward default probabilities $(q_i^* - q_i)$: positive loss when spreads widen ($q_i^* > q_i$), and a gain when they tighten. (For example, on a \$10 million slice at $40\%$ recovery, $q_i$ rising from $1\%$ to $2\%$ costs \$60,000, while dropping to $0.5\%$ gains \$30,000.)
-
-## Simulating Correlated Migrations: The Gaussian Copula
-
-Rating labels are discrete letters, not continuous numbers you can plug into a covariance matrix. CreditMetrics solves this with a **Gaussian copula** powered by observable **equity return correlations** ($\rho$)—since equity is a residual claim on firm assets, stocks moving together signal underlying credit health moving together.
-
-Each trial draws correlated standard normal shocks $(x_A, x_B)$ and slices the bell curve left-to-right from **Aaa** (far left, $x \ll 0$) to **Default** (far right, $x \gg 0$) using the inverse standard normal CDF $N^{-1}(\cdot)$:
+How do you correlate discrete letter grades across companies? CreditMetrics uses a **Gaussian copula** fed by observable **equity return correlations ($\rho$)** (since stock movements reflect underlying firm asset health). Each borrower's transition row $p_1, \dots, p_K$ (ordered **left-to-right from Aaa to Default**) maps onto standard normal cutoffs using the inverse normal CDF $N^{-1}(\cdot)$:
 
 $$
 z_k = N^{-1}\!\left(\sum_{j=1}^{k} p_j\right)
 $$
 
-In plain English, this stacks each rating's transition probability side-by-side along the standard normal curve so that a random bell-curve draw lands in rating $k$ with the exact right probability $p_k$. Under Hull's deterioration sign convention ($x_i = -r_i$), big *positive* draws mean trouble—and positive correlation $\rho$ keeps both firms moving toward bad outcomes together.
+*(Sign convention: $x = -r$ is a credit deterioration shock—so **large positive $x$** means bad news / default, preserving $\text{Corr}(-r_A, -r_B) = \rho$!)*
 
-An A-rated firm sits far from default ($x_A > +3.2389$), whereas a B-rated firm sits much closer to the cliff ($x_B > +1.7302$). With $\rho = 0$, the joint bell curve is circular and joint default is tiny ($\approx 0.0025\%$); turn on positive correlation ($\rho = 0.2$), and the ellipse tilts straight into the upper-right `(Default, Default)` quadrant, clustering joint downgrades and joint defaults.
-
-Comparing three modeling choices on the same portfolio highlights why this matters:
-- **Independent migrations ($\rho = 0$):** Shocks cancel out, giving a dangerously narrow distribution that understates capital.
-- **Default-only:** Captures far-tail defaults, but misses the entire middle band of downgrade losses.
-- **CreditMetrics (correlated MTM):** Right-skewed, fat-tailed, with a **secondary hump** capturing intermediate downgrade losses alongside far-tail defaults.
-
-Because full enterprise Monte Carlo historically took *hours* on clusters, modern teams speed it up with **ML surrogate models** (millisecond approximations for intraday limits), **importance sampling** (focusing trials on the extreme tail), **neural network approximators**, **dynamic rolling correlations**, **cloud scaling**, **explainability layers**, and ML-estimated spreads/recoveries for thinly traded or unrated names.
+- **Threshold Examples:**
+  - **A-rated firm** ($0.06\%$ Aaa, $2.56\%$ Aa, $90.73\%$ stay A, $0.06\%$ Default): $z_{\text{Aaa}} = -3.2389$, $z_{\text{Aa}} = -1.9398$, $z_{\text{A}} = +1.5024$; defaults only if **$x_A > +3.2389$**!
+  - **B-rated firm** ($4.18\%$ Default): defaults whenever **$x_B > +1.7302$** (much closer wall!).
+  - **Baa-rated firm** ($0.04\%$ Aaa, $0.18\%$ Aa, $4.20\%$ A): $z_{\text{Aaa}} = -3.353$, $z_{\text{Aa}} = -2.848$, $z_{\text{A}} = -1.703$.
+- **Why Correlation $\rho = 0.2$ Matters:** Under $\rho = 0$, joint default is tiny ($0.0006 \times 0.0418 = 0.0025\%$). With $\rho = 0.2$, the bell-curve oval tilts into the upper-right `(Default, Default)` corner! *(Three paired trials: `(1.2, 0.8)` = adverse move / joint downgrade zone; `(-0.5, -0.3)` = stays in initial bands; `(3.5, 1.8)` = breaches both walls $3.5>3.2389$ & $1.8>1.7302$ $\implies$ **joint default**!)* *(Modern speedups: ML surrogates, **importance sampling** [focusing trials in the tail], rolling correlations, and cloud scaling.)*
 
 ---
 
-# 12.3 The CreditRisk+ Model
+# 12.3 The CreditRisk+ Model (Credit Suisse FP, 1997)
 
-Flip from Wall Street corporate bonds to Main Street retail banking: tens of thousands or millions of small, **granular** mortgages, credit cards, and auto loans. There are no public ratings, no traded stocks, and no credit spread curves. That's where **CreditRisk+**—released in **1997** by **Credit Suisse Financial Products**—shines.
+Wholesale CreditMetrics doesn't fit **retail portfolios** (100,000s of mortgages/cards with no public ratings, stock prices, or spread curves). **CreditRisk+** borrows **actuarial insurance math** (each **obligor** [borrower] = an insured policy; default = an insurance claim) in a super-fast **default-mode** model (binary: $0$ = survive [USD 0 loss], $1$ = default [$\text{EAD}(1-R)$ loss]).
 
-## Actuarial Default-Mode: Fast, Minimal, and Cliff-Edge
+- **Timing vs. Long-Term Equivalence:** Over the long run, CreditMetrics, CreditRisk+, and Vasicek's model give the **same total loss distribution**—they only differ in **timing**! CreditMetrics books partial losses at each downgrade (**time-phased**), whereas CreditRisk+ books **USD 0 on downgrades** and the full loss strictly on default (**cliff-edge**). *(3-loan USD 1M example, $40\%$ recovery: Yr 1 downgrades $\to$ **USD 0**; Yr 2 Loan B defaults $\to$ **USD 600,000**!)*
+- **Only 3 Core Inputs & Ultra-Fast Speed:** Needs just exposure count $n$, average PD $q$, and default-rate uncertainty $\sigma_q$—solving analytically via **Poisson polynomials** in **milliseconds**!
 
-CreditRisk+ borrows straight from insurance: each borrower (**obligor**) is like a policy, and each default is a claim. It's a strict binary **default-mode** model—either you survive (\$0 loss) or you default ($\text{EAD} \times (1 - R)$). Intermediate downgrades are completely ignored.
+## Binomial $\to$ Poisson $\to$ Gamma-Poisson (Negative Binomial)
 
-Here's a subtle exam favorite: under identical economic assumptions, **CreditMetrics**, **CreditRisk+**, and **Vasicek's model** produce the **same theoretical cumulative loss distribution over the long run**. They differ purely in **loss recognition timing**:
-- **CreditMetrics (time-phased):** Books small losses gradually at every downgrade (reversing them on upgrades).
-- **CreditRisk+ (cliff-edge):** Books \$0 through downgrade after downgrade—like three \$1 million loans (40% recovery) logging \$0 in Year 1 despite downgrades, then suddenly eating \$600,000 in Year 2 when the B-rated loan defaults.
-
-Dropping MTM migrations slashes complexity. Instead of five-plus data layers and hours of simulation, core CreditRisk+ needs just **three inputs**—exposure count $n$, average default probability $q$, and default-rate uncertainty $\sigma_q$—and solves loss probabilities analytically in **milliseconds** using Poisson polynomial equations.
-
-## From Binomial to Poisson (Law of Rare Events)
-
-With $n$ independent loans defaulting at rate $q$, exact default counts follow a **binomial distribution**, which explodes computationally with factorials when $n$ hits $10{,}000$ to $1{,}000{,}000$. When $n$ is large and $q$ is small (the **Law of Rare Events**), it collapses cleanly to the **Poisson distribution** (even if individual loans have slightly different small default rates):
+For huge $n$ and tiny $q$ (**Law of Rare Events**), exact binomial defaults $\binom{n}{m}q^m(1-q)^{n-m}$ simplify to the **Poisson distribution** with expected defaults $\lambda = qn$:
 
 $$
 P(m \text{ defaults}) = \frac{e^{-qn}(qn)^m}{m!}
 $$
 
-In plain English, this gives the probability of seeing exactly $m$ defaults when you expect $\lambda = qn$ defaults on average. Know when *not* to use it: on **50 large corporate loans at $5\%$ PD**, $n$ is too small and $q$ too large (poor fit); on **10,000 retail mortgages at $0.3\%$ PD**, the error is under **$1\%$** (ideal fit).
+- *When it works:* **Great** for 10,000 retail mortgages at $q=0.3\%$ (<1% error); **poor** for 50 large corporate loans at $q=5\%$ (small $n$, non-tiny $q$).
+- *Poisson Example ($\lambda = qn = 4$, fixed $\sigma=0$):* $P(0) = 1.83\%$, $P(3) = 19.53\%$, $P(6) = 10.42\%$; $99.9\text{th}$ percentile = **$11$ defaults** (a symmetric normal guess gives $\approx 10$—ignoring skewness and crisis clustering!).
 
-## The Secret Sauce: Gamma–Poisson and Endogenous Correlation
+**Adding Recession Uncertainty (The Gamma-Poisson Mixture):** In real life, the economy-wide default count $\lambda$ isn't constant—it fluctuates across recessions! Modelling $\lambda$ with a **Gamma distribution** (mean $\mu$, std. dev. $\sigma$) turns default counts into a **Negative Binomial distribution** with mean $\mu$ and **overdispersed variance** $\text{Var}(M) = \mu + \sigma^2$ (bottom-up randomness $\mu$ + top-down macro risk $\sigma^2$):
 
-A fixed-rate Poisson model ($\sigma = 0$) fails badly at Basel's **$99.9\text{th}$ percentile** ($1$-in-$1{,}000$-year standard)—and a naive symmetric bell-curve approximation fails too (on $\text{Poisson}(4)$, mean $4$, std dev $2$, naive normal gives $\approx 10$ defaults). CreditRisk+ captures real-world recession clustering by letting the expected default count $\lambda = qn$ itself be **random**, drawn from a strictly positive, right-skewed **Gamma distribution** with mean $\mu$ and standard deviation $\sigma$.
-
-Mixing Poisson counts with a Gamma rate yields a **Negative Binomial distribution** with unchanged mean $\mu$, but **overdispersed** variance:
-
-$$
-\text{Var}(M) = \mu + \sigma^2
-$$
-
-In plain English, total swinginess equals bottom-up random noise ($\mu$) *plus* top-down macroeconomic uncertainty ($\sigma^2$). Watch what happens when we hold $\mu = 4$ fixed and dial up macro uncertainty $\sigma$:
-
-| Default-Rate Std. Dev. ($\sigma$) | Chance of $0$ Defaults | $99.9\text{th}$ Percentile (# Defaults) |
+| Default-Rate Uncertainty ($\sigma$, fixed $\mu=4$) | Chance of $0$ Defaults | $99.9\text{th}$ Percentile (# Defaults) |
 | :--- | :---: | :---: |
-| $\sigma = 0$ (Pure Poisson) | $1.83\%$ | $11$ |
-| $\sigma = 1.0$ (Mild uncertainty) | $2.81\%$ | $13$ |
-| $\sigma = 5.0$ (High uncertainty) | $28.14\%$ | $39$ |
-| $\sigma = 10.0$ (Severe uncertainty) | $59.38\%$ | $98$ |
+| $\sigma = 0$ (Pure Poisson) | $1.83\%$ | **$11$** |
+| $\sigma = 1.0$ (Mild) | $2.81\%$ | **$13$** |
+| $\sigma = 2.0$ *(Worked Ex. vs. $\sigma=0.1 \to 11$)* | — | **$17$** ($+54.5\%$ jump!) |
+| $\sigma = 5.0$ (High) | $28.14\%$ | **$39$** |
+| $\sigma = 10.0$ (Severe) | **$59.38\%$** | **$98$** (nearly $9\times$ jump!) |
 
-Three massive takeaways jump off that table:
-1. **Explosive tail fattening:** Even from $\sigma = 0.1$ to $\sigma = 2.0$, the $99.9\text{th}$ percentile jumps from $11$ to $17$ defaults (**$+54.5\%$**)—and by $\sigma = 10$, it hits **$98$** (nearly $9\times$ higher!), all with the *exact same* average loss of $4$.
-2. **Outcome bifurcation:** To keep the average at $4$ while allowing rare disasters, a positive Gamma curve packs mass near zero—pushing zero-default years from $1.83\%$ to $59.38\%$. You get long stretches of calm punctuated by sudden crisis waves.
-3. **Strong convexity:** Moving $\sigma$ from $0 \to 1$ adds just $2$ defaults to the tail, while $5 \to 10$ adds **$59$**. Calm-period linear extrapolations get obliterated in volatile regimes.
+Notice three big effects at the *exact same Expected Loss* ($\mu=4$): **(1) explosive tail fattening** ($11\to 98$), **(2) outcome bifurcation** (more quiet zero-default years $1.83\%\to 59.38\%$ offset by giant crash waves!), and **(3) strong convexity** (capital shoots up faster as $\sigma$ grows).
 
-And notice the magic trick: **CreditRisk+ has NO correlation matrix $\rho_{ij}$!** Positive default correlation emerges **endogenously** because every borrower shares the same uncertain macro default rate $Q$. Given $Q$, defaults are conditionally independent—yet unconditional covariance equals $\text{Var}(Q) = \sigma_q^2$. If $\sigma_q = 0$, defaults are independent; the moment $\sigma_q > 0$, defaults cluster automatically.
-
-To handle mixed loan types (corporate, retail, small business) and random LGD, a lightweight **multi-category Monte Carlo extension** draws a global Gamma macro regime, scales it by each sector's **sensitivity beta**, draws conditional Poisson default counts, samples LGD, and sums losses. Because real recessions persist across consecutive years (**temporal persistence**), modern setups add **autoregressive time-series** links and **ML models** fed by leading indicators (unemployment, credit spreads, GDP growth)—plus ML segmentation into **prime, near-prime, and subprime** tiers instead of one flat $q$.
+**How Correlation Appears *Without* a Correlation Matrix:** Because all borrowers share the same random macro default rate $Q$ (std. dev. $\sigma_q$), the Law of Total Covariance gives **$\text{Cov}(D_1, D_2) = \text{Var}(Q) = \sigma_q^2 > 0$** automatically! *(Extensions: ML splits retail pools into **prime, near-prime, subprime** $q$'s; a lightweight **multi-category Monte Carlo** uses sector **sensitivity betas** + stochastic LGD; autoregressive/ML macro models fix **temporal persistence** across multi-year recessions.)*
 
 ---
 
-# 12.4 Comparing CreditMetrics and CreditRisk+
-
-Banks don't treat these two as mortal enemies—they run a **hybrid dual-model enterprise architecture**, matching each tool to the job it does best:
+# 12.4 Comparing CreditMetrics vs. CreditRisk+ (and Enterprise Strategy)
 
 | Dimension | CreditMetrics (JPMorgan, 1997) | CreditRisk+ (Credit Suisse FP, 1997) |
 | :--- | :--- | :--- |
-| **Risk Philosophy** | **Mark-to-Market (MTM):** Upgrades, downgrades, and defaults | **Default-Mode (Actuarial):** Survival vs. default only |
-| **Loss Timing** | Early, time-phased at each downgrade | Cliff-edge: \$0 on downgrades, full loss at default |
-| **Math Engine** | Transition matrix + Gaussian copula + Monte Carlo (+ CVA) | Binomial $\to$ Poisson; Gamma–Poisson (Negative Binomial) |
-| **Correlation** | Explicit Gaussian copula via **equity return correlations** ($\rho$) | Implicit/endogenous via shared **uncertain default rate** ($\sigma_q$) |
-| **Data Inputs** | Heavy ($\ge 5$ layers: matrices, spreads, correlations, ratings, recoveries) | Light ($3$ core inputs: $n$, $q$, $\sigma_q$) |
-| **Speed** | Slow (hours on clusters; ML surrogates accelerate) | Ultra-fast (milliseconds analytically via polynomials) |
-| **Best Fit** | Wholesale corporate bonds, large loans, OTC derivatives | Granular retail books (mortgages, cards, small business) |
-| **Hybrid Role** | **Strategic engine:** monthly/quarterly capital & stress tests | **Operational engine:** intraday limits & real-time origination checks |
+| **Philosophy & Timing** | **Mark-to-Market:** Time-phased losses at every downgrade + default. | **Default-Mode:** Cliff-edge loss only upon default. |
+| **Engine & Correlation** | Full transition matrix + **Gaussian copula** (explicit **equity correlations $\rho$**) + Monte Carlo. | **Gamma–Poisson (Negative Binomial)**; **implicit correlation** via shared uncertain macro default rate ($\sigma_q$). |
+| **Inputs & Speed** | Heavy ($\ge 5$ layers); slow (hours $\to$ ML surrogates). | Light ($3$ inputs: $n, q, \sigma_q$); ultra-fast (milliseconds!). |
+| **Best Fit & Hybrid Role** | **Wholesale** corporate bonds, large loans, OTC derivatives $\to$ **Monthly/Quarterly Strategic Engine**. | **Granular retail** mortgages/cards/SMEs $\to$ **Daily Intraday Operational & Origination Engine**. |
 
-Paired with **post-sanction monitoring** (watching borrower health after disbursement), these engines drive four real-world decisions: **portfolio rebalancing** to stay inside the board's **risk appetite**, **risk transfer via securitisation**, **loan pricing adjustments** for riskier segments, and **economic capital budgeting** across divisions.
+**Four Strategic Balance-Sheet Actions** (paired with **post-sanction monitoring**): **(1) Portfolio rebalancing** within board **risk appetite**, **(2) Securitisation** of concentrated pools, **(3) Loan spread repricing**, and **(4) Economic capital budgeting** ($\text{Credit VaR}_\alpha - \text{EL}$).
 
 ---
 
-# 12.5 Applied Lab: Credit Risk Classification and Profit-Optimal Thresholding
+# 12.5 Applied Lab: ML Credit Classification & Profit-Optimal Thresholding
 
-Up to now we've taken borrower default probabilities as given—but at loan **underwriting**, ML classifiers *produce* those probabilities and decide who gets approved. This week's lab tests whether standard ML evaluation actually makes money.
+In loan **underwriting** (approve vs. reject), default ML rules fail badly! The Week 12 Lab tests 3 classifiers on **10,000 retail applicants** (**$80/20$ imbalanced**: $20\%$ default rate; 70/30 stratified split $\to$ 3,000 test cases = 2,399 good, 601 bad) using 12 predictors: 5 affordability (`age`, `monthly_income`, `employment_years`, `loan_amount`, `dti_ratio` [debt-to-income]) + 7 **credit bureau** features (`existing_loans`, `credit_utilization`, `delinquencies_24m`, `bureau_enquiries_6m` [credit hunger], `max_dpd_12m` [max Days Past Due; $90+$ DPD = default], `credit_vintage_years`, `num_active_trade_lines`).
 
-## Experimental Setup and Model Benchmark
-
-The dataset (`credit_risk_classifier_dataset.csv`) holds $10{,}000$ retail applicants with an **$80/20$ class imbalance** (**$20.0\%$** default rate). Dropping `applicant_id` and target `default_flag`, models train on **$12$ predictors**:
-- **Affordability & Demographics (5):** `age`, `monthly_income`, `employment_years`, `loan_amount`, `dti_ratio` (debt-to-income).
-- **Credit Bureau & Behavior (7):** `existing_loans`, `credit_utilization`, `delinquencies_24m`, `bureau_enquiries_6m` (hard pulls signaling credit hunger), `max_dpd_12m` (max days past due; $90+$ usually means default), `credit_vintage_years`, and `num_active_trade_lines`.
-
-A stratified $70/30$ split (`random_state=120`) produces a $3{,}000$-applicant test set ($2{,}399$ good loans, $601$ defaults):
-
-| Model | ROC-AUC | Precision ($t = 0.5$) | Recall ($t = 0.5$) | F1 ($t = 0.5$) |
+| Model (Test Set, $N=3{,}000$) | ROC-AUC | Precision ($t=0.5$) | Recall ($t=0.5$) | F1 ($t=0.5$) |
 | :--- | :---: | :---: | :---: | :---: |
-| **Random Forest** | **$0.6492$** | $0.5000$ | $0.0017$ | $0.0033$ |
+| **Random Forest** | **$0.6492$ (Best)** | $0.5000$ | **$0.0017$ (Terrible!)** | $0.0033$ |
 | **Gradient Boosting** | $0.6318$ | $0.3846$ | $0.0499$ | $0.0884$ |
-| **Logistic Regression** | $0.6150$ | $0.5750$ | $0.0383$ | $0.0718$ |
+| **Logistic Regression** *(unscaled `lbfgs` warning!)* | $0.6150$ | $0.5750$ | $0.0383$ | $0.0718$ |
 
-*(Side note: Logistic Regression threw a `ConvergenceWarning` under `lbfgs` because numerical features like `monthly_income` and `dti_ratio` weren't scaled first.)*
+> [!warning] Why Default `.predict()` ($t = 0.5$) Causes Disaster!
+> Even though Random Forest won ROC-AUC ($0.6492$) and scored **$79.97\%$ raw accuracy**, shallow trees pulled predicted probabilities toward the $20\%$ base rate—so only **2 out of 3,000** applicants had $\hat{p} \ge 0.5$! Its confusion matrix (`TN=2,398, FP=1, FN=600, TP=1`) **approved 600 out of 601 defaulters!**
 
-## Why the Default $0.5$ Threshold Fails Spectacularly
-
-Random Forest wins on **ROC-AUC** ($0.6492$), yet its recall at $t = 0.5$ is a catastrophic **$0.0017$**! Its confusion matrix exposes the trap: with $80\%$ good borrowers and shallow trees (`max_depth=6`) pulling predicted probabilities toward the $20\%$ base rate, only **2 out of 3,000** applicants even cross $\hat{p} \ge 0.5$. So scikit-learn's `.predict()` boasts **$79.97\%$ accuracy**—while approving **600 out of 601 defaulters** (FN) and catching just **1** (TP)!
-
-## Profit-Optimal Thresholding and the Break-Even Formula
-
-Lending payoffs are brutally asymmetric. Per unit loan ($1.0$), approving a good loan earns **$+0.06$** ($6\%$ **interest margin**—distinct from OTC *margin* collateral), while approving a default loses **$-0.55$** ($55\%$ LGD, $45\%$ recovery). That's a payoff asymmetry ratio of $0.55 / 0.06 \approx \mathbf{9.17}$ good loans wiped out by *one* default. At $t = 0.5$, Random Forest's $79.97\%$ accuracy loses **$-186.12$ loan units**.
-
-Sweeping 30 thresholds across $t \in [0.02, 0.60]$ finds the profit-optimal cutoff at **$t^* = 0.02$**—an approval rate of **$0.0\%$** and profit of **$0$**! The single-loan break-even PD tells you instantly why lending stops completely:
-
-$$
-p < \frac{0.06}{0.06 + 0.55} \approx 9.84\%
-$$
-
-In plain English, you only make money on borrower segments whose true default rate stays **below $9.84\%$**. Because the pool averages **$20.0\%$** defaults and an AUC of $0.6492$ can't cleanly carve out a sub-$9.84\%$ pocket at thresholds above $0.02$, *not lending at all* beats every active cutoff.
-
-> [!summary] Three Lab Rules to Carry Into the Exam
-> 1. **Never use `.predict()` ($t = 0.5$) out of the box** on imbalanced lending data—it assumes symmetric error costs.
-> 2. **Expect the recall vs. volume trade-off:** Lowering $t$ catches more defaulters but shrinks approval rates.
-> 3. **LGD squeezes break-even PD brutally:** Doubling LGD from $55\%$ to $110\%$ slams break-even PD from $9.84\%$ down to $5.17\%$—which is exactly why **Week 13** introduces **risk-based pricing** and **RAROC** instead of a flat $6\%$ margin.
+**Profit-Optimal Thresholding (Asymmetric Unit-Loan Payoffs):**
+- Good loan approved: **$+0.06$** ($6\%$ **interest margin** — net profit after funding/costs).
+- Bad loan approved: **$-0.55$** ($55\%$ LGD) $\implies$ **Payoff Asymmetry Ratio** $= 0.55 / 0.06 = \mathbf{9.17\text{ good loans}}$ wiped out by **1 single default!**
+- At $t = 0.5$, Random Forest loses $2{,}398(0.06) - 600(0.55) = \mathbf{-186.12\text{ units}}$ despite $80\%$ accuracy!
+- **Single-Loan Break-Even PD:** $(1-p)(0.06) + p(-0.55) > 0 \implies$
+  $$
+  p < \frac{0.06}{0.06 + 0.55} = \mathbf{9.84\%}
+  $$
+- **Sweep Result ($30$ cutoffs $t \in [0.02, 0.60]$):** Optimal cutoff = **$t^* = 0.02$** (**$0\%$ approval, USD 0 profit**)! Why? Because the pool has a **$20\%$ base default rate** and $\text{AUC}=0.6492$ cannot carve out a slice below $9.84\%$ PD—so lending at a flat $6\%$ margin loses money at every active threshold! *(And doubling LGD to $110\%$ crushes break-even PD further to $5.17\%$!)* **Bridge to Week 13:** To lend profitably to riskier pools, banks must replace flat $6\%$ margins with **risk-based pricing & RAROC**!
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# Quick Exam Cheat Sheet
 
-## Key Terms & Plain-English Meanings
+## Plain-English Word List
 
-| Term / Acronym | Plain-English Meaning |
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Credit VaR ($\text{Credit VaR}_\alpha$)** | Worst credit loss over a horizon (typically 1 year) not exceeded with confidence $\alpha$. |
-| **EL vs. UL** | Expected Loss (mean, covered by provisions/pricing) vs. Unexpected Loss (tail surprise above EL, covered by capital). |
-| **Economic vs. Regulatory Capital** | Internal best-estimate equity buffer ($\text{Credit VaR}_\alpha - \text{EL}$) vs. Basel III statutory minimum floor. |
-| **Real-World vs. Risk-Neutral PD** | Historical event frequency (for Step 1 simulation) vs. spread-implied price (for Step 2 valuation; higher due to risk & illiquidity premiums). |
-| **Rating Transition Matrix ($P$)** | Grid of 1-year upgrade/stay/downgrade/default probabilities; Default row is absorbing; powers $P^n$ assume Markov memorylessness. |
-| **Ratings Momentum** | Recently downgraded firms keep sliding faster than seasoned peers—violating the Markov assumption. |
-| **Credit Spread & Basis Point** | Excess corporate yield over risk-free government debt; $1\text{ bp} = 0.01\%$ ($100\text{ bps} = 1\%$). |
-| **Gaussian Copula** | Maps discrete transition rows onto correlated standard normal draws using equity return correlations ($\rho$). |
-| **EAD, $R$, LGD** | Exposure at Default, Recovery Rate, and Loss Given Default ($\text{LGD} = 1 - R$). |
-| **CVA / Netting / Collateral** | Market-consistent discount for counterparty default risk; netting & margin reduce OTC derivative exposure. |
-| **Negative Binomial (Gamma–Poisson)** | Compound default-count model in CreditRisk+ mixing Poisson noise with uncertain Gamma default rate; creates overdispersion & endogenous correlation. |
-| **Temporal Persistence** | Consecutive recession years stay correlated; naive independent yearly Gamma draws understate multi-year clustering. |
-| **DPD / `dti_ratio` / Credit Bureau** | Days Past Due ($90+$ typically default), debt-to-income ratio, and multi-lender repayment history agency. |
+| **Credit VaR / Economic Capital** | Max 1-yr credit loss at confidence $\alpha$ / internal equity for unexpected tail losses ($\text{Credit VaR}_\alpha - \text{EL}$). |
+| **Real-World vs. Risk-Neutral PD** | Actual historical crash odds (Step 1 simulation) vs. higher market-spread-implied odds (Step 2 valuation). |
+| **Markov Property ($P^n, P^{1/k}$)** | Next rating depends only on *today's* rating—lets you compute multi-year ($P^n$) and monthly ($P^{1/12}$) matrices. |
+| **Ratings Momentum** | Recently downgraded firms are far more likely to downgrade again—violates Markov memorylessness! |
+| **CreditMetrics / Gaussian Copula** | JPMorgan's MTM model (downgrades + defaults) correlating discrete grades via **equity correlations ($\rho$)** & $N^{-1}(\cdot)$ cutoffs. |
+| **CreditRisk+ / Negative Binomial** | Credit Suisse's fast default-mode model mixing Poisson counts with a Gamma random macro default rate ($\text{Var}=\mu+\sigma^2$). |
+| **Outcome Bifurcation / Temporal Persistence** | High $\sigma$ creates more quiet $0$-default years AND giant crash tails / recession defaults clustering across consecutive years. |
+| **DPD / DTI / Credit Bureau** | Days Past Due ($90+$ = default) / monthly debt $\div$ gross income / agency tracking multi-lender borrowing history. |
+| **Payoff Asymmetry / Break-Even PD** | One $55\%$ LGD default wipes out $9.17$ good loans ($6\%$ margin); profitable only if $p < \text{margin}/(\text{margin}+\text{LGD}) = 9.84\%$. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-- **"Why can't Market VaR be used for a corporate loan book?"** — Contrast 1-day liquid, symmetric, closeable trading-desk positions vs. 1-year illiquid, cyclical, asymmetric, right-skewed banking-book loans; cite historical simulation vs. portfolio credit models.
-- **"Explain the two-step Credit VaR engine and probability measures."** — Step 1 uses **real-world** probabilities to simulate credit states; Step 2 uses **risk-neutral** spread-implied probabilities for year-end valuation (consistent with CVA). Explain the systemic + illiquidity premium gap.
-- **"How does correlation affect EL, Credit VaR, and CreditMetrics vs. CreditRisk+?"** — Higher correlation keeps EL unchanged but shifts mass to the right tail (spiking VaR). CreditMetrics uses an explicit Gaussian copula ($\rho$ from equity returns); CreditRisk+ generates correlation endogenously via shared uncertain macro rate $Q$ ($\text{Cov} = \sigma_q^2$).
-- **"Compare CreditMetrics and CreditRisk+ (and how banks use both)."** — Hit all 8 table rows: philosophy, timing (time-phased vs. cliff-edge, noting long-term equivalence including Vasicek), engine, correlation, inputs ($5+$ vs. $3$), speed (hours vs. ms), portfolio fit (wholesale vs. retail), and hybrid enterprise roles.
-- **"Why did the highest-AUC lab model lose money at $t = 0.5$?"** — Explain $80/20$ imbalance + shallow trees pulling $\hat{p}$ below $0.5$ (79.97% accuracy, 0.17% recall, 600/601 defaulters approved, $-186.12$ loss). Derive break-even PD ($9.84\%$) vs. $20\%$ pool rate and $9.17\times$ payoff asymmetry, explaining why $t^* = 0.02$ gave $0\%$ approval and motivates Week 13 risk-based pricing.
-
-## Common Traps to Avoid
-
-- **Double-counting EL in Economic Capital:** Economic Capital is $\text{Credit VaR}_\alpha - \text{EL}$, *not* full Credit VaR. (Provisions cover EL; equity capital covers UL.)
-- **Feeding risk-neutral PDs into Step 1:** Inflates simulated crash frequency because risk-neutral PDs bake in risk aversion and illiquidity premiums.
-- **Scaling 1-year PD linearly over $n$ years:** Ignores stepping-stone downgrades into higher-hazard tiers; use $P^n$—and remember *even* $P^n$ slightly understates realized multi-year defaults due to **ratings momentum**.
-- **Using Poisson on small, high-PD corporate books or confusing *margin*:** Poisson needs large $n$ and small $q$; and retail lending *interest margin* (profit rate) is completely different from OTC derivative *margin* (posted collateral).
+1. **"Contrast Credit VaR with Market VaR, and explain the two-step real-world vs. risk-neutral probability rule."** — Compare horizons (**1 year** for illiquid, right-skewed banking-book loans vs. **1 day** for liquid, symmetric trading assets). Explain $\text{EC} = \text{Credit VaR}_\alpha - \text{EL}$ (avoids double-counting provisions). Detail **Step 1 (real-world PDs for scenario frequency)** vs. **Step 2 (risk-neutral spread-implied PDs for valuation/CVA)**—noting risk-neutral PDs include systemic/illiquidity premiums and would wildly inflate VaR if misused in Step 1.
+2. **"Why can't you multiply a 1-year default probability by 5 for a 5-year bond? Explain matrix powers and ratings momentum."** — Show stepping-stone downgrades ($\text{A}\to\text{B}\to\text{D}$ gave $4.32\%$ vs. linear $4.00\%$; USD 50M 5-yr A-bond EL jumped $35\times$ from USD 30k to USD 1.05M) justifying **$P^{(n)} = P^n$**, **$P^{(1/k)} = P^{1/k}$**, and Basel maturity adjustments. Flag **ratings momentum**: recent downgrades raise near-term fall risk, making Markov $P^5$ slightly understate real multi-year defaults.
+3. **"Walk through how CreditMetrics computes portfolio Credit VaR, including the Gaussian copula and MTM revaluation."** — Explain MTM downgrade loss via wider credit spreads (USD 5M bond $\text{A}\to\text{BBB}$ loses USD 73k with zero missed payments; forward-PD formula $\sum(1-R)(q_i^*-q_i)v_i$) vs. default loss $\text{EAD}(1-R)$. Show how $z_k = N^{-1}(\sum_{j=1}^k p_j)$ maps discrete transition rows onto standard normal cutoffs (A default $x>3.2389$ vs. B default $x>1.7302$) and how equity correlation $\rho>0$ tilts density into joint-default tails.
+4. **"How does CreditRisk+ model default correlation without a correlation matrix, and when should a bank pick CreditRisk+ over CreditMetrics?"** — Show Binomial $\to$ Poisson ($P(m)=e^{-qn}(qn)^m/m!$, valid for large $n$, small $q$) mixed with a **Gamma** random default rate $\to$ **Negative Binomial** ($\text{Var}=\mu+\sigma^2$). By Law of Total Covariance, shared macro rate $Q$ creates **$\text{Cov}(D_1,D_2) = \sigma_q^2 > 0$** endogenously—spiking $99.9\text{th}$ percentile defaults ($11\to 98$) and causing **outcome bifurcation**. Use the **hybrid enterprise architecture**: CreditRisk+ for fast daily retail/origination checks; CreditMetrics for strategic monthly/quarterly wholesale capital & MTM stress tests.
+5. **"Why did a Random Forest with $79.97\%$ accuracy and top ROC-AUC ($0.6492$) lose $-186.12$ units at $t=0.5$, and why was $0\%$ lending optimal in the Week 12 Lab?"** — Explain **class imbalance ($80/20$)** + shallow trees pulling $\hat{p}$ toward $0.20$ $\to$ approving **600 of 601 defaulters** ($0.17\%$ recall!). Derive the **payoff asymmetry ratio ($9.17\times$)** and **break-even PD ($9.84\%$)** from $+0.06$ margin vs. $-0.55$ LGD: with $20\%$ pool default rate and modest AUC, no non-zero cutoff finds a $<9.84\%$ sub-pool $\implies t^*=0.02$ ($0\%$ approval) beats losing money—proving why banks need **risk-based pricing (Week 13)**!

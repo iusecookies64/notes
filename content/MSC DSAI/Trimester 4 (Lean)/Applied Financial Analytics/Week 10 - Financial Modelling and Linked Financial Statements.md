@@ -1,267 +1,214 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Standalone spreadsheets silently break when revenue grows without forcing factories, working capital, and cash to grow with it—manufacturing fake returns and inflated valuations. This week shows how to build, audit, and value a **dynamically linked three-statement financial model** from operational drivers so every assumption ripples honestly through profit, cash, balance-sheet solvency, and intrinsic value.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Applied Financial Analytics/Week 10 - Financial Modelling and Linked Financial Statements.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** Why do simple "forecast every line as a % of sales" spreadsheets silently invent fake profits—and how do we build a dynamically linked 3-statement financial model that catches cash crunches and grounds a company's true DCF value?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Applied Financial Analytics/Week 10 - Financial Modelling and Linked Financial Statements.md>)
+> *(Currency key: **₹** = Indian Rupees; 1 lakh = 100,000; 1 crore = 100 lakh = 10 million.)*
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: Wiring All Three Statements Into One Living Engine
 
-Imagine pitching a stock because your spreadsheet says **NovaTech Ltd** is worth Rs. 224 a share while the market trades it at Rs. 160—a juicy 40% upside. That was the conclusion of Week 8's simplified DCF, where revenue, profit, capital spending, and working capital were just separate rows typed as flat percentages of sales. There was just one problem: nobody asked whether the company actually had enough factories, warehouses, and cash to deliver that growth. When you keep capital spending flat while sales soar, the spreadsheet quietly grants you "free growth" and pushes Return on Invested Capital ($ROIC$) from 20% to nearly 25%—no efficiency breakthrough required.
+In Weeks 8 and 9, someone handed us NovaTech's 5-year cash flows ready-made—and Week 8's simplified DCF valued NovaTech at **₹224/share** (vs. ₹160 on the stock exchange). There was a hidden bug: Week 8 forecast **$CapEx$** (spending on new factories/machines) as a flat $5.5\%$ of sales, disconnected from how many products NovaTech planned to sell! That quietly invented an unrealistic jump in **$ROIC$** (Return on Invested Capital — after-tax operating profit divided by total factory + working-capital money invested) from $20.0\%$ to $24.9\%$.
 
-This week is the antidote to that silent failure. We start by designing a clean, error-proof **model architecture** where every assumption lives in one place and flows downstream without hard-coded shortcuts. Next, we replace lazy "% of revenue" guesses with **driver-based forecasting** built from physical unit volumes, prices, and cost behaviour. From there, we wire the Income Statement, Balance Sheet, and Cash Flow Statement into a **closed dynamic loop**, discovering why a company with healthy profits can still run out of cash. Finally, we run a **three-tier integrity audit**, extract clean unlevered cash flows ($FCFF$) to re-value NovaTech (bringing that inflated Rs. 224 down to a grounded Rs. 191), practice building a model from scratch, and translate the whole engine into Excel.
+Week 10 fixes that by building a **dynamically linked three-statement model** from scratch: design clean architecture (`10.1`) $\to$ forecast sales and costs from real physical drivers (`10.2`) $\to$ wire the Income Statement, Balance Sheet, and Cash Flow Statement into a closed loop (`10.3`) $\to$ run a 3-tier audit and extract true **$FCFF$** (`10.4`) $\to$ practice from a blank sheet (`10.5`) $\to$ implement NovaTech in Excel (`10.6`).
 
-By the end, you won't just memorize accounting links—you'll understand *why* corporate finance treats a model as a physical conservation system where growth always has a price tag.
+```mermaid
+flowchart LR
+    A["1. Inputs (SSOT)"] --> B["2. Volume, Price & Costs (IS)"]
+    B --> C["3. Fixed Assets & Working Capital Schedules"]
+    C --> D["4. Linked IS, BS & CFS (Check = 0)"]
+    D --> E["5. 3-Tier Audit -> FCFF & DCF (Rs. 191)"]
+```
 
 ---
 
 # 10.1 Architecture of an Integrated Financial Model
 
-## The Silent Failure of Unlinked Spreadsheets
+## Why Unlinked Spreadsheets Fail Silently
 
-Unlinked spreadsheets are dangerous precisely because they don't crash. You don't get a `#REF!` error when revenue grows 11% a year without building new plants, stocking extra inventory, or funding unpaid customer invoices. Instead, the model **fails silently**: operating profit expands much faster than the capital base funding it, driving $ROIC$ artificially above the firm's cost of capital ($WACC$) and manufacturing phantom value.
+If your sales tab, factory-spending tab, and Balance Sheet don't talk to each other, boosting sales creates **phantom value** with zero error messages!
+- *Quick Capital Word Check:* **Invested Capital** = total long-term money locked in factories + operating working capital (denominator of $ROIC$); **$CapEx$** = yearly cash spent buying/upgrading machines; **Working Capital** = short-term cash tied up in stock and unpaid customer bills minus unpaid supplier bills. Also remember: **$ROIC$** is the business's *accounting operating return*, while **$WACC$** is the *required market return*—artificially pushing $ROIC$ above $WACC$ invents fake value!
+- **NovaTech 10-Year Silent $ROIC$ Drift Example:** Starting at USD 1,000M revenue, USD 200M **$NOPAT$** (Net Operating Profit After Tax = operating profit after tax, ignoring loan interest), USD 1,000M Invested Capital ($ROIC = 20.0\%$), and flat $5.5\%$ $CapEx$: accelerating sales to USD 2,158M lifts $NOPAT$ $+116\%$ (to USD 432M) while Invested Capital grows only $+73.5\%$ (to USD 1,735M)—silently inflating $ROIC$ to **$24.9\%$** (+4.9 pp for free!). Fixing $CapEx$ to $7.5\%$ of sales in a linked model automatically restores $ROIC$ to a realistic **$20.5\%$**.
 
-In NovaTech's illustrative 10-year projection (FY2021–FY2030), holding $CapEx$ flat at 5.5% of sales let $\text{NOPAT}$ jump 116% while Invested Capital grew only 73.5%. That quietly bumped $ROIC$ from 20.0% to 24.9% with zero operational justification. Once the model links capital reinvestment to sales capacity (raising $CapEx$ to 7.5% of revenue), Invested Capital scales properly and $ROIC$ settles back at a realistic 20.5%.
+## The Three-Block Architecture, Corkscrews & Five Layout Rules
 
-> [!note] Three Kinds of "Capital" (Don't Mix Them Up!)
-> - **Invested Capital:** Cumulative long-term operating funding (debt + equity, minus excess cash) sitting inside the business—the denominator of $ROIC$.
-> - **Capital Expenditure ($CapEx$):** Periodic *cash flow* spent buying or upgrading physical fixed assets (PP&E).
-> - **Working Capital:** Short-term operating cash tied up in inventory and receivables, net of supplier credit.
+Every reliable model separates **three blocks** (which works identically in **Excel** or **Python**—blue input cells $\leftrightarrow$ config dictionaries, formulas $\leftrightarrow$ functions, check rows $\leftrightarrow$ `assert` statements!):
+1. **Inputs Block (SSOT — Single Source of Truth):** Every assumption (growth, tax rate, working-capital days) lives in **exactly one cell**.
+2. **Calculations Workspace:** Dynamic formulas only—**zero hard-coded numbers** buried inside equations! Stock accounts (Fixed Assets, Debt, Equity, Cash) roll forward via a **corkscrew (roll-forward) schedule**:
+   $$
+   \text{Closing Balance}_t = \text{Opening Balance}_t + \text{Additions}_t - \text{Deductions}_t \qquad (\text{Opening}_t = \text{Closing}_{t-1})
+   $$
+3. **Outputs & Audit Checks:** Summarizes $FCFF$, $NPV$, $ROIC$, and **intrinsic value** (distinct from historical **book value** and live **market value**), plus automated check rows verifying $\text{Assets} - (\text{Liabilities} + \text{Equity}) = 0$.
 
-Also keep **$ROIC$** (an *accounting operating return* the business earns on its capital) distinct from **$WACC$** (the *required market return* demanded by lenders and shareholders). Similarly, distinguish **book value** (historical accounting net worth), **market value** (live stock price, e.g., Rs. 160), and **intrinsic value** (DCF-derived fundamental worth).
+**Five Structural Layout Rules:**
+1. **Single Source of Truth (SSOT):** Never type the same assumption twice.
+2. **Zero Hard-Coding Inside Formulas** (and consistent **sign conventions** everywhere).
+3. **Standard Colour-Coding:** **Blue** = hard-coded inputs; **Black** = same-sheet formulas; **Dark Teal/Navy** *(or **Green** in Wall Street banking)* = cross-sheet links.
+4. **Uniform Column Alignment:** Same year sits in the exact same column on every tab (so formulas drag safely).
+5. **Automated Check Rows:** Balance and cash checks at the bottom flag broken links immediately.
 
-## The Three-Block Architecture and Five Layout Rules
-
-To keep assumptions from drifting apart, institutional models separate concerns into three strict blocks, connected by **corkscrew (roll-forward) schedules** for stock accounts like Fixed Assets, Debt, Equity, and Cash:
-
-$$
-\text{Closing Balance}_t = \text{Opening Balance}_t + \text{Additions}_t - \text{Deductions}_t
-$$
-
-In plain English, whatever you end this year with equals what you started with (last year's closing balance), plus anything added, minus anything removed.
-
-```mermaid
-flowchart LR
-    A["Sheet 1: Inputs (SSOT)"] --> B["Sheet 2: Revenue & Costs"]
-    B --> C["Sheet 3: Supporting Schedules"]
-    C --> D["Sheet 4: Linked IS / BS / CFS"]
-    D --> E["Sheet 5: Valuation & Audit"]
-```
-
-Notice the monotonic left-to-right flow across NovaTech's five-sheet blueprint: **Inputs** feed **Revenue & Costs**, which drive **Supporting Schedules** (Fixed Assets and Working Capital), which wire into **Linked Financial Statements** (closed loop: Net Income to Equity, balance-sheet changes to Cash Flow, Closing Cash back to Balance Sheet), finally feeding **Valuation & Audit Summary** ($FCFF$, DCF, and master checks).
-
-| Dimension | Legacy Unlinked Spreadsheets | Disciplined Integrated Architecture |
-| :--- | :--- | :--- |
-| **Statement Linkages** | IS, BS, and CFS sit in isolated silos | Closed mathematical loop across all three statements |
-| **Assumptions** | Duplicated or buried inside formulas | **Single Source of Truth (SSOT)**—one cell per input |
-| **Error Detection** | Silent failures (e.g., unearned $ROIC$ drift) | Automated check rows flag breaks instantly |
-| **Scenario Testing** | Slow, manual, error-prone edits | One input change ripples across the entire horizon |
-
-Five structural layout rules enforce this discipline:
-1. **Single Source of Truth (SSOT):** Every assumption lives in exactly one cell on the Inputs tab.
-2. **Zero Hard-Coding Inside Formulas:** Never type raw numbers like `* 0.055` inside calculation cells; reference the input cell, and keep **sign conventions** uniform throughout.
-3. **Standardized Colour-Coding:** **Blue** for hard-coded inputs, **Black** for same-sheet formulas, and **Dark teal/navy** (or **Green** in Wall Street templates) for cross-sheet links.
-4. **Uniform Temporal Alignment:** Every sheet aligns years to the same columns (e.g., Column C is always FY2021) so formulas copy cleanly across.
-5. **Automated Check Rows:** Put balance-sheet checks ($\text{Assets} - (\text{Liabilities} + \text{Equity}) = 0$) at the bottom of primary schedules.
-
-The architecture is **tool-independent**: blue Excel cells correspond to Python config dictionaries, cell formulas correspond to deterministic Python functions and loops, and balance check rows correspond to `assert` statements.
+**Five-Sheet Left-to-Right Blueprint:** `1. Inputs` $\to$ `2. Revenue & Costs` (gross revenue, variable costs, fixed overhead) $\to$ `3. Supporting Schedules` (Fixed Assets / Net PP&E & Working Capital) $\to$ `4. Linked Financial Statements` (IS, BS, CFS closed loop) $\to$ `5. Valuation Engine & Audit Summary` ($FCFF$ DCF + master checks).
 
 ---
 
-# 10.2 Driver-Based Revenue and Cost Forecasting
+# 10.2 Driver-Based Revenue & Cost Forecasting
 
-## Why Drivers Beat Aggregate Percentages
+Saying *"sales will grow $+11\%$"* hides what is actually happening. Splitting sales into **physical unit volume ($+9\%$)** and **Average Selling Price ($\text{ASP}$, $+2\%$)** lets you test three real-world limits: **(1) market demand**, **(2) factory capacity** (do we need new machines?), and **(3) customer price sensitivity (price elasticity)**—and ensures factory materials scale with *units*, not price hikes!
 
-Saying "revenue will grow 11% next year" tells you almost nothing. Splitting that exact same headline into **+9% physical unit volume** and **+2% Average Selling Price ($\text{ASP}$)** unlocks two huge advantages. First, you can **audit the forecast against real-world constraints**: can the market absorb 9% more units (demand), can existing factories actually build them (capacity), and will customers accept a 2% price hike without leaving (price elasticity)? Second, you can plan supply chains honestly—raw materials, assembly labour, and warehouse space scale with *physical units*, not pure price inflation.
-
-In Indian corporate reporting, volumes are usually quoted in **lakhs** ($10^5$ units), $\text{ASP}$ in rupees, and financial statements in **Rs. crore** ($10^7$ rupees), so dividing `Volume (lakhs) × ASP (Rs.)` by `100` converts directly to Rs. crore. Exact revenue growth combines volume and price multiplicatively:
+**Indian Scaling Rule:** With Volume in **lakhs** ($10^5$) and $\text{ASP}$ in **₹**, convert to **₹ crore** ($10^7$) by dividing by 100:
 
 $$
-g_{\text{rev}} = g_{\text{vol}} + g_{\text{price}} + g_{\text{vol}} g_{\text{price}} \approx g_{\text{vol}} + g_{\text{price}}
+\text{Revenue (₹ crore)} = \frac{\text{Unit Volume (lakhs)} \times \text{ASP (₹)}}{100}, \qquad g_{\text{rev}} = g_{\text{vol}} + g_{\text{price}} + g_{\text{vol}} g_{\text{price}} \approx g_{\text{vol}} + g_{\text{price}}
 $$
 
-In plain English, total sales growth equals volume growth plus price growth, plus a small cross-term representing the price hike earned on the newly added units. In the **Maruti Suzuki** example (+5% car volume, +3% $\text{ASP}$), exact growth is 8.15% (not just 8%), pushing revenue to Rs. 1,51,410 crore while material costs stay anchored at 70% of revenue.
+- *Maruti Suzuki Check:* 20 lakh cars at ₹7,00,000 = ₹1,40,000 cr. With $+5\%$ volume (21 lakh) and $+3\%$ $\text{ASP}$ (₹7,21,000) $\to$ Revenue = **₹1,51,410 cr** (**$+8.15\%$** exact vs. $8\%$ approx.); material costs (anchored at $70\%$ of sales) = **₹1,05,987 cr**.
 
-## Cost Behaviour and Operating Leverage
+## Variable vs. Fixed Costs & Operating Leverage
 
-Once top-line drivers are set, costs split by how they react to volume (**semi-variable** costs, like utility bills with a base fee plus usage, get split into both buckets):
-- **Variable Costs ($\text{COGS}$ and Variable OPEX):** Materials, commissions, freight, and packaging that move linearly with sales—projected via historical percentage-of-revenue anchors.
-- **Fixed Costs (Fixed OPEX):** Rent, salaried staff, and core licenses that don't budge with short-term unit swings, but *still* compound every year with wage inflation and lease escalations at rate $g_{\text{fixed}}$.
+- **Variable Costs** (scale with sales): **$COGS$** (raw materials, factory labor) + **Variable $OPEX$** (commissions, shipping). Forecast using **historical % of revenue anchors**. *(Mixed/semi-variable costs like base salary + commission split into fixed + variable parts.)*
+- **Fixed Costs ($Fixed\ OPEX$):** Rent, salaried staff, core software—sticky in the short run, but grow each year with wage/rent inflation: $\text{Fixed Cost}_t = \text{Fixed Cost}_{t-1} \times (1 + g_{\text{fixed}})$.
+- **$EBITDA$** (operating cash profit before interest, tax, depreciation & amortization) $= \text{Revenue} - \text{COGS} - \text{Variable OPEX} - \text{Fixed OPEX}$.
 
-Subtracting both blocks gives **$\text{EBITDA}$** (Earnings Before Interest, Taxes, Depreciation, and Amortization). And because fixed costs stay sticky inside a period while revenue jumps, a small percentage swing in sales causes a *much larger* percentage swing in profit. That amplification is **operating leverage**.
+**Operating Leverage** is how fixed operating costs amplify profit swings *(different from **financial leverage**, where fixed loan interest amplifies net profit swings)*:
+- When **revenue grows faster than fixed costs ($g_{\text{rev}} > g_{\text{fixed}}$)** $\to$ fixed costs get spread over bigger sales $\to$ **$EBITDA$ margin expands** (**positive operating leverage**).
+- When **revenue slows below fixed-cost inflation ($g_{\text{rev}} < g_{\text{fixed}}$)** $\to$ fixed costs eat a bigger slice $\to$ **$EBITDA$ margin shrinks** (**operating leverage reversal**).
 
-| Leverage Type | Where It Lives | What Causes It | What It Magnifies |
-| :--- | :--- | :--- | :--- |
-| **Operating Leverage** | Above the operating line ($\text{EBITDA}$/$\text{EBIT}$) | Fixed operating costs (present even with zero debt) | Revenue swings $\to$ bigger $\text{EBITDA}$/$\text{EBIT}$ swings |
-| **Financial Leverage** | Below the operating line (Net Profit/$\text{ROE}$) | Fixed debt interest obligations | $\text{EBIT}$ swings $\to$ bigger Net Profit/$\text{ROE}$ swings |
+**NovaTech FY2026–FY2030 Operating Trajectory** (FY25: 40L units, ₹20,000 ASP, ₹8,000 cr sales, ₹800 cr Fixed OPEX, 20.0% EBITDA margin; COGS 65%, Var OPEX 5%, Fixed OPEX $+8\%$/yr, ASP $+2\%$/yr; volume fades $9\% \to 8\% \to 7\% \to 5\% \to 3\%$):
+- **FY2026:** 43.6L units $\times$ ₹20,400 / 100 = **₹8,894.4 cr** ($+11.2\%$); Variable costs (70%) = ₹6,226 cr; Fixed OPEX ($+8\%$) = ₹864 cr $\to$ **$EBITDA$ = ₹1,804 cr** (**20.3%** margin, $+30\text{ bps}$ where $100\text{ bps} = 1\text{ pp}$).
+- **The Arc:** From FY26–FY28, sales grow $11.2\%, 10.2\%, 9.1\%$ ($> 8\%$ fixed inflation) $\to$ margin climbs to **$20.6\%$**. In FY29–FY30, sales slow to $7.1\%$ and $5.1\%$ ($< 8\%$) $\to$ margin reverses back to **$20.2\%$** (FY30 sales ₹12,032 cr, EBITDA ₹2,434 cr).
 
-This creates a classic maturity cycle inside NovaTech's five-year forecast (FY2026–FY2030), where unit growth fades from 9% down to 3%, prices grow 2% a year, and fixed costs compound steadily at 8%:
-- **Positive Operating Leverage ($g_{\text{rev}} > g_{\text{fixed}}$):** During FY2026–FY2028, revenue grows 9.1%–11.2%, faster than the 8% fixed-cost climb. Fixed overhead gets diluted across a larger sales base, so $\text{EBITDA}$ margin *expands* from 20.0% to 20.6%.
-- **Operating Leverage Reversal ($g_{\text{rev}} < g_{\text{fixed}}$):** By FY2029–FY2030, revenue cools to 7.1% and 5.1%—now *slower* than 8% fixed-cost inflation. Overhead eats back into sales, compressing margin down to 20.2%.
-
-> [!warning] Four Operational Forecasting Pitfalls
-> 1. **Perpetual High Volume Growth:** Extrapolating early growth straight past addressable market saturation.
-> 2. **Ignoring Price Elasticity:** Raising prices aggressively while assuming volumes won't flinch.
-> 3. **Static Fixed Costs:** Freezing rent and salaries flat forever, ignoring inflation and headcount growth.
-> 4. **Blind Historical Anchoring:** Applying old cost ratios after the product mix or business model shifts.
-
-Follow a disciplined **six-step workflow** instead: establish historical anchors → forecast units against market maturity → set prices via competitive elasticity → scale variable costs → compound fixed costs at inflation → stress-test assumptions.
+> [!warning] Four Operational Forecasting Pitfalls (& 6-Step Workflow)
+> 1. Extrapolating high growth forever past **addressable market** limits.
+> 2. Hiking prices + growing volume rapidly while ignoring **price elasticity**.
+> 3. Freezing fixed costs flat forever (ignoring wage/rent inflation).
+> 4. Blindly copying old cost ratios after product-mix changes.
+>
+> *6-Step Workflow:* Historical anchors $\to$ realistic volume fade $\to$ competitive pricing $\to$ scale variable costs $\to$ inflate fixed costs $\to$ stress-test!
 
 ---
 
-# 10.3 Dynamically Linking the Three Financial Statements
+# 10.3 Dynamically Linking All Three Financial Statements
 
-## Profit Is Not Cash
+Why isn't ₹954 cr of **Net Profit** ($PAT$) enough to know if NovaTech can pay ₹525 cr in dividends *and* build new plants? Because the **Income Statement** uses **accrual accounting** (records credit sales before cash arrives, and subtracts non-cash **depreciation**—distinct from **intangible amortization** of patents and **loan amortization**, which is cash loan repayment), whereas the **Cash Flow Statement (CFS)** tracks real cash leaving the bank! A profitable company can still hit a **liquidity** crunch (running out of cash—distinct from *market-trading liquidity*, how easily a stock trades).
 
-Once you have a clean operating forecast, a nasty surprise shows up: **a profitable company can still run out of cash.** Income Statements follow **accrual accounting**—recording credit sales before customers pay, and deducting non-cash **depreciation** (spreading an old asset's cost over its useful life). Cash Flow Statements track *actual money* moving in and out. Upfront $CapEx$ and inventory build-ups drain the bank account immediately even though they don't hit Net Profit on day one.
+## The Five Cross-Statement Linkages
 
-Keep two quick terminology distinctions sharp:
-- **Depreciation** (tangible assets like factories) vs. **intangible amortization** (finite-lived patents/licenses) vs. **loan amortization** (actual cash repayment of debt principal).
-- **Balance-sheet liquidity** (having enough cash to pay near-term bills) vs. **market-trading liquidity** (how easily you can buy/sell a stock without moving its price).
+The CFS splits cash into **$CFO$** (operations), **$CFI$** (investing, mainly $-CapEx$), and **$CFF$** (financing: net borrowing minus dividends). Five links lock all three statements together:
+1. **IS $\to$ CFS:** Start $CFO$ with Net Profit and **add back non-cash Depreciation**.
+2. **IS & CFS $\to$ BS (Equity Corkscrew):** $\text{Closing Equity}_t = \text{Opening Equity}_t + \text{Net Profit}_t - \text{Dividends}_t$.
+3. **Working Capital $\to$ BS & CFS:** Rising inventory & receivables tie up cash; rising supplier bills (**Accounts Payable**) save cash $\to$ subtract $\Delta NWC$ in $CFO$.
+4. **Fixed Assets $\to$ BS & CFS:** $CapEx$ updates Net PP&E on BS and enters $CFI$ as $-CapEx$.
+5. **CFS $\to$ BS (Closing Cash):** $\text{Closing Cash}_t = \text{Opening Cash}_t + CFO_t + CFI_t + CFF_t$ links straight to Balance Sheet Cash—making $\text{Assets} = \text{Liabilities} + \text{Equity}$ balance automatically!
 
-## The Five Linkages That Close the Loop
+## Three Smart Supporting Schedules (No Circular Loops!)
 
-The Cash Flow Statement splits cash into three buckets: **$\text{CFO}$** (core operations), **$\text{CFI}$** (long-lived asset investing, mainly $-\text{CapEx}$), and **$\text{CFF}$** (debt raised/repaid minus dividends). Five explicit links tie all three statements into a self-balancing engine:
+1. **Turnover-Driven Fixed Assets & $CapEx$:** Tie factory assets to **Fixed Asset Turnover ($FAT = \text{Revenue} / \text{Net Fixed Assets}$)** and opening-asset depreciation rate $d$:
+   $$
+   \text{Closing FA}_t = \frac{\text{Revenue}_t}{\text{FAT}}, \qquad \text{Dep}_t = \text{Opening FA}_t \times d, \qquad \text{CapEx}_t = \underbrace{(\text{Closing FA}_t - \text{Opening FA}_t)}_{\text{Growth CapEx}} + \underbrace{\text{Dep}_t}_{\text{Maintenance CapEx}}
+   $$
+2. **Operating-Days Working Capital:** Scale stock (**$DIO$** — Days Inventory Outstanding) and supplier bills (**$DPO$** — Days Payable Outstanding) off **$COGS$**, and unpaid customer bills (**$DSO$** — Days Sales Outstanding) off **Revenue**:
+   $$
+   \text{Inventory} = \frac{\text{COGS} \times \text{DIO}}{365}, \quad \text{Receivables} = \frac{\text{Revenue} \times \text{DSO}}{365}, \quad \text{Payables} = \frac{\text{COGS} \times \text{DPO}}{365}
+   $$
+   $\text{NWC} = (\text{Inv} + \text{AR} + \text{Other CA}) - (\text{AP} + \text{Other CL})$, and $\Delta\text{NWC}_t = \text{NWC}_t - \text{NWC}_{t-1}$.
+3. **Opening-Debt Interest (Breaking Circularity):** Computing interest on *closing* debt creates an endless spreadsheet loop (`Closing Debt` $\to$ `Interest` $\to$ `Net Profit` $\to$ `Cash` $\to$ `Closing Debt`!) that triggers errors. **Always compute interest on OPENING debt:** $\text{Interest}_t = \text{Opening Debt}_t \times r_d$.
 
-1. **Link 1 (IS $\to$ CFS):** Net Profit and non-cash Depreciation feed the top of $\text{CFO}$ (Depreciation is added back since it never left the bank account this year).
-2. **Link 2 (IS & CFS $\to$ BS):** Equity rolls forward as $\text{Opening Equity} + \text{Net Profit} - \text{Dividends}$.
-3. **Link 3 (Working Capital $\to$ BS & CFS):** Changes in Inventory, Receivables, and Payables update the Balance Sheet and enter $\text{CFO}$ as $-\Delta \text{NWC}$ (working capital expansion eats cash; contraction releases cash).
-4. **Link 4 (Fixed Assets $\to$ BS & CFS):** $CapEx$ builds Net PP&E on the Balance Sheet and enters $\text{CFI}$ as $-\text{CapEx}$.
-5. **Link 5 (CFS $\to$ BS):** Closing Cash from the Cash Flow Statement plugs directly into Balance Sheet Cash—making $\text{Assets} = \text{Liabilities} + \text{Equity}$ hold automatically.
+**NovaTech Linked FY2026 Walkthrough** ($FAT = 2.0\times$, $d = 8.3\%$, $DIO = 63$, $DSO = 37$, $DPO = 49$, debt ₹2,000 cr at $10\%$, tax $25\%$, payout $55\%$):
+- **Fixed Assets & $CapEx$:** Closing FA $= 8,894.4 / 2.0 = ₹4,447.2\text{ cr}$; Dep $= 4,000 \times 8.3\% = ₹332\text{ cr}$; **Linked $CapEx$ $= (4,447.2 - 4,000) + 332 = \mathbf{₹779.2\text{ cr}}$** (*60% higher* than Week 8's naive ₹488 cr!).
+- **Working Capital:** $NWC$ rises from ₹900 cr to ₹1,012.2 cr $\implies$ **$\Delta NWC = +₹112.2\text{ cr}$** (cash outflow!).
+- **IS & CFS:** $EBIT = ₹1,472.3\text{ cr} \to$ Interest ₹200 $\to PBT = ₹1,272.3 \to$ **Net Profit = ₹954.2 cr**. Then $CFO = 954.2 + 332 - 112.2 = ₹1,174.1\text{ cr}$; $CFI = -₹779.2\text{ cr}$; Dividends ($55\%$) $= -₹524.8\text{ cr} \implies$ **Cash drops by ₹130 cr** (from ₹400 to **₹270 cr**)! Balance Check = **0.00**.
+- **Cash Crunch Warning:** Raising payout to $65\%$ drops FY26 cash to ₹175 cr; keeping $11\%$ growth at $55\%$ payout runs cash negative by FY28, forcing extra borrowing (debt $\to$ ₹2,050 cr)!
 
-```mermaid
-flowchart LR
-    IS["Income Statement (PAT + Dep)"] -->|"Link 1: Operating start"| CFS["Cash Flow Statement (CFO / CFI / CFF)"]
-    IS -->|"Link 2: Retained Earnings"| BS["Balance Sheet (A = L + E)"]
-    SCH["Schedules (FA / WC)"] -->|"Links 3 & 4: ΔNWC, CapEx"| BS
-    SCH -->|"Links 3 & 4: Cash impacts"| CFS
-    CFS -->|"Link 5: Closing Cash"| BS
-```
-
-## Schedules That Force Honesty (and Stop Circularity)
-
-Instead of making up a $CapEx$ percentage, tie fixed assets to **Fixed Asset Turnover ($\text{FAT} = \text{Revenue} / \text{Net Fixed Assets}$)**:
-
-$$
-\text{CapEx}_t = \underbrace{\left(\frac{\text{Revenue}_t}{\text{FAT}} - \text{Opening FA}_t\right)}_{\text{Growth CapEx (New Capacity)}} + \underbrace{\text{Depreciation}_t}_{\text{Maintenance CapEx (Replacement)}}
-$$
-
-In plain English, total $CapEx$ equals whatever *new* capacity your sales growth requires, plus whatever you spend *replacing* assets that wore out this year. Similarly, tie working capital to **365-day operating ratios**: $\text{DIO}$ (inventory holding days, scaled against $\text{COGS}$), $\text{DSO}$ (customer collection days, scaled against **Revenue**), and $\text{DPO}$ (supplier payment days, scaled against $\text{COGS}$).
-
-One classic headache appears when you calculate interest on *closing* or *average* debt: debt determines interest, which determines profit, which determines cash flow, which determines closing debt—a **circular reference** ($x = f(x)$) that traps `#DIV/0!` errors inside iterative loops. Institutional models sever the cycle cleanly by computing **interest strictly on opening debt** ($\text{Interest}_t = \text{Opening Debt}_t \times r_d$).
-
-In **NovaTech's FY2026 walkthrough**, Net Profit looks great at Rs. 954 crore—yet **cash falls by Rs. 130 crore** (from Rs. 400 crore to Rs. 270 crore). Why? Because turnover-linked $CapEx$ jumps to Rs. 779 crore (60% higher than a naive 5.5% cap of Rs. 488 crore) and a 55% dividend payout drains Rs. 525 crore, together exceeding $\text{CFO}$ (Rs. 1,174 crore). Raising the payout to 65% slashes cash to Rs. 175 crore; keeping 11% revenue growth at a 55% payout pushes cash *negative* by FY2028, forcing new borrowing.
-
-> [!warning] Four Classic Linking Errors
-> 1. **Forgetting or subtracting Depreciation in $\text{CFO}$** (double-counts old $CapEx$).
-> 2. **Putting Dividends on the Income Statement** (dividends distribute profit—they aren't expenses).
-> 3. **Computing Interest on Closing Debt** (creates spreadsheet circularity).
-> 4. **Hard-Coding a Balance-Sheet "Plug"** (`Cash = L&E - Other Assets`)—hides real bugs. Use a legitimate, transparent **revolving credit facility (revolver) / cash sweep** routed through the Debt Schedule and $\text{CFF}$ instead.
+> [!warning] Four Classic Linking Mistakes (& Dishonest Plug vs. Legitimate Revolver)
+> 1. Forgetting to **add back Depreciation** in $CFO$ (double-counts CapEx).
+> 2. Putting **Dividends on the Income Statement** (they belong in $CFF$ and Equity roll-forward!).
+> 3. Computing **interest on closing debt** (causes circular reference loops).
+> 4. **Dishonest Balance-Sheet "Plug"** (`Cash = L&E - Other Assets`) hides bugs! *(Contrast with a legitimate automated **revolver / cash sweep**, which transparently borrows/repays debt via the Debt Schedule and $CFF$ if cash falls below a minimum buffer.)*
 
 ---
 
-# 10.4 Model Integrity Auditing, FCFF Extraction, and Valuation
+# 10.4 Three-Tier Integrity Audit, FCFF Extraction & Revised DCF
 
-## The Three-Tier Integrity Firewall
+A balanced sheet (`Check = 0`) only proves the math adds up—not that the company has cash or realistic profits! Pass **all three audit tiers** before valuing:
+1. **Tier 1 — Balance Sheet Check (Mechanical):** $\text{Total Assets} - (\text{Liabilities} + \text{Equity}) = 0$ every year.
+2. **Tier 2 — Cash Tie-Out & Liquidity Check:** $\text{Cash}_{\text{CFS}} - \text{Cash}_{\text{BS}} = 0$, AND cash never turns negative!
+   - *NovaTech Dividend Stress Test:* Keeping NovaTech's old **$63\%$ payout** passes Tier 1, yet drives cash **negative in FY2028 (−₹70 cr) and FY2029 (−₹63 cr)**! Trimming payout to **$55\%$** keeps cash safely positive (lowest point ₹189 cr in FY28, recovering to ₹535 cr by FY30).
+3. **Tier 3 — Ratio Sanity Check (Economic):** Check $ROIC$, EBIT margin, and $FAT$ against history. Linking $CapEx$ to $FAT = 2.0\times$ keeps NovaTech's $ROIC$ steady at **$20.2\%$–$20.8\%$** (matching FY23–FY25's $20\%$–$21\%$) instead of Week 8's fake $24.9\%$ spike!
 
-A balance sheet that ties to zero only proves your arithmetic didn't drop a cell—it does *not* prove the business can survive or that your returns make economic sense. Before feeding cash flows into a DCF, every model must pass all three tiers:
+## Extracting $FCFF$ and NovaTech's Grounded ₹191 Verdict
 
-| Tier | Check Name | What It Tests | What a Failure Diagnoses |
-| :--- | :--- | :--- | :--- |
-| **Tier 1** | **Balance Sheet Check** | $\text{Total Assets}_t - (\text{Total L\&E}_t) = 0$ | Broken link, sign flip, or unmapped line item |
-| **Tier 2** | **Cash Tie-Out & Liquidity** | $\text{Cash}_{\text{CFS},t} - \text{Cash}_{\text{BS},t} = 0$ and cash level $\ge 0$ | Disconnected cash link or **liquidity insolvency** |
-| **Tier 3** | **Ratio Sanity Check** | Benchmark $ROIC$, $\text{EBIT}$ margin, $\text{FAT}$ vs. history/peers | Unearned ratio drift or broken economics |
-
-Auditing **NovaTech's five-year linked model** exposes the exact strategic boundary. Both a 55% and 63% dividend payout pass Tier 1 and tie out to zero in Tier 2—yet NovaTech's historical **63% payout turns cash negative** in FY2028 (−Rs. 70 crore) and FY2029 (−Rs. 63 crore). Cutting payout to **55%** keeps cash positive all five years (troughing at Rs. 189 crore before climbing to Rs. 535 crore). Meanwhile, Tier 3 confirms $ROIC$ stays grounded at 20.2%–20.8% (right in line with history), erasing Week 8's phantom 24.9%.
-
-## Extracting FCFF and the Three-Way Valuation Verdict
-
-To avoid double-counting debt costs (since $WACC$ already embeds interest and the tax shield), extract **unlevered Free Cash Flow to the Firm ($FCFF$)** directly from operating profit ($\text{EBIT}$):
+Because **$WACC$** already includes debt interest and the **interest tax shield** (tax saved because interest lowers taxable profit), start **$FCFF$** from $EBIT$ so you never double-count financing:
 
 $$
-\text{FCFF}_t = \underbrace{\text{EBIT}_t (1 - \tau)}_{\text{NOPAT}_t} + \text{Depreciation}_t - \text{CapEx}_t - \Delta \text{NWC}_t
+\text{NOPAT}_t = \text{EBIT}_t(1 - \tau), \qquad \text{FCFF}_t = \text{NOPAT}_t + \text{Depreciation}_t - \text{CapEx}_t - \Delta\text{NWC}_t
 $$
 
-In plain English, $FCFF$ is the cash left over from core operations after paying hypothetical unlevered taxes and funding the physical reinvestment needed to keep growing—available to *all* capital providers (lenders and shareholders together). Discounting explicit $FCFF$ plus Gordon Growth Terminal Value at $WACC$ gives **Enterprise Value ($\text{EV}$)**. Subtract **Net Debt** ($\text{Total Debt} - \text{Cash}$) to reach **Equity Value**, and divide by share count.
+**NovaTech FY2026 $FCFF$:** $NOPAT = 1,472.32 \times 0.75 = ₹1,104.24\text{ cr} + 332.00 - 779.20 - 112.19 = \mathbf{₹545\text{ cr}}$ (**₹288 cr lower** than Week 8's ₹833 cr purely because of realistic linked $CapEx$!). Five-year $FCFF$: **`[545, 673, 796, 962, 1,114]`**.
 
-Holding $WACC$ (12.7%) and terminal growth $g$ (5.0%) identical to Week 8, NovaTech's linked FY2026 $FCFF$ drops by Rs. 288 crore (from Rs. 833 crore to Rs. 545 crore)—entirely because of realistic turnover-linked $CapEx$. That produces a dramatic **three-way verdict**:
+Using identical Week 8 discount settings ($WACC = 12.7\%$, $g = 5.0\%$, Net Debt ₹1,600 cr, 50 cr shares):
+- $\text{EV} = \text{PV}(\text{Explicit FCFF } ₹2,798\text{ cr}) + \text{PV}(\text{TV } ₹8,352\text{ cr}) = \mathbf{₹11,150\text{ cr}}$.
+- $\text{Equity Value} = 11,150 - 1,600 = ₹9,550\text{ cr} \implies \text{Value per Share} = 9,550 / 50 = \mathbf{₹191\text{ per share}}$!
 
-| Valuation Benchmark | Value per Share | vs. Market (Rs. 160) | What It Really Means |
+| Benchmark | Value/Share | Gap vs. Market | Story |
 | :--- | :---: | :---: | :--- |
-| **Current Market Price** | Rs. 160 | — | Market's baseline consensus |
-| **Week 8 Simplified DCF** | Rs. 224 | +40% | Inflated by flat $CapEx$ and fake 24.9% $ROIC$ |
-| **Week 10 Linked Driver DCF** | **Rs. 191** | **+19%** | Reality-tested, reinvestment-backed intrinsic value |
+| **Market Price (NSE)** | ₹160 | — | Live investor consensus |
+| **Week 8 Unlinked DCF** | ₹224 | $+40\%$ | Overstated by flat $CapEx$ & fake $24.9\%$ $ROIC$ |
+| **Week 10 Linked DCF** | **₹191** | **$+19\%$** | Grounded intrinsic value (halves the gap!) |
 
-Remember the **four valuation discipline rules**: (1) audit all three tiers *before* valuing, (2) hold $WACC$ and $g$ fixed (*ceteris paribus*) when testing operational changes, (3) treat a lower DCF after adding real reinvestment as *rigour, not weakness*, and (4) remember **dividend policy invariance**—payout ratios move cash and retained equity, *never* unlevered $FCFF$ or $\text{EV}$.
-
----
-
-# 10.5 Live Walkthrough: Valuation Synthesis and Building from Scratch
-
-## Intrinsic vs. Relative Valuation
-
-This week ties together the broader valuation toolkit you'll combine on exams:
-- **Intrinsic Valuation (Cash-Flow Based):** **DCF** (discount $FCFF$ at $WACC$ for $\text{EV}$, or $FCFE$ at $k_e$ for Equity Value) and **DDM** (finite-horizon DDM, preferred share perpetuity $D/r_p$, and Gordon Growth Model $D_1 / (k_e - g)$).
-- **Relative Valuation (Multiples):** **Trading Comparables** ($P/\text{Revenue}$, $P/E$, $P/B$, $\text{EV}/\text{EBITDA}$—never confuse these market multiples with DuPont's balance-sheet equity multiplier, $\text{Assets}/\text{Equity}$) and **Precedent Transactions** (past M&A or private funding deals). In the peer triangulation example, a comparable trading at $30\times$ $\text{EV}/\text{EBITDA}$ values a target generating Rs. 333.33 crore $\text{EBITDA}$ at roughly Rs. 10,000 crore $\text{EV}$; analysts average across several multiples to triangulate a range.
-
-## Scratch-Built Model Rules and Live Debugging Lessons
-
-When building a Cash Flow Statement from scratch starting at $\text{PAT}$, use the **two-question operating cash test**: *(1) Is it non-cash?* and *(2) Is it non-operating?*
-- **COGS, SG&A, Taxes:** Operating and cash → leave alone.
-- **Interest Expense:** Cash, but *financing* → add back in $\text{CFO}$ (deduct in $\text{CFF}$).
-- **Depreciation & Amortization:** *Non-cash* → add back in $\text{CFO}$.
-
-For working capital sign flips, think like your wallet: an **increase in an operating asset** (AR, Inventory) is a **cash outflow ($-$)**; an **increase in an operating liability** (AP) is a **cash inflow ($+$)**. When sourcing Indian CAPM inputs ($k_e = R_f + \beta \times \text{ERP}$), use the **10-year Government of India G-Sec yield** for $R_f$, $\beta$ against **Nifty 50**, and **Prof. Aswath Damodaran's (NYU Stern)** database for India's $\text{ERP}$.
-
-In the **early-stage private business case** (Rs. 10 lakh equity, zero debt, FY2025 revenue growing 10% vs. SG&A growing 8%), positive operating leverage lifted $\text{EBITDA}$ margin from 20.0% to 22.2% by FY2030. Because debt was zero, $\text{FCFF}$ collapsed neatly to $\text{CFO} - \text{CapEx}$, $k_e = WACC = 16.04\%$, and adding cash to $\text{EV}$ yielded Equity Value of Rs. 15,03,922. Best of all, two classic **live debugging bugs** popped up and got caught immediately by the Balance Check: omitting base-year (FY2025) working capital changes from $\text{CFO}$, and adding back Rs. 50,000 depreciation in $\text{CFO}$ without reducing Net PP&E on the Balance Sheet.
-
-## Deterministic Models vs. ML and Uncertainty Preview
-
-A three-statement model obeys **exact accounting conservation laws**—independent black-box ML predictions of future statements break those identities. Use ML *upstream* to forecast uncertain Sheet 1 inputs (demand, churn, price elasticity), then feed them into the deterministic accounting core. Next week (**Week 11**) adds uncertainty testing atop this core using **Sensitivity Analysis** (1–2 inputs at a time), **Scenario Analysis** (coherent Bull/Base/Bear stories), and **Monte Carlo Simulation** (thousands of joint probability trials).
+**Four Valuation Discipline Rules:** (1) Audit all 3 tiers before DCF; (2) isolate operational fixes *ceteris paribus* (keep $WACC$ & $g$ fixed); (3) a lower DCF after adding realistic $CapEx$ means better rigor, not a worse business; (4) **Dividend Policy Invariance:** changing dividend payout moves *cash & equity*, **never unlevered $FCFF$ or $EV$**!
 
 ---
 
-# 10.6 Experiential Learning Lab: NovaTech in Excel
+# 10.5 Live Practice: Building a Model From a Blank Sheet
 
-The Excel lab (`AFA1_Week10_Lab_Data.xlsx`) operationalizes NovaTech's five-year linked model across three tabs: `ReadMe` (legend and brief), `NovaTech Data` (read-only FY2023–FY2025 actuals and forecast assumptions), and `Model`—stacked cleanly into **Part A** (IS), **Part B** (BS), **Part C** (CFS), and **Part D** ($FCFF$). Its colour legend separates **Grey** (FY2025 actuals), **Blue** (FY2026 worked formulas), **Yellow** (FY2027–FY2030 student formulas), and an **Orange** interactive switch at cell **`B4`** controlling the Dividend Payout Ratio (default 55%).
+**Quick Valuation Recap:** Intrinsic ($FCFF$ at $WACC$, $FCFE$/DDM at $k_e$, preferred $D/r_p$, Gordon Growth) vs. Relative (Trading & Transaction Comps—e.g., Peer Equity ₹5,000 + Debt ₹2,500 = $EV$ ₹7,500 on ₹250 EBITDA = **$30\times$** $\implies$ target with ₹333.33 cr EBITDA has $EV = ₹10,000\text{ cr}$).
 
-Two clever Excel engineering idioms keep the workbook bug-free:
-- **Negative-Deduction Sign Convention:** Every outflow (COGS, OPEX, Depreciation, Interest, Tax, $\Delta\text{NWC}$ outflows, $CapEx$, Dividends) is stored as a **negative number**, so subtotals collapse into clean `=SUM(...)` additions. That means Inventory/Payables negate negative COGS, $\text{CFO}$ adds back Depreciation via `=-C16`, linked $CapEx$ uses `=-(C26-B26-C16)`, and Dividends lock onto the switch via absolute reference `=-C21*$B$4`.
-- **IEEE-754 Rounding:** The Balance Check wraps its difference in `=ROUND(C31-C37, 6)` so harmless binary floating-point dust (like $10^{-12}$) doesn't trigger false red alarms.
+**Two Practical CFS Rules (starting from $PAT$):**
+1. **Two-Question $CFO$ Test:** Ask *(a) Is it non-cash?* and *(b) Is it non-operating?* COGS, **SG&A** (non-factory overhead), and taxes = cash & operating (no change); **Depreciation** = non-cash (add back!); **Interest** = financing (add back in $CFO$, put in $CFF$).
+2. **Working Capital Sign Rule:** Rising current *assets* (AR, Inventory) = **cash OUT (`−`)**; rising current *liabilities* (AP) = **cash IN (`+`)**.
 
-> [!summary] Three Core Lab Takeaways
-> 1. **Reinvestment Follows Growth:** $CapEx$ (via $\text{FAT}$) and working capital (via days) automatically scale up with revenue.
-> 2. **Cash Balances the System:** Linking CFS Closing Cash straight to BS Cash proves every cross-statement pipe is intact when the Balance Check hits zero.
-> 3. **Dividend Policy Moves Cash, Never $FCFF$:** Flipping `B4` from 55% to 63% turns FY2028 cash negative (−Rs. 70 crore) while leaving FY2030 **$FCFF$ (Rs. 1,114 crore)** completely untouched.
+**Scratch-Built Private Business Case (FY2025–FY2030):** Founded with ₹10L equity, zero debt, 0% dividends; FY25 sales ₹10L ($+10\%$/yr), COGS 55%, SG&A ₹2.5L ($+8\%$/yr), FY25 $CapEx$ ₹7.5L (Building + Furniture, ₹50k/yr straight-line depreciation), tax 30%, $DIO \approx 66$ days, $DSO = 30$, $DPO = 60$.
+- *Operating Leverage:* Sales grow $10\% > 8\%$ SG&A $\to$ EBITDA margin expands **$20.0\% \to 22.2\%$** (FY30 $PAT = ₹2.15\text{L}$).
+- *Live Debugging Catches:* Missing FY25 WC changes in $CFO$ broke Cash; forgetting to deduct ₹50k/yr depreciation from Balance Sheet PP&E caused a ₹50k/yr imbalance!
+- *CAPM & Equity Bridge:* Using India 10-yr G-Sec $R_f = 7.19\%$, $\beta = 1.25$, **Damodaran** India $\text{ERP} = 7.08\%$ $\to$ $k_e = WACC = \mathbf{16.04\%}$ (zero debt $\implies FCFF = CFO - CapEx$). Equity Value $= EV\ (₹11,90,703) + \text{Cash}\ (₹3,13,219) = \mathbf{₹15,03,922}$.
+
+> [!note] Deterministic Accounting Core vs. Machine Learning (ML)
+> Never ask a black-box ML model to predict Income Statements and Balance Sheets separately—it will violate $\text{Assets} = \text{Liabilities} + \text{Equity}$! Use ML **upstream** to forecast uncertain **Inputs** (demand, churn, price sensitivity), then feed those into the deterministic 3-statement engine! *(Preview of **Week 11**: Sensitivity, Scenarios, and Monte Carlo sit right on top of this engine.)*
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# 10.6 Week 10 Excel Lab (`AFA1_Week10_Lab_Data.xlsx`)
 
-## Key Terms & Plain-English Meanings
+Three tabs: **`ReadMe`**, **`NovaTech Data`** (FY23–FY25 actuals + assumptions), and **`Model`** (Parts A: IS, B: BS, C: CFS, D: $FCFF$). Colour key: Grey = FY25 actuals, Blue = FY26 worked formulas, Yellow = FY27–FY30 student formulas, **Orange `B4`** = live Dividend Payout switch (default $55\%$).
 
-| Term / Acronym | Plain-English Meaning |
+**Negative-Deduction Sign Convention & Rounding:** All outflows/expenses (COGS, OPEX, Depreciation, Interest, Tax, $\Delta NWC$ outflows, $CapEx$, Dividends) are stored as **negative numbers**, so subtotals are clean `=SUM(...)` additions!
+- Inventory & Payables negate negative COGS (`C11`): `=-C11*'NovaTech Data'!B35/365`.
+- $CFO$ adds back negative Depreciation (`C16`) via `=-C16`; linked $CapEx$ = `=-(C26-B26-C16)`.
+- Equity roll-forward adds negative Dividends (`C48`, anchored to `$B$4`) directly: `=B36+C21+C48`.
+- Balance Check wraps `=ROUND(C31-C37, 6)` so tiny computer floating-point dust ($10^{-12}$) doesn't cause false alarms.
+
+**Three Core Lab Takeaways:** (1) Reinvestment ($CapEx$ via $FAT$, $NWC$ via days) follows growth automatically; (2) linking CFS Closing Cash to BS Cash proves all links work when Check $= 0$; (3) toggling `B4` from **$55\% \to 63\%$** pushes Closing Cash negative in **FY2028 (−₹70 cr)** while leaving **FY2030 $FCFF$ (₹1,114 cr) 100% unchanged**!
+
+---
+
+# Quick Exam Cheat Sheet
+
+## Plain-English Word List
+
+| Term | Simple Meaning |
 | :--- | :--- |
-| **SSOT** | Single Source of Truth—every assumption lives in exactly one Inputs cell. |
-| **Corkscrew Schedule** | Roll-forward schedule where $\text{Closing}_t = \text{Opening}_t + \text{Additions}_t - \text{Deductions}_t$. |
-| **$ROIC$ vs. $WACC$** | $ROIC$: accounting operating return on invested capital. $WACC$: required market return demanded by debt + equity. |
-| **$\text{ASP}$** | Average Selling Price ($\text{Revenue} / \text{Units Sold}$); paired with volume in driver-based forecasting. |
-| **Operating Leverage** | Fixed operating costs amplifying revenue swings into larger $\text{EBITDA}$/$\text{EBIT}$ swings. |
-| **$\text{FAT}$** | Fixed Asset Turnover ($\text{Revenue} / \text{Net Fixed Assets}$); anchors capacity-driven $CapEx$. |
-| **$\text{DIO} / \text{DSO} / \text{DPO}$** | 365-day operating ratios for Inventory ($\text{COGS}$), Receivables (Revenue), and Payables ($\text{COGS}$). |
-| **Circular Reference** | Feedback loop (e.g., interest on closing debt) broken by computing interest on **opening debt**. |
-| **$FCFF$** | Unlevered cash flow from operations after taxes and reinvestment, available to *all* capital providers. |
-| **Revolver / Cash Sweep** | Legitimate automated debt-schedule buffer for cash shortfalls/excesses (unlike a hard-coded plug). |
-| **Enterprise Value ($\text{EV}$)** | Value of core operating assets; subtract **Net Debt** ($\text{Debt} - \text{Cash}$) to get Equity Value. |
+| **Silent $ROIC$ Drift** | Unlinked models growing sales without enough $CapEx$, quietly inflating $ROIC$ and overstating DCF value. |
+| **Single Source of Truth (SSOT)** | Putting each assumption in exactly one input cell so changing it updates the entire model cleanly. |
+| **Corkscrew (Roll-Forward)** | Stock account formula: $\text{Closing} = \text{Opening} + \text{Additions} - \text{Deductions}$. |
+| **Operating vs. Financial Leverage** | Fixed operating costs amplifying $EBITDA$ swings vs. fixed loan interest amplifying Net Profit swings. |
+| **Fixed Asset Turnover ($FAT$)** | Revenue per ₹1 of net fixed assets ($\text{Revenue} / \text{Net FA}$); anchors growth + maintenance $CapEx$. |
+| **$DIO / DSO / DPO$** | Days inventory sits in warehouse (off COGS) / days to collect from customers (off Sales) / days to pay suppliers (off COGS). |
+| **Circular Reference** | Endless formula loop (e.g., calculating interest on *closing* debt); fixed by using **opening debt**. |
+| **Dishonest Plug vs. Revolver** | Forcing `Cash = L&E - Other Assets` (hides bugs!) vs. automated transparent borrowing via Debt Schedule & $CFF$. |
+| **3-Tier Integrity Audit** | (1) Balance Check $= 0$, (2) Cash Tie-Out $= 0$ & Cash $> 0$, (3) $ROIC$/Margin/$FAT$ sanity check vs. history. |
+| **Dividend Policy Invariance** | Changing dividend payout changes Cash & Equity, but **never** changes unlevered $FCFF$ or Enterprise Value. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-- **Why do unlinked models fail and how do integrated architectures fix them?** Explain *silent failure* (e.g., NovaTech's unearned $ROIC$ drift 20.0% → 24.9% inflating DCF to Rs. 224 vs. Rs. 191), then list the three blocks (Inputs/Calcs/Outputs), five layout rules (SSOT, zero hard-coding, colour coding, temporal alignment, automated checks), and five-sheet flow.
-- **Compare driver-based vs. aggregate percentage forecasting & explain operating leverage.** Contrast opacity vs. testing demand/capacity/elasticity + unit cost accuracy; quote multiplicative growth ($g_{\text{vol}} + g_{\text{price}} + g_{\text{vol}} g_{\text{price}}$) and Indian unit scaling (`/100`); explain why $\text{EBITDA}$ margin expands when $g_{\text{rev}} > g_{\text{fixed}}$ and reverses when $g_{\text{rev}} < g_{\text{fixed}}$.
-- **Trace how the three financial statements link and why profitable firms face cash crunches.** Walk through all five cross-statement linkages (IS→CFO, Equity roll-forward, $\Delta\text{NWC}$, $CapEx$/PP&E, Closing Cash); explain accrual vs. cash timing; describe turnover-driven $CapEx$ (growth + maintenance) and the opening-debt rule to stop circularity.
-- **Describe the three-tier model audit and its impact on DCF valuation.** State Tier 1 (Balance Check = 0), Tier 2 (Cash Tie-Out = 0 *plus* positive cash runway—cite NovaTech's 55% vs. 63% payout), and Tier 3 (ratio sanity checks on $ROIC$, $\text{EBIT}$ margin, $\text{FAT}$). Contrast dividend policy invariance of $\text{EV}$ and note the bridge from $\text{EV}$ to Equity Value.
-- **Explain where ML fits in financial modelling and how to compare valuation frameworks.** Contrast deterministic conservation laws with black-box ML (ML belongs *upstream* predicting drivers, not raw statements); compare intrinsic (DCF, DDM) vs. relative (comps, precedent transactions) valuation and preview Sensitivity, Scenario, and Monte Carlo testing.
-
-## Common Traps to Avoid
-
-- **Confusing $ROIC$ with $WACC$, or Valuation Multiples with DuPont's Equity Multiplier:** Keep operating returns vs. required returns separate, and $\text{EV}/\text{EBITDA}$ separate from $\text{Assets}/\text{Equity}$.
-- **Using Revenue to Scale Inventory or Payables:** $\text{DSO}$ scales off **Revenue**, while $\text{DIO}$ and $\text{DPO}$ scale off **$\text{COGS}$**.
-- **Using a Balance-Sheet "Plug" or Closing-Debt Interest:** A plug hides real linking bugs; closing-debt interest triggers spreadsheet circularity. Always route cash shortfalls through a revolver and compute interest on opening debt.
-- **Thinking High Dividends Lower Enterprise Value:** Payout ratios reduce Cash and Retained Earnings, *never* operating cash flows ($FCFF$) or $\text{EV}$.
+1. **"Why did NovaTech's DCF drop from ₹224 (Week 8) to ₹191 (Week 10), and why is that a good thing?"** — Week 8 held $CapEx$ flat at $5.5\%$ of sales (₹488 cr), silently letting $ROIC$ drift from $20.0\% \to 24.9\%$. Week 10 tied $CapEx$ to Fixed Asset Turnover ($FAT = 2.0\times$), raising FY26 $CapEx$ to ₹779 cr and cutting FY26 $FCFF$ by ₹288 cr (₹833 $\to$ ₹545 cr). Keeping $WACC$ (12.7%) & $g$ (5%) identical grounded DCF at **₹191**—proving higher modeling rigor, not a worse company!
+2. **"Why is driver-based forecasting better than '% of revenue', and how does operating leverage play out for NovaTech?"** — Splitting sales into physical volume $\times$ ASP lets you test demand, factory capacity, and price elasticity while scaling materials with units. For NovaTech, Fixed OPEX inflates at $8\%$/yr: in FY26–FY28 sales grow $9.1\%$–$11.2\%$ ($> 8\%$) so **positive operating leverage** lifts EBITDA margin $20.0\% \to 20.6\%$; in FY29–FY30 sales slow to $5.1\%$–$7.1\%$ ($< 8\%$) causing **reversal** back to $20.2\%$.
+3. **"Trace the 5 cross-statement linkages and explain how to prevent circular references."** — (1) Net Profit + Depreciation $\to CFO$; (2) Equity $= \text{Open} + \text{NP} - \text{Div}$; (3) $\Delta NWC \to$ BS & $CFO$; (4) $CapEx \to$ Net PP&E & $CFI$; (5) CFS Closing Cash $\to$ BS Cash. Prevent circular loops (`Closing Debt` $\to$ `Interest` $\to$ `NP` $\to$ `Cash` $\to$ `Closing Debt`) by computing interest strictly on **opening debt**—and never use a hard-coded Cash plug!
+4. **"Explain the 3-Tier Model Integrity Audit and what NovaTech's dividend stress test revealed."** — Tier 1 checks mechanical balance ($\text{Assets} = \text{L\&E}$); Tier 2 checks cash tie-out AND positive cash levels; Tier 3 checks economic ratios ($ROIC$, margin, $FAT$) vs. history. NovaTech's old $63\%$ payout balanced mechanically (Tier 1 PASS) yet drove cash negative (**−₹70 cr** in FY28, Tier 2 FAIL)—trimming to $55\%$ kept cash positive while leaving $FCFF$ (₹1,114 cr in FY30) untouched (**dividend invariance**).
+5. **"Where does Machine Learning fit in financial modeling vs. a deterministic 3-statement model?"** — Independent ML predictions of financial statements break exact accounting conservation laws ($\text{Assets} = \text{Liabilities} + \text{Equity}$). ML belongs **upstream** forecasting uncertain **Sheet 1 inputs** (demand, pricing, churn), which then flow through the deterministic, audited 3-statement accounting engine.

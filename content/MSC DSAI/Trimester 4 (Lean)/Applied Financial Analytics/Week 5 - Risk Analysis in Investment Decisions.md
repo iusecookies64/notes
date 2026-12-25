@@ -1,256 +1,274 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Static Net Present Value ($\text{NPV}$) gives a comforting single number, yet it hides both the *odds of losing money* and the *value of changing your mind later*. Week 5 upgrades NovaTech's plant decision first with **Monte Carlo simulation** (mapping uncertainty) and then with **decision trees** (pricing staged flexibility)—before setting up **Week 6 (Real Options)** to fix the constant-discount-rate flaw.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Applied Financial Analytics/Week 5 - Risk Analysis in Investment Decisions.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** A single "best guess" NPV hides how badly a project can go wrong—so how do we measure the exact *odds* of losing money, and how do we price the smart option to start small and adapt later?
+> **Read Time:** ~9–10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Applied Financial Analytics/Week 5 - Risk Analysis in Investment Decisions.md>)
+> *(Currency key: **₹** = Indian Rupees; 1 lakh = 100,000; 1 crore = 100 lakh = 10 million.)*
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: Breaking Two Rigid Myths of Static NPV
 
-Imagine sitting on the board of **NovaTech Ltd**. A proposal lands on your desk: spend Rs 1,000 crore today to build a new manufacturing plant (**Project A**). The spreadsheet says static $\text{NPV} = \text{Rs } 140.25\text{ crore}$ at a $12\%$ **hurdle rate**. Green light, right? Not so fast. The very first question any sharp board member asks is the one a deterministic spreadsheet completely refuses to answer: *"What is the exact probability that we lose money?"*
+In Week 4, we found that **NovaTech Ltd's Project A** (a ₹1,000 crore new factory) produces a positive base-case **NPV** (Net Present Value — extra wealth created in today's rupees) of **₹140.25 crore** at a $12\%$ **hurdle rate** (the minimum yearly return required by the company's lenders and owners).
 
-That tension drives the entire story of Week 5. Week 4 taught you how to compute incremental cash flows and static $\text{NPV}$. This week exposes **two rigid fictions** baked into that static number: first, that a messy, uncertain five-year future can be collapsed into one point estimate; and second, that management becomes a frozen spectator after signing the Day 0 check ("now-or-never"). Everything you study flows naturally as each tool fixes one limitation and immediately reveals the next:
+Sounds like an easy "Yes," right? Not to a nervous boardroom! Standard static NPV secretly relies on **two rigid fictions**:
+1. **Fiction #1 (Fake Certainty):** Pretending five uncertain years can be squeezed into one single "best-guess" number—giving zero answer to the board's real question: *"What is the exact probability we lose money?"*
+2. **Fiction #2 (Passive Management):** Pretending once you sign the check on Day 0, you must sit on your hands for five years ("now-or-never") instead of starting small, watching demand, and expanding or quitting mid-way.
 
 ```mermaid
 flowchart LR
-    A["Static NPV (Rs 140 cr)"] --> B["Monte Carlo Sim (35% loss risk)"]
-    B --> C["Decision Trees & Staging (0% loss floor)"]
-    C --> D["3-Question Governance"]
-    D --> E["Week 6: Real Options"]
+    A["Week 4: Static NPV<br/>(Single guess, rigid plan)"] --> B["5.2 Monte Carlo Simulation<br/>(Fixes Fiction #1: exact odds of loss)"]
+    B --> C["5.3-5.4 Decision Trees & Staging<br/>(Fixes Fiction #2: adapt mid-course)"]
+    C --> D["Week 6: Real Options<br/>(Fixes constant-rate flaw)"]
 ```
 
-First, **Section 5.1** diagnoses why static $\text{NPV}$ and classical patches (sensitivity, scenarios, $\text{RADR}$, certainty equivalents) fall short. **Section 5.2** breaks Fiction #1 using **Monte Carlo simulation**, swapping single-guess inputs for probability distributions (an engine Week 11 scales up to whole-firm valuation). **Sections 5.3 and 5.4** break Fiction #2 using **decision trees**, **Expected Monetary Value ($\text{EMV}$)**, and a staged half-scale plant with expand-or-abandon choices. **Section 5.5** brings all three tools into boardroom governance—and spots the theoretical crack that hands the baton to **Week 6 (Real Options Valuation)**. Finally, **Section 5.6** translates the entire pipeline into a four-tab Excel lab workbook.
+---
+
+# 5.1 Why Static NPV Fails Under Risk (and the Three Doors of Risk)
+
+## Quick Refresher: How Project A's Cash Flows Work
+Project appraisal uses **incremental after-tax cash flows** (actual extra cash in and out), never paper **accounting profits**. Recall the two Day-0 outlays: **CapEx** (Capital Expenditure — buying long-lived machines/factories) and **working capital** (cash temporarily tied up in inventory and unpaid customer bills minus unpaid supplier bills, which comes back tax-free at the end).
+
+We start from **EBITDA** (Earnings Before Interest, Taxes, Depreciation, and Amortization — operating cash profit) minus **cannibalization** (sales stolen from NovaTech's own older products), and add the **depreciation tax shield** (cash tax saved because non-cash paper **depreciation** $D$ lowers taxable profit **EBIT** = $\text{EBITDA} - D$). *(Note: **straight-line depreciation** spreads an asset's cost evenly on paper—do not confuse it with **loan amortization**, which is actual cash loan repayment, or **intangible amortization** for patents/licenses.)*
+
+$$
+\text{After-Tax Cash Flow}_t = \text{EBITDA}_t(1 - t) + D \cdot t + \text{Recoveries}_t - \text{Outlay}_t
+$$
+
+*Quick proof of the tax shield:* Take two firms with ₹100 cr EBITDA and $30\%$ tax. Firm 1 ($D=0$) pays ₹30 cr tax and keeps ₹70 cr. Firm 2 ($D=₹25\text{ cr}$) has taxable EBIT of ₹75 cr, pays ₹22.5 cr tax, and keeps **₹77.5 cr**—an extra **₹7.5 cr** ($D \times t$).
+
+For **Project A** (₹900 cr plant + ₹100 cr working capital; $20\%$ EBITDA margin; ₹40 cr/yr cannibalization; $D = ₹180\text{ cr/yr}$; $25\%$ tax $\implies ₹45\text{ cr/yr}$ tax shield; ₹175 cr Year 5 recovery of ₹100 cr WC + ₹75 cr **after-tax salvage** [scrap sale cash after tax]; $r = 12\%$):
+- **Cash flows (Years 0–5):** `[-1,000, +210, +270, +315, +330, +535]` $\implies$ **Static NPV = ₹140.25 cr** (only if *every* guess hits the bullseye!).
+
+## Formal Risk vs. Uncertainty — and the Three Doors of Risk
+In decision theory, **risk** means unknowns with measurable odds (like rolling dice), while **uncertainty** means unknowns without reliable odds. Also notice two meanings of "risk" in finance: data scientists often track **two-sided spread** (standard deviation $\sigma$), while boards mostly fear **downside risk**—loss probability $P(\text{NPV} < 0)$ and severe left-tail losses like **VaR** (Value at Risk — the worst loss at a chosen tail percentile).
+
+Risk enters $\text{NPV} = -I_0 + \sum_{t=1}^{T} \frac{CF_t}{(1+r)^t}$ through **three doors**:
+1. **Forecast Risk (Numerator $CF_t$ & Outlay $I_0$):** Sales, margins, cannibalization, and build costs are guesses. On Project A, a $\pm 10\%$ demand move swings NPV by $\pm ₹97\text{ cr}$, and CapEx swings shift $I_0$ by $\pm ₹200\text{ cr}$.
+2. **Discount Rate Risk (Denominator $r$):** Think of $r$ in two equivalent ways:
+   - *Blended funding cost:* Weighted cost of **debt** (loans/bonds) + **equity** (owner capital, riskier so higher required return). E.g., $75\%$ debt at $12\%$ + $25\%$ equity at $15\%$ = $12.75\%$.
+   - *Safe rate + Risk premium:* A default-free government bond ($\sim 6.14\%$ in India) plus extra reward for risk (just like smaller banks pay $8.5\%$ on deposits vs. SBI's $7\%$, or a new startup gadget demands a steeper return than a new iPhone).
+   - Because $(1+r)^t$ compounds over time, raising $r$ just $+2\text{ pp}$ ($12\% \to 14\%$) slashes Project A's NPV by **₹130 cr**!
+3. **Timing Risk (Exponent $t$):** Construction or launch delays deal a **double penalty**: bigger $t$ shrinks present value harder *and* pushes cash flows into fuzzier future years.
+
+> [!warning] The Flaw of Averages (Jensen's Inequality)
+> Plugging average guesses into a model often gives the **wrong** average NPV whenever payoffs are curved/capped ($E[f(X)] \neq f(E[X])$):
+> - *Simple example:* A factory breaks even at 100 units and has a hard capacity cap at 110 units. Demand has a 50/50 chance of being 140 or 60 (average = 100). Static profit at average demand = **0**. In reality, upside is capped at **+10 units**, while downside eats the full **−40 units**—so true expected profit is **strictly negative**!
+> - Even without caps (a linear model), plugging in "most likely" **modes** instead of true **means** biases NPV whenever risks are lopsided (**skewed**)!
+
+## Why Standard NPV Misleads: Project A vs. Project B
+At $r = 12\%$, static NPV picks **Project A** (₹140 cr) over **Project B** (automation retrofit, ₹108 cr). Look at the risk picture:
+
+| Metric | Project A (New Plant) | Project B (Automation Retrofit) |
+| :--- | :---: | :---: |
+| Base-Case NPV | **₹140 cr** | ₹108 cr |
+| Worst-Case (Pessimistic) NPV | **−₹16 cr** *(loses wealth!)* | **+₹86 cr** *(always safe!)* |
+| Best-Case (Optimistic) NPV | +₹313 cr | +₹132 cr |
+| Total Swing (Max − Min) | **₹329 cr** *(>7× wilder!)* | **₹46 cr** *(rock steady)* |
+
+## Why Traditional Risk Tools Are Still Incomplete
+1. **Sensitivity & Scenarios:** Sensitivity wiggles **one input** at a time (ranked in a **tornado chart**). Scenarios shift **several inputs together** (for Project A: Worst −₹34.3 cr, Base +₹140.2 cr, Best +₹257.6 cr)—but test only 3 snapshots with **zero probabilities**.
+2. **RADR (Risk-Adjusted Discount Rate):** Adds a subjective extra % to $r$. Flaw: compounding $r$ punishes late years heavily, mispricing projects whose biggest danger hits early (Year 0 CapEx overrun or Year 1 flop).
+3. **CE (Certainty Equivalent):** Shrinks each risky cash flow $CF_t$ to a "guaranteed" amount and discounts at the **risk-free rate** ($r_f$).
+
+*Bottom line:* All three still rely on subjective tweaks and output **one single number**—never telling you $P(\text{NPV} < 0)$. Enter **Monte Carlo simulation**.
 
 ---
 
-# 5.1 Why Static NPV Breaks Under Uncertainty
+# 5.2 Monte Carlo Simulation: Finding the Exact Odds of Loss
 
-Before hunting for risk, remember what we are actually discounting: **incremental after-tax cash flows**, never accrual accounting profits. At Year 0, capital splits into **$\text{CapEx}$** (long-lived physical assets) and **working capital** (inventory and net receivables, recovered tax-free at the end). During operations, you start with **$\text{EBITDA}$**, subtract **cannibalization** (profit stolen from your own existing products), tax it, and add back the **depreciation tax shield** ($D \cdot t$). Depreciation itself isn't a cash outflow—it is distinct from loan or intangible amortization—but tax authorities let you deduct it to shrink taxable **$\text{EBIT}$**, keeping real cash inside the firm. Compare two firms making Rs 100 crore $\text{EBITDA}$ at a $30\%$ tax rate: the one with Rs 25 crore of depreciation pays Rs 7.5 crore less tax and pockets Rs 77.5 crore instead of Rs 70 crore.
+Think of **Monte Carlo simulation** like running Project A **10,000 times in parallel universes**. In each trial, the computer randomly draws values for all risky inputs *at the same time* from realistic probability curves, computes NPV, and collects all 10,000 outcomes into one clear picture.
 
-For NovaTech's **Project A** (Rs 900 cr CapEx $+$ Rs 100 cr working capital, $20\%$ $\text{EBITDA}$ margin, Rs 40 cr/yr cannibalization, Rs 180 cr/yr straight-line depreciation, $25\%$ tax rate, Rs 175 cr Year 5 recoveries, $r = 12\%$), the base-case cash flows (`-1,000 | 210 | 270 | 315 | 330 | 535`) sum in present value to **Rs 140.25 crore**.
+## The Five-Step Simulation Blueprint
+1. **Build the Base Model:** Start with the clean static cash-flow spreadsheet (Project A at $r = 12\%$).
+2. **Pick Key Uncertain Drivers:** Use the tornado chart to pick the biggest movers (for Project A: **revenue factor**, **initial outlay**, **cannibalization**). Keep legal/fixed rules (tax rate, depreciation rule, hurdle rate) constant.
+3. **Assign Probability Curves:** Match each risky driver to the right shape:
+   - **Normal:** Symmetric bell curve (e.g., mature unit-price wiggles).
+   - **Lognormal:** Strictly positive with a long high tail (commodity prices, CapEx cost overruns).
+   - **Uniform:** Flat range when you only know min and max.
+   - **Triangular / PERT:** Best workhorses for project finance—experts easily give three numbers: **minimum ($a$)**, **most likely / mode ($m$)**, and **maximum ($b$)**, capturing lopsided (**skewed**) risks naturally!
+4. **Run $N = 1{,}000\text{–}10{,}000$ Trials:** Draw a random decimal $u \sim U(0,1)$, convert it via the **inverse CDF** (formula translating a 0–1 random number into a realistic draw from your chosen curve), and record $\text{NPV}_i$. *(Watch **correlation**: in real life, bad inflation can cause CapEx overruns AND weak sales at the same time! Treating linked drivers as independent understates real loss probability—advanced models link them via correlation matrices or copulas.)*
+5. **Read & Report Results:** Show the **histogram** (bar chart of outcomes) and **CDF** (cumulative curve to read percentiles directly), plus mean, median, $\sigma$, $P_{10}$, $P_{90}$, and **$P(\text{NPV} < 0)$**.
 
-## The Three Doors of Risk (and the Flaw of Averages)
-
-Finance slightly overloads the word **risk**: formally, *risk* has estimable probabilities while *uncertainty* does not; practically, analysts measure **two-sided dispersion** ($\sigma$), while boards obsess over **downside risk**—loss probability $P(\text{NPV} < 0)$ and left-tail severity (like **Value at Risk [$\text{VaR}$]** cutoffs). In either sense, uncertainty sneaks into the $\text{NPV}$ formula through **three distinct doors**:
-
-$$
-\text{NPV} = -I_0 + \sum_{t=1}^{T} \frac{CF_t}{(1 + r)^t}
-$$
-
-In plain English, every project value balances upfront spending and future cash inflows (numerator) against required return (denominator) and wait time (exponent).
-
-1. **Forecast Risk (Numerator & $I_0$):** Revenues, margins, cannibalization, and build costs are all guesses. On Project A, a $\pm 10\%$ demand swing moves $\text{NPV}$ by $\pm\text{Rs } 97\text{ crore}$, and construction swings move $I_0$ by $\pm\text{Rs } 200\text{ crore}$.
-2. **Discount Rate Risk (Denominator $r$):** You can view the hurdle rate $r$ two equivalent ways—either as a blended cost of **debt and equity** (e.g., $75\%$ debt at $12\%$ plus $25\%$ equity at $15\%$ gives $12.75\%$), or as a **risk-free rate plus a risk premium** (like a 1-year GoI bond around $6.14\%$ plus extra yield for project risk, just as smaller banks pay $8.5\%$ versus $7\%$ at SBI, or an untested startup device demands more return than a successor iPhone). Because $(1 + r)^t$ compounds, a tiny $+2\text{ pp}$ bump in $r$ slices **Rs 130 crore** off Project A's $\text{NPV}$.
-3. **Timing Risk (Exponent $t$):** Delays hit you with a **double penalty**—compounding discounts erode cash flows while pushing them further out where forecasts are blurrier.
-
-Worse still, plugging "average" inputs into a spreadsheet triggers the **Flaw of Averages**, rooted in **Jensen's Inequality**:
-
-$$
-E[f(X)] \neq f(E[X])
-$$
-
-In plain English, for any nonlinear payoff (like a capped factory or an optional bailout), the *average outcome* does **not** equal the *outcome at the average input*. Imagine a plant that breaks even at 100 units, caps out at 110 units, and faces a 50/50 shot at 140 or 60 demand: average demand (100) falsely predicts zero profit, while true expected profit is strictly negative because upside is capped at $+10$ units and downside swallows all $-40$. Even in a *linear* model, plugging in **modes** (most likely guesses) instead of **means** biases $\text{NPV}$ whenever risks are skewed.
-
-## Project A vs. Project B and Why Classical Patches Fall Short
-
-Static $\text{NPV}$ also ignores dispersion. Compare **Project A** (new plant: base Rs 140 cr, worst $-\text{Rs } 16\text{ cr}$, best $+\text{Rs } 313\text{ cr}$, span Rs 329 cr) with **Project B** (automation retrofit: base Rs 108 cr, worst $+\text{Rs } 86\text{ cr}$, best $+\text{Rs } 132\text{ cr}$, span Rs 46 cr). The textbook rule blindly picks A. A risk-aware board pauses: A's outcome span is more than $7\times$ wider and can destroy capital, whereas B guarantees at least $+\text{Rs } 86\text{ crore}$.
-
-Analysts historically reached for three quick fixes, yet all three stay trapped inside Fiction #1:
-
-| Traditional Method | What It Actually Does | Core Blind Spot |
-| :--- | :--- | :--- |
-| **Sensitivity Analysis** | Moves **one** input at a time (shown as a **tornado diagram**). | Ignores variables moving together; no probabilities. |
-| **Scenario Analysis** | Shifts **multiple** inputs into discrete Worst/Base/Best bundles (Project A: $-\text{Rs } 34.3\text{ cr}$ to $+\text{Rs } 257.6\text{ cr}$). | Tests only three hand-picked stories with zero probability weights. |
-| **Risk-Adjusted Discount Rate ($\text{RADR}$)** | Adds a subjective risk surcharge to $r$ in the denominator. | Compounds exponentially over time, mispricing front-loaded hazards (like Year 0 overruns). |
-| **Certainty Equivalent ($\text{CE}$)** | Shrinks risky numerator cash flows to guaranteed amounts and discounts at $r_f$. | Subjective adjustments; still outputs one point estimate with no $P(\text{NPV} < 0)$. |
-
-None of these can tell the board whether a negative outcome is a $1\%$ freak event or a $35\%$ hazard. To answer *that*, we need simulation.
-
----
-
-# 5.2 Monte Carlo Simulation: Mapping the Odds of Losing
-
-Once you stop trusting a single scenario, the natural next move is **Monte Carlo simulation**: run Project A's cash flow model $1,000$ to $10,000$ times, drawing uncertain inputs simultaneously from probability distributions, and look at the full shape of possible $\text{NPV}$s.
-
-## The Five-Step Engine & Choosing Distributions
-
-Every Monte Carlo model follows five disciplined steps:
-1. **Build the Base Model:** Verify the deterministic spreadsheet (Project A at $r = 12\%$).
-2. **Isolate Key Risk Drivers:** Use a tornado chart to pick only high-impact unknowns—for Project A, **revenue factor**, **initial outlay**, and **annual cannibalization**—leaving statutory/structural parameters (tax rate, depreciation rule, hurdle rate) fixed.
-3. **Assign Probability Distributions:** Match each driver to reality rather than forcing everything into a bell curve.
-4. **Run the Simulation Engine:** Draw uniform random numbers $u \sim U(0, 1)$, translate them through each distribution's **inverse CDF**, and record $\text{NPV}_i$ across all trials.
-5. **Communicate the Output:** Present both the **histogram** and **cumulative distribution function (CDF)** alongside mean, median, $\sigma$, tail percentiles ($P_{10}$, $P_{90}$), $P(\text{NPV} < 0)$, and the base case's percentile rank.
-
-| Distribution | Best Used For | Key Intuition |
-| :--- | :--- | :--- |
-| **Normal** | Symmetric, unbounded noise (e.g., mature unit prices). | Equal upside and downside tails. |
-| **Lognormal** | Strictly positive, right-skewed drivers (commodity prices, CapEx overruns). | Can't go below zero; long overrun tail. |
-| **Uniform** | Pure bounded ignorance (only min and max known). | Every value in range is equally likely. |
-| **Triangular / PERT** | Expert estimates of worst, most likely, and best cases. | Captures skewness intuitively; PERT smooths the triangular corners. |
-
-> [!warning] Don't Forget Correlation
-> The baseline engine draws inputs independently, yet real-world storms hit together—stagflation causes CapEx overruns *at the same time* demand falls, and booming sales often push cannibalization up. Assuming independence can dangerously understate tail loss risk $P(\text{NPV} < 0)$; correlated simulations fix this with correlation matrices or copulas.
-
-## The Triangular Distribution & Project A's Reality Check
-
-The **triangular distribution** $\text{Triangular}(a, m, b)$ is the project-finance workhorse because managers intuitively think in three numbers: minimum ($a$), most likely mode ($m$), and maximum ($b$). Its mean is refreshingly simple:
-
+## The Triangular Distribution & NovaTech's Shocking ₹100 Cr Drop
+For a triangular curve $\text{Triangular}(a, m, b)$, the true **expected value (mean)** is simply the average of the three points:
 $$
 E[X] = \frac{a + m + b}{3}
 $$
+*(To draw a random sample from $u \sim U(0,1)$, compare $u$ against the mode split $F(m) = \frac{m-a}{b-a}$: if $u < F(m)$ draw from the left slope $a + \sqrt{u(b-a)(m-a)}$, else draw from the right slope $b - \sqrt{(1-u)(b-a)(b-m)}$.)*
 
-In plain English, the true average pulls *toward the longer tail*. When downside risks stretch further than upside hopes, the expected value sits strictly worse than management's "most likely" guess. Look at NovaTech's three expert ranges:
+Look at NovaTech's expert estimates for Project A—notice how **every single one is skewed toward the bad side**:
 
-| Uncertain Input | Min ($a$) | Mode / Base ($m$) | Max ($b$) | True Mean ($E[X]$) | Direction of Skew |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| **Revenue Factor** | $0.75$ | $1.00$ | $1.15$ | $0.9667$ | Left-skewed (worse by $3.33\%$) |
-| **Initial Outlay (Rs cr)** | $950$ | $1,000$ | $1,200$ | $1,050$ | Right-skewed (worse by Rs 50 cr) |
-| **Cannibalization (Rs cr/yr)** | $20$ | $40$ | $80$ | $46.67$ | Right-skewed (worse by Rs 6.67 cr/yr) |
+| Uncertain Input | Min ($a$) | Base / Mode ($m$) | Max ($b$) | True Mean $E[X]$ | Shift vs. Base Case | NPV Impact |
+| :--- | :---: | :---: | :---: | :---: | :--- | :---: |
+| **Revenue Factor** | 0.75 | 1.00 | 1.15 | **0.9667** | −3.33% *(left-skewed, worse)* | −₹32.90 cr |
+| **Initial Outlay (₹ cr)** | 950 | 1,000 | 1,200 | **1,050.0** | +₹50 cr *(right-skewed, worse)* | −₹50.00 cr |
+| **Cannibalization (₹ cr/yr)** | 20 | 40 | 80 | **46.67** | +₹6.67 cr/yr *(worse)* | −₹18.02 cr |
 
-In *every single input*, the base-case mode leaned closer to the rosy side. Because Project A's all-in cash flow model is linear in these three inputs, those tiny shifts add up cleanly: lower expected revenue trims **Rs 32.90 cr**, higher expected outlay trims **Rs 50.00 cr**, and extra cannibalization trims **Rs 18.02 cr**. Subtract them from Rs 140.25 cr and you land right at **Rs 39.33 crore**—matching the 10,000-trial simulation mean of **Rs 38 crore** (and the 1,000-trial lab mean of **Rs 39 crore**) almost to the rupee!
+*Exact analytical check (since this static NPV is linear in all 3 inputs):*
+- Lower revenue: $PV(\text{Base Revenue}) = ₹6{,}579.17\text{ cr} \times 0.20\text{ margin} \times 0.75\text{ after-tax} = ₹986.88\text{ cr}$; a $3.333\%$ drop cuts NPV by **₹32.90 cr**.
+- Higher Year-0 outlay: cuts NPV directly by **₹50.00 cr**.
+- Higher cannibalization: extra ₹6.67 cr/yr $\times 0.75$ after-tax $= ₹5.00\text{ cr/yr} \times 3.6048$ (5-yr $12\%$ annuity factor) = **₹18.02 cr**.
+- **True Expected NPV:** $140.25 - 32.90 - 50.00 - 18.02 = \mathbf{₹39.33\text{ cr}}$! *(Matches the 10,000-trial simulation mean of **₹38 cr** and 1,000-trial lab mean of **₹39 cr**!)*
 
-Here is what the board actually sees across 10,000 trials (a **left-skewed** curve spanning roughly $-\text{Rs } 330$–$338\text{ cr}$ to $+\text{Rs } 362\text{ cr}$):
-- **Mean $\text{NPV}$:** **Rs 38 crore**—still positive, yet over Rs 100 cr below the static plan.
-- **Standard Deviation ($\sigma$):** **Rs 104 crore** (nearly $3\times$ the mean—huge swing!).
-- **Middle $80\%$ Range:** $P_{10} = -\text{Rs } 101\text{ crore}$ (a $10\%$ chance of losing more than Rs 101 cr) to $P_{90} = +\text{Rs } 172\text{ crore}$.
-- **Probability of Loss, $P(\text{NPV} < 0)$:** **$35\%$**—roughly a **1-in-3 chance** of destroying value.
-- **Base-Case Rank:** Rs 140.2 cr sits at the **82nd percentile** (only an **$18\%$ chance** of even hitting the static pitch deck!).
+## Reading NovaTech's 10,000-Trial Dashboard
+Project A's simulated outcomes form a **left-skewed** curve from roughly **−₹330 cr to +₹362 cr** (mean pulled below median $P_{50}$):
 
-> [!note] Randomness Doesn't Destroy Value—Skewness Does
-> A common exam trap is claiming Monte Carlo mean must equal static base-case $\text{NPV}$ (or that uncertainty magically lowers average value). Neither is true: symmetric noise in a linear model keeps $E[\text{NPV}] = \text{Base NPV}$. Here, the Rs 102 cr plunge came entirely from **asymmetric downside skew** hidden inside the expert estimates.
+| Key Simulation Metric | Project A Result | Plain-English Meaning for the Board |
+| :--- | :---: | :--- |
+| **Mean (Expected) NPV** | **₹38 cr** *(₹39 cr analytical)* | Still positive—but **>₹100 cr lower** than the static pitch! |
+| **Standard Deviation ($\sigma$)** | **₹104 cr** *(~3× mean)* | Huge two-sided swing around the average. |
+| **10th Percentile ($P_{10}$)** | **−₹101 cr** | 10% chance of losing **more than ₹101 cr** (VaR-style warning!). |
+| **90th Percentile ($P_{90}$)** | **+₹172 cr** | 10% chance of beating ₹172 cr (middle 80% sits in $[P_{10}, P_{90}]$). |
+| **Probability of Loss $P(\text{NPV}<0)$** | **$35\%$** *(35.1% in 1,000-run)* | Roughly a **1-in-3 chance** of destroying wealth! |
+| **Rank of Base Case (₹140.2 cr)** | **82nd percentile** | Only an **$18\%$ chance** of actually hitting or beating the static plan! |
 
-A **simulation tornado (rank-correlation) chart** then ranks which input drives most of that variance. Simulation finally kills Fiction #1—yet it still assumes you blindly build the whole plant on Day 0 and never react. Time to break Fiction #2.
+*(In the 1,000-trial histogram with ₹50 cr bins, the peak sits in `+₹50 to +₹100 cr` [18.1%] and `₹0 to +₹50 cr` [16.9%], while all negative bins sum to `351/1,000 = 35.1%`. A **simulation tornado / rank-correlation chart** ranks which uncertain driver causes the biggest share of NPV variance.)*
 
----
+> [!warning] Myth Buster: "Randomness Destroyed ₹102 Crore of Value!"
+> **False!** Pure symmetric randomness in a linear model keeps Mean NPV = Base NPV. The ₹102 cr drop happened **strictly because all three expert ranges were skewed toward the downside**—the static base case quietly assumed every favorable "most likely" guess happened at once! *(Also remember: simulation doesn't *guarantee* returns; finance teams set realistic bounds, and data scientists map the resulting odds.)*
 
-# 5.3 Decision Trees & EMV: Playing the Game Sequentially
-
-Not every investment is an indivisible, all-or-nothing bet like paying Rs 25 lakh for IIM Ahmedabad tuition regardless of how hiring looks a year later. In industry, smart managers use **staged commitment (phase-gate funding)**—like venture tranche financing. Build a pilot or half-scale line, watch Year 1 demand unfold, and *then* decide whether to double down or bail out. **Decision trees** turn that sequential game into a picture you can actually solve.
-
-## States, EMV, and Tree Anatomy
-
-A **state** describes the world (Strong or Weak demand), and states must be **mutually exclusive** and **collectively exhaustive** (probabilities sum to $1$). Given state probabilities $p_i$ and payoffs $V_i$, **Expected Monetary Value ($\text{EMV}$)** is simply the probability-weighted average:
-
-$$
-\text{EMV} = \sum_{i=1}^{k} p_i V_i
-$$
-
-In plain English, it is the long-run average payoff if you could replay this exact gamble forever. That exposes a vital caveat: **$\text{EMV}$ assumes risk neutrality** (it treats a sure Rs 121 cr the same as a $60/40$ coin flip between $+\text{Rs } 239\text{ cr}$ and $-\text{Rs } 57\text{ cr}$). Real boards are **risk averse**, so always pair $\text{EMV}$ with loss probability and downside severity.
-
-| Node Type | Symbol | Who Controls It? | Rollback Rule |
-| :--- | :---: | :--- | :--- |
-| **Decision Node** | Square ($\square$) | Management | **Maximum (`MAX`):** pick the richest branch (no probabilities). |
-| **Chance Node** | Circle ($\bigcirc$) | Market / Nature | **Expectation (`EMV`):** weighted average $\sum p_i V_i$. |
-| **Terminal Node** | Triangle ($\triangle$) | Already resolved | Holds the ending cash flow or $\text{NPV}$. |
-
-The **Fundamental Law of Decision Trees** is pure backward induction:
-1. **Build forward** in time (left to right).
-2. **Solve backward** via **rollback** (right to left), taking `MAX` at squares and `EMV` at circles.
-3. **Respect the calendar:** keep every node in the *rupees of its own date*, subtract outlays in the year paid, and discount **once by $(1 + r)$** each time you cross a year boundary backward.
-
-## Three Quick Lessons From the Worked Examples
-
-1. **Full-Build $\text{EMV}$ Exposes Asymmetry:** With a $60\%$ chance of Strong Demand ($+\text{Rs } 238.94\text{ cr}$) and a $40\%$ chance of Weak Demand ($-\text{Rs } 57.13\text{ cr}$), committing fully to Project A yields $\text{EMV}_{\text{full}} = \text{Rs } 120.51\text{ crore}$ ($\approx 120.6\text{ cr}$). That trails the static Rs 140.2 cr base case because weak demand hurts way more ($-197$ cr) than strong demand helps ($+99$ cr)—plus you carry a $40\%$ chance of losing Rs 57 cr.
-2. **The Year-Mixing Trap:** Suppose a Year 1 chance node pays 50/50 Rs 800 cr or Rs 400 cr (Year 1 rupees) after a Rs 500 cr Year 0 outlay ($r = 12\%$). Subtracting carelessly gives $600 - 500 = \text{Rs } 100\text{ crore}$—wrong! Discounting first gives $600/1.12 - 500 = \text{Rs } 35.71\text{ crore}$. Mixing dates overstated value by **Rs 64.3 crore**.
-3. **Pilots Buy Information & Convexity:** Experiments (pilot plants, market tests) create **Value of Information**, which combines with adaptive choices to deliver **Value of Flexibility** ($\text{Flexible Value} - \text{Static Value}$). In the module's quick preview—spending Rs 100 cr on a pilot with a $70\%$ chance to expand ($420$ cr) and $30\%$ chance to salvage ($50$ cr)—net $\text{EMV}$ jumps to Rs 209 cr, worth **Rs 69 crore** above static Project A. Notice the flip: optionality makes payoffs **convex**, turning Jensen's Inequality from a penalty into a **value creator**.
+Simulation fixed Fiction #1, but still assumes management sits passively. Now let's fix **Fiction #2**!
 
 ---
 
-# 5.4 Staged Investments: Trading a Little Upside for a Safety Net
+# 5.3 Sequential Decisions, Decision Trees & EMV
 
-Now let's run the full, no-shortcuts NovaTech showdown: **Build Full Now** (Rs 1,000 cr at Year 0) versus **Build Half, Then Decide** (Rs 500 cr at Year 0 for a half-scale line scaled at $50\%$, learn Year 1 demand, then adapt). Staging pits the **opportunity cost of waiting** (missing half a boom year's cash flows) against **downside protection** (not overbuilding in a bust).
+Unlike an all-at-once commitment (such as paying a fixed ₹25 lakh IIM Ahmedabad tuition regardless of future job markets), many factory projects can use **staged commitment / phase-gate funding** (investing in tranches like venture capital): build a small pilot or half-scale line, watch Year 1 demand, and *then* decide whether to expand, hold, or quit!
 
-Rolling the two-stage tree back at $r = 12\%$ produces a crystal-clear optimal game plan at Year 1:
-- **If Strong Demand hits ($p = 0.60$):** Holding one half-scale line has a **continuation value** (PV of Years 2–5) of Rs 579.1 cr. Building a mirroring second line costs Rs 500 cr—a net Year 1 gain of **$+\text{Rs } 79.1\text{ crore}$**—so management chooses **Expand**. Rolled back to Year 0, this branch delivers **$+\text{Rs } 190.1\text{ crore}$** (Rs 48.9 cr lower than the full build, the cost of waiting a year).
-- **If Weak Demand hits ($1 - p = 0.40$):** Keeping the half-scale line yields a continuation value of only Rs 442.5 cr, while selling (abandoning) it fetches Rs 480.0 cr after tax. Management chooses **Abandon**, worth **Rs 37.5 crore** at Year 1. Rolled back to Year 0, that turns a $-\text{Rs } 57.1\text{ cr}$ disaster into a **$+\text{Rs } 4.9\text{ crore}$ positive floor**!
+## States, Outcomes, and Expected Monetary Value (EMV)
+A **state** is the world outside (e.g., Strong vs. Weak demand—must be **mutually exclusive** and **collectively exhaustive**, with probabilities summing to $1$). An **outcome** is your rupee payoff in that state.
+$$
+\text{EMV} = \sum_{i=1}^{k} p_i V_i \qquad \text{(for two states: } \text{EMV} = p V_1 + (1-p)V_2 \text{)}
+$$
 
-> [!warning] Defeating the Sunk Cost Fallacy
-> What if a director objects: *"Don't sell at Rs 480 cr—we paid Rs 500 cr, so selling locks in a Rs 20 cr loss!"* That is the textbook **sunk cost fallacy**. At Year 1, the Rs 500 cr spent at Year 0 is gone forever whether you hold or sell. Your only forward-looking choice is Rs 480.0 cr cash today versus Rs 442.5 cr of future value. Refusing to sell literally burns **Rs 37.5 crore** of shareholder wealth.
+> [!warning] Big Limitation of EMV: Risk Neutrality vs. Risk Aversion
+> **EMV** assumes **risk neutrality**—it treats a guaranteed **₹121 cr** as identical to a 60/40 gamble paying **+₹239 cr** or **−₹57 cr**! In a one-shot factory bet, you never "receive the average"—you hit *one* branch. Because real boards are **risk averse** (they fear painful losses), ALWAYS pair EMV with loss probability and worst-case downside!
 
-## The Head-to-Head Scorecard & Crossover Probability ($p^*$)
+## Decision Tree Anatomy & The Fundamental Rollback Law
+- **Decision Node ($\square$ Square):** Controlled by **management** $\implies$ pick the **maximum (`MAX`)** branch (never put probabilities on decision branches!).
+- **Chance Node ($\bigcirc$ Circle):** Controlled by **market / nature** $\implies$ compute probability-weighted **EMV** ($\sum p_i V_i$).
+- **End Node ($\triangle$ Triangle):** Final resolved payoff.
 
-| Decision Criterion | Build Full Now | Build Half, Then Decide | Staged vs. Full Difference |
+> [!note] Fundamental Law of Decision Trees (Rollback / Backward Induction)
+> 1. **Build FORWARD (left $\to$ right)** in time order.
+> 2. **Solve BACKWARD (right $\to$ left = rollback / backward induction):** At the future end, assume management acts smartly (`MAX` at squares, `EMV` at circles), and work back to Year 0.
+> 3. **Never Mix Years!** Keep every node in *its own year's rupees*, subtract investments in the year paid, and **discount once by $(1+r)$** each time you step back across a 1-year boundary!
+
+## Three Quick Worked Examples
+1. **Full-Build EMV (NovaTech Project A):** Spend ₹1,000 cr Day 0. Demand is $60\%$ Strong (Year 0 NPV $= +₹239\text{ cr}$, exact $238.94$) or $40\%$ Weak (Year 0 NPV $= -₹57\text{ cr}$, exact $-57.13$).
+   $$\text{EMV}_{\text{full}} = 0.60(239) + 0.40(-57) = 143.4 - 22.8 = \mathbf{₹120.6\text{ cr}} \quad (\text{exact: } ₹120.51\text{ cr})$$
+   *(Lower than ₹140.2 cr base case because weak demand hurts by ₹197 cr while strong demand helps by only ₹99 cr—plus a $40\%$ chance of losing ₹57 cr!)*
+2. **Classic Trap — The Year-Mixing Error:** A Year 1 chance node pays 50/50 of ₹800 cr or ₹400 cr *(in Year 1 rupees)* after a ₹500 cr Year 0 outlay ($r=12\%$).
+   - **WRONG:** $0.5(800) + 0.5(400) - 500 = ₹100\text{ cr}$ *(mixed Year 1 and Year 0 rupees!)*.
+   - **RIGHT:** $\text{EMV}_1 = ₹600\text{ cr} \implies PV_0 = 600/1.12 = ₹535.71\text{ cr} \implies \text{NPV}_0 = 535.71 - 500 = \mathbf{₹35.7\text{ cr}}$ (the mistake inflated value by ₹64.3 cr!).
+3. **Value of Information & Value of Flexibility (Pilot Preview):** Spending ₹100 cr on a pilot lets NovaTech observe demand first: 70% high demand $\to$ expand (PV-equivalent downstream ₹420 cr) vs. 30% low demand $\to$ quit and salvage ₹50 cr.
+   - $\text{Net EMV}_{\text{pilot}} = [0.70(420) + 0.30(50)] - 100 = 309 - 100 = \mathbf{₹209\text{ cr}}$.
+   - **Value of Flexibility** ($\text{Flexible} - \text{Static}$) $= 209 - 140 = \mathbf{₹69\text{ cr}}$! By keeping upside while chopping off downside, staging makes the payoff **convex**—turning Jensen's Inequality from an enemy into a *value creator*!
+
+---
+
+# 5.4 Valuing Staged Investments & Break-Even Probability ($p^*$)
+
+Now let's run the full, exact 2-stage rollback for NovaTech ($r = 12\%$, $25\%$ tax, $p = 60\%$ Strong [$+10\%$ sales] vs. $40\%$ Weak [$-20\%$ sales]):
+- **Strategy A — Build Full Now:** Spend ₹1,000 cr Day 0. Year 0 NPV = **+₹238.94 cr** (Strong) or **−₹57.13 cr** (Weak).
+- **Strategy B — Build Half, Then Decide (Staged):** Spend **₹500 cr** Day 0 for a half-scale line (50% of full cash flows). At end of Year 1:
+  - *If Strong:* **Expand** (spend ₹500 cr at Year 1 for a matching 2nd half-line over Years 2–5) OR **Hold** one line.
+  - *If Weak:* **Hold** (Years 2–5) OR **Abandon** (sell the half-line for **₹480 cr** after tax at end of Year 1).
+
+## Exact Rollback (Right $\to$ Left)
+1. **Strong Demand Branch ($60\%$):**
+   - **Continuation value** (Year 1 present value of Years 2–5 cash flows `[147.75, 172.50, 180.75, 284.75]` at $12\%$): $PV_{1,\text{strong}} = \mathbf{₹579.05\text{ cr}}$.
+   - *Expand vs. Hold?* 2nd line gives $579.05 - 500 = \mathbf{+₹79.05\text{ cr} > 0} \implies$ **Expand!**
+   - Total Year 1 branch value: Year 1 CF ($114.75$) + Line 1 ($579.05$) + Expansion gain ($79.05$) = **₹772.86 cr**.
+   - Discount to Year 0 & subtract ₹500 cr: $772.86/1.12 - 500 = \mathbf{+₹190.05\text{ cr}}$.
+2. **Weak Demand Branch ($40\%$):**
+   - Continuation value of holding Years 2–5 `[109.50, 127.50, 133.50, 233.00]` at $12\%$: $PV_{1,\text{weak}} = \mathbf{₹442.51\text{ cr}}$.
+   - *Hold vs. Abandon?* $\max(\text{Hold } 442.5,\; \text{Abandon } 480.0) = \mathbf{₹480.0\text{ cr}} \implies$ **Abandon!** *(Year 1 abandonment option value = $480.0 - 442.5 = \mathbf{₹37.5\text{ cr}}$!)*
+   - Total Year 1 branch value: Year 1 CF ($85.50$) + Resale ($480.00$) = **₹565.50 cr**.
+   - Discount to Year 0 & subtract ₹500 cr: $565.50/1.12 - 500 = \mathbf{+₹4.91\text{ cr}}$! *(Turns a −₹57.1 cr loss into a positive +₹4.9 cr floor!)*
+3. **Root Decision at Year 0:**
+   - **Build Full Now:** $\text{EMV} = 0.60(238.94) + 0.40(-57.13) = \mathbf{₹120.51\text{ cr}}$ ($\approx ₹120.6\text{–}121\text{ cr}$).
+   - **Staged Build:** $\text{EMV} = 0.60(190.05) + 0.40(4.91) = \mathbf{₹116.00\text{ cr}}$. *(Compared to a rigid half-line's EMV of ₹60.26 cr, the Year 1 expand/abandon options add **+₹55.74 cr**!)*
+   - **Do Nothing:** ₹0.
+
+> [!warning] The Sunk Cost Trap at Abandonment Nodes
+> A director objects: *"Don't sell for ₹480 cr—we paid ₹500 cr last year, so selling locks in a ₹20 cr loss! Let's hold!"*
+> **Why that's dead wrong:** The ₹500 cr spent last year is a **sunk cost** (gone forever either way). Looking *forward* at Year 1, **Abandon** gives **₹480.0 cr** cash while **Hold** is worth only **₹442.5 cr**. Refusing to sell destroys **₹37.5 cr** of real value!
+
+## The Strategic Trade-Off & Break-Even Probability ($p^*$)
+
+| Decision Metric | Build Full Now | Staged Half-Line | Staged vs. Full Trade-Off |
 | :--- | :---: | :---: | :--- |
-| **Expected Monetary Value ($\text{EMV}$)** | **Rs 120.5 cr** | Rs 116.0 cr | $-\text{Rs } 4.5\text{--}5\text{ cr}$ (tiny insurance cost) |
-| **Strong-State $\text{NPV}$ (Upside)** | $+\text{Rs } 238.9\text{ cr}$ | $+\text{Rs } 190.1\text{ cr}$ | $-\text{Rs } 48.9\text{ cr}$ (forfeited Year 1 CF) |
-| **Weak-State $\text{NPV}$ (Downside)** | $-\text{Rs } 57.1\text{ cr}$ | **$+\text{Rs } 4.9\text{ cr}$** | **$+\text{Rs } 62.0\text{ cr}$** (downside shield) |
-| **Probability of Loss** | $40\%$ | **$0\%$** | Loss risk wiped out |
+| **Expected Value (EMV)** | **₹120.5 cr** | ₹116.0 cr | Costs ~₹4.5–5 cr in EMV ("insurance premium") |
+| **Strong-Demand NPV** | **+₹238.9 cr** | +₹190.1 cr | Gives up ₹48.9 cr (**opportunity cost of waiting**: missed Year 1 2nd-line cash) |
+| **Weak-Demand NPV** | −₹57.1 cr | **+₹4.9 cr** | Gains **+₹62.0 cr downside protection** |
+| **Loss Probability** | $40\%$ | **$0\%$** | **Completely eliminates loss risk!** |
 
-Relative to a *rigid* half-scale plant ($\text{EMV} = \text{Rs } 60.26\text{ cr}$), the expand/abandon options add **$+\text{Rs } 55.74\text{ cr}$** of flexibility value. Relative to the *full* build, staging acts like cheap insurance: you give up roughly **Rs 5 crore** of $\text{EMV}$ to buy **Rs 62 crore** of downside protection and slash loss probability from $40\%$ to **$0\%$**.
-
-Even better, how confident do you have to be in Strong Demand before **Build Full** beats **Staged** on pure $\text{EMV}$? Equating $\text{EMV}_A(p^*) = \text{EMV}_B(p^*)$ gives the **break-even (crossover) probability**:
-
+At what strong-demand probability **$p^*$** do both strategies tie? Equate $\text{EMV}_{\text{Full}}(p^*) = \text{EMV}_{\text{Staged}}(p^*)$:
 $$
-p^* = \frac{B_W - A_W}{(A_S - A_W) - (B_S - B_W)}
+p^* = \frac{B_W - A_W}{(A_S - A_W) - (B_S - B_W)} = \frac{\text{Downside Protection}}{\text{Upside Sacrifice} + \text{Downside Protection}} = \frac{4.91 - (-57.13)}{(238.94 + 57.13) - (190.05 - 4.91)} = \frac{62.04}{110.92} \approx \mathbf{55.9\%}
 $$
-
-In plain English, the numerator is staging's **downside protection**, and the denominator is **upside sacrifice plus downside protection** (how much staging narrows the best-to-worst spread). Plugging in NovaTech's Year 0 payoffs yields $p^* = \frac{62.04}{110.92} \approx \mathbf{55.9\%}$ ($\approx 56\%$).
-- If $p > 55.9\%$: **Build Full** wins on $\text{EMV}$.
-- If $p < 55.9\%$: **Staged Build** wins on $\text{EMV}$.
-
-At management's $60\%$ guess, the full-build lead rests on a razor-thin **$4.1\text{ percentage point}$ cushion**! If optimism is even slightly overstated, staging wins outright—even for a risk-neutral investor.
+- **If $p > 55.9\%$:** Build Full Now wins on EMV.
+- **If $p < 55.9\%$:** Staged Build wins on EMV.
+- At $p = 60\%$, the Full Build lead has only a **razor-thin $4.1\text{ pp}$ safety cushion**—meaning one slight dip in executive confidence flips the entire ₹1,000 cr choice!
 
 ---
 
-# 5.5 Capital Allocation Governance & the Bridge to Real Options
+# 5.5 Putting It Together: Governance & Bridge to Week 6
 
-Real executive **capital allocation** weaves all three tools together into one disciplined boardroom checklist—the **Three-Question Framework**:
+## The Three-Question Capital Allocation Framework
+Good **capital allocation** (directing limited company money wisely) answers three questions together:
+1. **Is it worth it on average?** $\to$ **NPV & Decision Tree EMV** (Positive: ₹38 cr simulated mean; ₹121 cr tree EMV).
+2. **How likely is it to go wrong?** $\to$ **Monte Carlo Simulation** ($35\%$ loss risk, $P_{10} = -₹101\text{ cr}$, base case at 82nd percentile).
+3. **Can staging protect the downside?** $\to$ **Decision Tree Rollback** (Sacrifice ₹5 cr EMV to cut loss chance from $40\% \to 0\%$ and set a +₹5 cr floor).
 
-| Board Question | Tool That Answers It | NovaTech Project A Verdict |
-| :--- | :--- | :--- |
-| **1. Is it worth it on average?** | Static $\text{NPV}$ & Decision Tree $\text{EMV}$ | Yes (Rs 38 cr skewed sim mean; Rs 121 cr tree $\text{EMV}$). |
-| **2. How likely is it to go wrong?** | **Monte Carlo Simulation** | $35\%$ loss risk, $P_{10} = -\text{Rs } 101\text{ cr}$, base case at 82nd pct. |
-| **3. Can staging limit the downside?** | **Decision Tree Rollback** | Yes—give up $\sim$Rs 5 cr $\text{EMV}$ to cut loss risk $40\% \to 0\%$. |
+*Board governance:* Don't just vote "yes"—state the firm's **risk appetite** (how much loss it can stomach), schedule **Year 1 and Year 3 post-audits** comparing actual cash flows against the frozen forecast, and set a clear operational rule: *freeze expansion if Year 1 demand confidence drops below $56\%$!*
 
-The recommendation depends explicitly on NovaTech's **risk appetite**: take the Rs 1,000 cr full build and stomach a ~1-in-3 loss chance, or stage at half scale for a Rs 5 cr insurance fee and a zero-loss floor. Whichever path the board signs, governance doesn't end on Day 0—teams must run **post-audits** comparing actual cash flows against frozen forecasts at Year 1 and Year 3, with a pre-set trigger freezing expansion if Year 1 demand confidence dips below $56\%$.
-
-> [!summary] The Theoretical Crack That Launches Week 6
-> Look back closely at Section 5.4: we priced staging using (1) **subjective probabilities** ($p = 60\%$) and (2) **one constant $12\%$ discount rate** at every node. Wait—an abandonment floor *cuts* risk (making cash flows safer than $12\%$), while an expansion option acts like a leveraged growth claim (*riskier* than $12\%$). Re-estimating discount rates node by node is impossible in practice. Rights (without obligations) to **expand, abandon, or defer** are **real options**—and **Week 6 (Real Options Valuation)** solves this exact flaw with **risk-neutral binomial lattices**.
-
----
-
-# 5.6 Inside the Excel Lab (`AFA1_Week5_Lab_Data.xlsx`)
-
-The Excel lab builds both engines cleanly across four linked tabs using year-end cash flows and locked **absolute cell references** (like `$B$11`) pointing back to `Project A Base` (`-1,000 | 210 | 270 | 315 | 330 | 535`, $\text{NPV} = 140.25$):
-
-- **`Simulation` & `Histogram` (Part A — 1,000 Trials):** Store exactly **one `=RAND()` cell** per uncertain input—never call `RAND()` twice inside an `IF` statement, or Excel draws two different random numbers and breaks the triangular inverse CDF formula! Evaluate each trial's multi-year after-tax $\text{NPV}$ in a single `SUMPRODUCT` cell, then summarize with `AVERAGE`, `MEDIAN`, `STDEV.P`, `PERCENTILE.INC`, and `COUNTIF`. Pressing `F9` redraws finite-sample noise (shifting metrics by Rs 1–2 cr) while keeping the left-skewed shape and $\approx 35\%$ loss risk. Build histogram bins with half-open `COUNTIFS` (`>= Lower` and `< Upper`) so boundary values aren't double-counted; self-check that counts sum to $1,000$ and negative bins match $P(\text{NPV} < 0)$.
-- **`Decision Tree` (Part B — 10-Step Rollback):** Compute Year 1 continuation PV for Strong (`579.1`) and Weak (`442.5`), take `MAX` for Expand (`+79.1` net) and Abandon (`480.0`), discount once by `(1 + r)` before subtracting the Year 0 Rs 500 cr outlay (`190.1` and `4.9`), compute `EMV` for Staged (`116.0`) vs. Full (`120.5`), and pick `MAX(Full, Staged, 0)`. Finish with the break-even formula (`0.559`) and a sensitivity table across $p = 30\%$ to $80\%$ plotting the crossover chart.
+> [!note] Why Decision Trees Still Need Week 6 (Real Options)
+> Our decision tree had two hidden cracks:
+> 1. It relied on a **subjective guess** ($p = 60\%$) that easily causes boardroom arguments.
+> 2. It used **one constant $12\%$ discount rate** at every node—even though an abandonment floor makes cash flows *safer* than $12\%$ while an expansion right acts like a risky growth bet (*riskier* than $12\%$).
+>
+> **Week 6 (Real Options Valuation)** fixes both cracks using **risk-neutral binomial lattices**!
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# 5.6 Week 5 Excel Lab Guide (`AFA1_Week5_Lab_Data.xlsx`)
 
-## Key Terms & Plain-English Meanings
+The workbook uses 4 linked tabs (`Project A Base`, `Simulation`, `Histogram`, `Decision Tree`) with year-end cash flows, $r=12\%$, $t=25\%$, and locked absolute references (`$B$11`).
 
-| Term / Acronym | Plain-English Meaning |
+- **Part A — 1,000-Trial Monte Carlo & Histogram:**
+  - **Golden Rule:** Put **one `=RAND()` cell per uncertain input** (Columns `B`, `C`, `D`). *Never* write `RAND()` twice inside an `IF()` triangular inverse-CDF formula—Excel recalculates each `RAND()` separately and breaks the distribution!
+  - **Triangular Draw:** `=IF(u<(m-a)/(b-a), a+SQRT(u*(b-a)*(m-a)), b-SQRT((1-u)*(b-a)*(b-m)))`.
+  - **Single-Cell Trial NPV:** Use `SUMPRODUCT` multiplying simulated annual after-tax cash flows by the 5 discount factors, plus discounted Year 5 recovery minus simulated Year 0 outlay.
+  - **Summary Stats (over `$H$24:$H$1023`):** `AVERAGE` (cross-check against analytical `NPV at expected inputs` $\approx 39.3\text{ cr}$), `MEDIAN`, `STDEV.P`, `PERCENTILE.INC(..., 0.1)` and `0.9`, `COUNTIF(..., "<0")/COUNT(...)` for loss probability. Pressing `F9` redraws random numbers (wiggling mean by ₹1–2 cr while keeping the ~35% loss shape).
+  - **Histogram:** Half-open bins `=COUNTIFS(range, ">="&Lower, range, "<"&Upper)` avoid double-counting boundary values; verify total counts = 1,000 and negative bins = $P(\text{NPV}<0)$.
+- **Part B — 10-Step Decision Tree Rollback:** Steps 1–4 roll back the Strong branch (`579.1` $\to$ `+79.1` $\to$ `772.9` $\to$ `190.1`); Steps 5–7 roll back Weak (`442.5` $\to$ `MAX(442.5, 480)=480` $\to$ `4.9`); Steps 8–10 compute Staged EMV (`116.0`), Full EMV (`120.5`), and Root `MAX` (`120.5`), plus $p^* = 0.559$, cushion `+0.041`, and an EMV-vs.-$p$ crossover table (`0.30` to `0.80`).
+
+---
+
+# Quick Exam Cheat Sheet
+
+## Plain-English Word List
+
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Depreciation Tax Shield ($D \cdot t$)** | Real cash saved each year because non-cash depreciation lowers taxable $\text{EBIT}$. |
-| **Hurdle Rate ($r$)** | Minimum return demanded by debt and equity investors; cost of capital ($r_f$ + risk premium). |
-| **Flaw of Averages / Jensen's Inequality** | For nonlinear payoffs, $E[f(X)] \neq f(E[X])$—average inputs hide capped upside or downside shocks. |
-| **$\text{RADR}$ / Certainty Equivalent ($\text{CE}$)** | Traditional patches adjusting denominator ($r$) or numerator ($CF_t$); still single-point estimates. |
-| **Triangular Distribution $(a, m, b)$** | Min, mode, max distribution for expert estimates; mean $(a+m+b)/3$ shifts toward the longer tail. |
-| **$\text{VaR}$ / $P_{10}$ Tail Cutoff** | Downside severity gauge; e.g., $P_{10} = -\text{Rs } 101\text{ cr}$ means a $10\%$ chance of losing more than Rs 101 cr. |
-| **$\text{EMV}$** | Probability-weighted average payoff ($\sum p_i V_i$); assumes **risk neutrality**, unlike risk-averse boards. |
-| **Rollback (Backward Induction)** | Solve trees right-to-left: `MAX` at decision ($\square$), `EMV` at chance ($\bigcirc$), discount once per year. |
-| **Continuation Value** | Present value at an interim node of keeping the asset running over remaining years (e.g., Rs 442.5 cr). |
-| **Sunk Cost** | Past, irrecoverable spending (Year 0 Rs 500 cr); irrelevant to forward-looking abandon/hold choices. |
-| **Break-Even Probability ($p^*$)** | Strong-demand probability where Full Build and Staged Build tie on $\text{EMV}$ ($55.9\%$ for NovaTech). |
-| **Value of Information / Flexibility** | Extra value created by learning early (pilots) and adapting (expand/abandon) instead of locking in. |
-| **Post-Audit** | Comparing realized cash flows against frozen forecasts (e.g., Year 1 & Year 3) to govern spending. |
+| **Two Rigid Fictions of Static NPV** | (1) Collapsing an uncertain future into one guess; (2) Assuming management cannot adapt after Day 0. |
+| **Three Doors of Risk** | Where uncertainty enters NPV: Forecast risk ($CF_t, I_0$), Discount rate risk ($r$), and Timing risk ($t$). |
+| **Jensen's Inequality (Flaw of Averages)** | Plugging average inputs into a curved/capped model gives the wrong average output ($E[f(X)] \neq f(E[X])$). |
+| **RADR / Certainty Equivalent (CE)** | Raising $r$ for risk (punishes late years too hard) / shrinking $CF_t$ to guaranteed equivalents discounted at $r_f$. |
+| **Monte Carlo Simulation** | Running 1,000–10,000 random trials drawing all risky inputs at once to see the full NPV probability curve. |
+| **Triangular Distribution $(a, m, b)$** | Simple 3-point expert curve (Min, Mode, Max) with mean $(a+m+b)/3$; great for lopsided/skewed risks. |
+| **VaR / $P_{10}$ / $P(\text{NPV}<0)$** | Value at Risk tail cutoff / 10th-percentile downside loss (−₹101 cr) / exact probability of losing money (35%). |
+| **EMV (Expected Monetary Value)** | Probability-weighted average payoff ($\sum p_i V_i$); assumes **risk neutrality**, so always report downside too. |
+| **Rollback (Backward Induction)** | Solving a decision tree right-to-left (`MAX` at decision squares, `EMV` at chance circles, discount by $1+r$ each year). |
+| **Year-Mixing Trap** | Subtracting Year 0 outlay directly from Year 1 cash without discounting Year 1 back by $(1+r)$ first. |
+| **Continuation Value** | Present value of keeping a project running over its remaining years (compared against resale/abandonment cash). |
+| **Break-Even Probability ($p^*$)** | Exact probability where Full Build and Staged Build tie on EMV (`55.9%` for NovaTech). |
+| **Sunk Cost Fallacy (at Abandonment)** | Refusing to sell a weak asset for ₹480 cr just because it cost ₹500 cr last year—even when holding is worth only ₹442.5 cr! |
+| **Risk Appetite / Post-Audit** | How much downside loss a board can tolerate / checking Year 1 & 3 actuals vs. frozen plan to guide decisions. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **"Why isn't positive static $\text{NPV}$ enough—and why don't scenarios/$\text{RADR}$/$\text{CE}$ solve it?"**
-   Hit the **two rigid fictions** (single point estimate + passive management), **three doors of risk** (forecast, discount rate compounding, timing double penalty), **Flaw of Averages / Jensen's Inequality**, Project A vs. B (same positive sign, $7\times$ wider span), and why scenarios lack probabilities while $\text{RADR}$ compounds exponentially and both still hide $P(\text{NPV} < 0)$.
-2. **"Walk through a Monte Carlo simulation and interpret Project A's surprising Rs 38 cr mean."**
-   Outline the **5-step framework** (tornado to pick key drivers, inverse CDF, correlation caveat). Emphasize **triangular skewness** pulling all three means worse than base modes ($140.25 - 32.90 - 50.00 - 18.02 \approx \text{Rs } 39\text{ cr}$). Quote key metrics: mean Rs 38 cr, $\sigma = 104\text{ cr}$, $P_{10} = -\text{Rs } 101\text{ cr}$, $35\%$ loss risk, base case at **82nd percentile**.
-3. **"Compare Build Full vs. Staged Half-Scale using Decision Trees."**
-   Explain **decision ($\square$) vs. chance ($\bigcirc$) nodes**, **rollback**, and forward-looking choices (Expand $+79.1$ cr net when strong; Abandon at $480$ vs. $442.5$ cr = $+37.5$ cr option when weak). Summarize trade-off: staging gives up $\approx\text{Rs } 5\text{ cr}$ $\text{EMV}$ ($116.0$ vs. $120.5$) for **Rs 62 cr downside protection** and **$0\%$ loss risk**, with $p^* = 55.9\%$ (only a $4.1\text{ pp}$ cushion at $p = 60\%$).
-4. **"How do you defend abandoning below original cost, and connect Week 5 to Week 6?"**
-   Refute the **sunk cost fallacy** (compare Rs 480 cr salvage vs. Rs 442.5 cr continuation; holding destroys Rs 37.5 cr). Frame the **Three-Question Framework** (worth it? / loss odds? / can staging protect downside?), **post-audits**, and the **constant-discount-rate flaw** (abandonment lowers risk, expansion raises risk) motivating **Week 6 Real Options binomial lattices**.
-5. **"Highlight key Excel modeling safeguards for simulation and decision trees."**
-   Mention **one `RAND()` cell per input**, **half-open `COUNTIFS` bins** (avoid double-counting; check sum $= 1,000$ and negative bins $= P(\text{NPV}<0)$), **single-cell `SUMPRODUCT` NPV**, locked absolute refs, and **`F9` finite-sample jitter** (Rs 1–2 cr at $N=1,000$).
-
-## Common Traps to Avoid
-
-- **Mixing Dates in Rollback (Year-Mixing Trap):** Never subtract a Year 0 outlay from an undiscounted Year 1 $\text{EMV}$; always discount across each year boundary by $(1 + r)$ first (otherwise you overstate NPV wildly—Rs 100 cr vs. Rs 35.7 cr).
-- **Blaming "Randomness" for the Drop in Mean $\text{NPV}$:** Noise alone doesn't lower mean $\text{NPV}$ in a linear model; **downside skewness** inside expert estimates did.
-- **Letting Sunk Costs Drive Abandonment:** Comparing a Rs 480 cr resale offer against the Rs 500 cr *past* outlay instead of the Rs 442.5 cr *future* continuation value throws away Rs 37.5 cr.
-- **Treating `RAND()` Inside `IF(...)` as One Draw (or Treating $\text{EMV}$ as Risk-Averse):** Calling `RAND()` twice corrupts the triangular inverse CDF; presenting $\text{EMV}$ without loss probability hides board-level downside exposure.
+1. **"Why isn't a positive static NPV enough? Explain the Three Doors of Risk and the Flaw of Averages."** — State the two fictions (single point, passive management). Show the 3 doors (forecast $CF_t/I_0$, compounding $r$, timing $t$'s double penalty). Give the 100-unit breakeven / 110-cap plant example of Jensen's Inequality and contrast Project A (NPV ₹140 cr, swing ₹329 cr, −₹16 cr worst case) vs. Project B (₹108 cr, swing ₹46 cr, +₹86 cr floor).
+2. **"Why did NovaTech's Monte Carlo mean NPV drop by ₹102 cr below its ₹140.2 cr static base case?"** — Clarify that randomness itself does *not* destroy value; **downside skewness** inside all three triangular inputs pulled every true mean worse than its mode (revenue 0.9667 → −₹32.9 cr, outlay ₹1,050 cr → −₹50 cr, cannibalization ₹46.67 cr → −₹18 cr; total analytical mean ₹39.3 cr vs. simulated ₹38 cr). Highlight the 35% loss chance and 82nd-percentile base case!
+3. **"How do you solve a decision tree, and what two classic traps ruin rollback math?"** — Build left-to-right, roll back right-to-left (`MAX` at $\square$, `EMV` at $\bigcirc$). Trap 1: **Year-mixing** (forgetting to discount Year 1 rupees by $1.12$ before subtracting Year 0 outlay—inflated ₹35.7 cr to ₹100 cr!). Trap 2: **Sunk-cost bias at abandonment** (ignoring the past ₹500 cr and comparing forward-looking resale ₹480 cr vs. hold ₹442.5 cr to save ₹37.5 cr).
+4. **"Compare Build Full Now vs. Staged Half-Line on NovaTech and explain the break-even probability $p^*$."** — Full Build leads EMV slightly (₹120.5 cr vs. ₹116.0 cr), but carries a 40% chance of losing ₹57.1 cr. Staging sacrifices ~₹4.5–5 cr of EMV (giving up ₹48.9 cr Year 1 boom cash) to buy ₹62 cr of downside protection and cut loss risk to **0%** (+₹4.9 cr floor). Show $p^* = \frac{62.04}{110.92} = 55.9\%$—at $p=60\%$, the 4.1 pp cushion is fragile!
+5. **"Explain the Three-Question Capital Allocation Framework and why decision trees lead into Week 6 Real Options."** — (1) Worth it on average? (NPV/EMV); (2) How likely to go wrong? (Monte Carlo: 35% loss); (3) Can staging limit downside? (Decision Tree: 0% loss floor). Then note decision trees' two flaws—subjective $p$ and one flat $12\%$ discount rate across branches whose risk shifts when you can expand or quit—setting up Week 6's risk-neutral binomial lattices.

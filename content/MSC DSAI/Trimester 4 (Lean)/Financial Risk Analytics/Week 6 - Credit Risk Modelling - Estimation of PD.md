@@ -1,260 +1,212 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Every bank's credit loss engine hinges on estimating the Probability of Default ($PD$)—and this week walks you up the entire modeling ladder, from simple risk buckets to logistic scorecards, Bayesian updates, machine learning challengers, regulatory governance, and real-world calibration.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Financial Risk Analytics/Week 6 - Credit Risk Modelling - Estimation of PD.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** How do banks estimate the single most sensitive number in credit risk—the **Probability of Default ($PD$)**—across everyday buckets, statistical equations, data-scarce Bayesian updates, and modern machine learning models without breaking banking laws or failing real-world calibration?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Financial Risk Analytics/Week 6 - Credit Risk Modelling - Estimation of PD.md>)
+> *(Currency key: **₹** = Indian Rupees; 1 lakh = 100,000; 1 crore = 100 lakh = 10 million.)*
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: Putting a Reliable Number on "Will They Pay Back?"
 
-Imagine you run a bank's lending desk. Before you hand a borrower a single dollar (or rupee), you need to answer one deceptively simple question: *how likely is this borrower to stop paying us back within the next year?* That number—the **Probability of Default ($PD$)**—is the heartbeat of modern credit risk. Unlike how much money is left on the loan or what collateral you can seize, $PD$ depends on messy, shifting human and corporate behavior, which makes it the most volatile and error-prone number in your entire loss calculation.
+Every lending decision boils down to three numbers inside the **Expected Loss ($EL$)** formula:
+$$
+EL = PD \times EAD \times LGD
+$$
+While **$EAD$** (Exposure at Default — how much is owed on default day) and **$LGD$** (Loss Given Default — the fraction permanently lost after selling collateral) are heavily anchored by the loan contract and pledged property (studied in Week 7), **$PD$** (Probability of Default) depends on a borrower's shifting income, cash flow, and willingness to pay—making it the **most volatile and sensitive** lever of all.
 
-This week tells one continuous story about how banks solve that problem—and how each clever solution bumps into a new headache that forces the next leap forward:
-
-```mermaid
-flowchart LR
-    A["Risk Buckets (6.1)"] -->|"Too sparse & cliffy"| B["Logistic Regression (6.2)"]
-    B -->|"Fails with sparse data"| C["Bayesian PD (6.2)"]
-    B -->|"Misses non-linearities"| D["ML Models (6.3)"]
-    D -->|"Black-box & drift risk"| E["Governance & Calibration (6.3–6.4)"]
-```
-
-You start in **Section 6.1** with banking fundamentals and discrete **risk buckets**, which fix pooled-average pricing disasters—until combining too many variables explodes into empty cells. **Section 6.2** swaps clunky buckets for smooth **logistic regression** (the industry's auditable workhorse) and introduces **Bayesian updating** for brand-new products or rare-default loans where historical data barely exists. **Section 6.3** brings in **machine learning**—SVMs, Random Forests, and Neural Networks—to capture twisted real-world interactions, immediately balancing accuracy against regulatory explainability, fairness, and drift governance. Finally, **Section 6.4** puts everything onto real retail and credit-bureau datasets to show what separates a textbook model from a safe, calibrated, leakage-free bank scorecard.
+**Week 6** walks up the complete $PD$ modeling ladder: basic banking rules and **risk buckets** (`6.1`) $\to$ smooth **Logistic Regression** and data-scarce **Bayesian updating** (`6.2`) $\to$ **Machine Learning** challengers, **ROC/Gini** scoring, and **regulatory governance** (`6.3`) $\to$ practical **decile calibration** and a **five-model benchmark lab** (`6.4`).
 
 ---
 
 # 6.1 Foundations of PD Estimation & Risk Bucketing
 
-## What PD Is—and Why a 1% Error Hurts So Much
+In banking, **default** means a borrower legally fails to pay scheduled **principal** (the borrowed amount) or **interest** (the borrowing fee)—typically triggered once payments are **$90$ days past due (DPD)**. **$PD$** is the estimated chance of default over a standard **1-year (12-month) horizon**—chosen so losses match annual accounting/tax cycles and put 3-year personal loans, 10-year corporate loans, and 25-year mortgages on one common yardstick.
 
-In commercial banking, **default** means legally failing to honor scheduled principal or interest payments—commonly triggered once an account hits **$90$ days past due**. **Probability of Default ($PD$)** is the chance that happens, almost universally standardized to a **12-month horizon**. Banks pick one year for two practical reasons: it matches annual financial reporting, tax, and budgeting cycles, and it puts a $3$-year personal loan, a $10$-year corporate facility, and a $25$-year mortgage on the same yardstick.
+When default happens, banks rarely lose $100\%$: selling pledged **collateral** (like a house or machinery, via **liquidation**) or going through **bankruptcy proceedings** recovers some fraction **$R$** (recovery rate), leaving $LGD = 1 - R$.
 
-$PD$ enters every bank balance sheet through the foundational **Expected Loss ($EL$)** equation:
+## Why Small $PD$ Errors Cause Big Banking Trouble
 
-$$
-EL = PD \times EAD \times LGD
-$$
+$PD$ drives three core banking engines:
+1. **Risk-Based Loan Pricing:** Interest rates must cover **cost of funds** (interest paid to depositors), **operating costs**, profit margin, and **$EL$**. Overestimate $PD$ $\to$ you overprice and lose good borrowers to rivals. Underestimate $PD$ $\to$ you underprice risky borrowers, attract bad loans, and lose money!
+2. **IFRS 9 Expected Credit Loss (ECL) Provisions:** Accounting rules force banks to deduct **loss provisions** (safety reserves taken out of current profit) upfront to cover *expected* average losses.
+3. **Basel IRB Regulatory Capital:** While provisions cover *expected* losses, **regulatory capital** (mainly shareholders' equity) absorbs *unexpected* crisis losses. Under **Basel's Internal Ratings-Based (IRB)** rules, approved banks use their own audited $PD$ models to size capital buffers.
 
-In plain English, this just says: *your average expected loss equals the chance of default ($PD$), times how much is owed when default hits (**Exposure at Default**, $EAD$), times the fraction you cannot recover after liquidating collateral or going through bankruptcy (**Loss Given Default**, $LGD = 1 - R$, where $R$ is the recovery rate).*
+**Two Quick Number Checks:**
+- **Single-Loan Sensitivity:** USD 1M mortgage, $PD = 2\%$, recovery $R = 55\% \implies LGD = 45\%$. Then $EL = 0.02 \times 1\text{M} \times 0.45 = \mathbf{\text{USD }9{,}000}$. *(On one loan, you either lose USD 0 [98% chance] or USD 450,000 [2% chance]; USD 9,000 is the portfolio average!)* Shifting $PD$ by just $\pm 1$ percentage point ($3\%$ in a recession or $1\%$ in a boom) swings $EL$ by **$\pm 50\%$** (USD 13,500 vs. USD 4,500)!
+- **Multi-Tier Portfolio Concentration:** $1{,}000$ small business loans of ₹5 lakh each ($LGD = 50\%$, so each default loses ₹2.5 lakh):
+  - **Tier A:** 300 loans at $0.5\%$ $PD \to EL = \text{₹}3.75\text{ lakh}$.
+  - **Tier B:** 500 loans at $2.0\%$ $PD \to EL = \text{₹}25.00\text{ lakh}$.
+  - **Tier C:** 200 loans at $5.0\%$ $PD \to EL = \text{₹}25.00\text{ lakh}$.
+  - **Total $EL = \text{₹}53.75\text{ lakh}$**, with exposure-weighted average $PD = \mathbf{2.15\%}$. Notice the punchline: Tier C is only **$20\%$** of borrowers, yet causes **$46.5\%$** (nearly half!) of total expected loss!
 
-Because $EL$ is strictly linear in $PD$, small errors echo loudly. In the source's **single-loan example** (a \$1,000,000 mortgage, $2\%$ $PD$, $55\%$ recovery so $LGD = 45\%$), expected loss is \$9,000. Remember, no single loan actually loses \$9,000—it either pays back (\$0 loss, $98\%$ chance) or defaults (losing \$450,000, $2\%$ chance)—so \$9,000 is the *portfolio average*. Yet nudging $PD$ by just $\pm 1$ percentage point swings $EL$ by $\pm \$4,500$ ($\pm 50\%$). Across a **multi-tier portfolio** (1,000 small-business loans of 5 lakh each at $50\%$ $LGD$), the riskiest Tier C borrowers ($PD = 5\%$) are only $20\%$ of the customer count but drive **$46.5\%$ of total expected loss**—pushing the exposure-weighted average $PD$ to $2.15\%$.
-
-That sensitivity feeds three core banking jobs:
-- **Risk-Based Pricing:** Interest rates must cover funding costs, operating expenses, profit margin, and $EL$. Overestimate $PD$ and safe borrowers walk to competitors; underestimate it and risky borrowers pile in.
-- **ECL Provisioning (IFRS 9):** Accounting reserves deducted from current profits to absorb *expected* average losses.
-- **Regulatory Capital (Basel IRB):** Shareholders' equity buffers held to survive *unexpected* downturn losses without insolvency.
-
-## One Borrower, Two Time Horizons: PIT vs. TTC
-
-Because defaults spike in recessions and calm down in booms, banks actually track *two* flavors of $PD$:
+## Point-in-Time (PIT) vs. Through-the-Cycle (TTC) $PD$
 
 | Dimension | Point-in-Time (PIT) $PD$ | Through-the-Cycle (TTC) $PD$ |
 | :--- | :--- | :--- |
-| **What It Uses** | Borrower fundamentals *plus* current macro conditions (unemployment, GDP) | Smooths out short-term booms and recessions over a full cycle |
-| **Behavior** | Volatile; jumps in recessions, drops in booms | Stable; moves mainly on permanent structural shifts |
-| **Main Uses** | Real-time pricing, loan approval, forward-looking **IFRS 9** provisioning | **Basel** regulatory capital and long-term solvency planning |
+| **Macro Sensitivity** | Reflects *today's* economy (unemployment, GDP) + borrower health | Smooths out booms and recessions across a full economic cycle |
+| **Behavior Over Time** | Volatile—spikes in downturns, drops in booms | Stable—moves mainly on permanent structural shifts |
+| **Main Banking Use** | Real-time approval, loan pricing, **IFRS 9** provisioning | **Basel** regulatory capital & long-term capital planning |
 
-Why do regulators insist on TTC for capital buffers? To prevent **procyclicality**. If capital charges jumped every time PIT $PD$ spiked during a recession, every bank would scramble for expensive equity at the exact same moment, slash lending, trigger more defaults, and turn a downturn into a full-blown credit crunch.
+> [!note] Why Regulators Prefer TTC $PD$ for Capital (Avoiding Procyclicality)
+> If mandatory capital jumped every time volatile PIT $PD$ spiked in a recession, every bank would suddenly need fresh equity at the worst possible moment—forcing them to stop lending, causing even more defaults, and deepening the crash (**procyclicality**). Using **PIT** for honest pricing/provisions and **TTC** for stable Basel capital gives banks the best of both worlds!
 
-## Retail vs. Corporate PD—and Watching Loans After Sanction
+## Retail vs. Corporate $PD$, Market Signals & Early Warnings
 
-Estimating $PD$ looks very different depending on who is borrowing. **Retail lending** (mortgages, personal loans) deals with high volumes of standardized **term loans** on fixed repayment schedules. Mortgages also enforce **$80\%\text{–}90\%$ Loan-to-Value (LTV) caps**, creating a $10\%\text{–}20\%$ borrower equity cushion. Because $EAD$ and $LGD$ are mostly pinned down by contract and collateral, $PD$—driven by **credit bureau scores** (like **CIBIL** in India), income, and repayment history—does the heavy lifting.
+- **Retail Lending (Individuals):** High-volume standardized **term loans** (lump-sum loans with fixed monthly payoffs, keeping $EAD$ predictable) and mortgages with **$80\%\text{–}90\%$ LTV caps** (Loan-to-Value = loan divided by property value, leaving a $10\%\text{–}20\%$ borrower **equity cushion** that keeps $LGD$ low). Because $EAD$ and $LGD$ are well behaved, **$PD$ is king**—estimated from **credit bureau scores** (like **CIBIL**), income, debt, and repayment scorecards.
+- **Corporate Lending (Businesses):** Bespoke deals pulling from **(1) financial statements** (**cash flow ratios**—real cash vs. paper profit—and **leverage** [debt vs. equity/assets, distinct from outlier leverage in regression!]), **(2) live markets** (stock volatility, bond **yield spreads** in **basis points** where $1\% = 100\text{ bps}$), and **(3) agency ratings** (**Moody's, S&P, CRISIL**). *Watch the scale gap:* Moody's global historical BBB $PD$ is **$0.17\%$**, while CRISIL's India-specific domestic BBB $PD$ is **$3.30\%$**!
+  - **Kaveri Steels Cross-Check:** A bond yielding $8\%$ over a $5\%$ risk-free rate ($s = 300\text{ bps}$) at $R = 40\%$ gives hazard rate $\lambda = s/(1-R) = 5\% \implies 1$-yr $PD = 1 - e^{-0.05} = \mathbf{4.88\%}$ (5-yr $22.12\%$), Merton structural $PD = \mathbf{6.66\%}$, versus Moody's $0.17\%$ and CRISIL's $3.30\%$—proving market signals jump way ahead of lagging global ratings (though spreads also include downturn and liquidity premia).
+- **Dynamic Post-Sanction Monitoring:** After **loan sanction** (approval), especially on revolving **corporate cash-credit facilities** (working-capital lines where businesses draw and deposit daily), banks watch **early warning signals** before 90-DPD default hits: **SMA** (Special Mention Account — Indian pre-default tags for 1–90 days overdue), **cheque bounces**, and **falling account turnover**—responding with **repricing** (higher rates) or **limit tightening**.
+- **Key Distinctions & Challenges:** Separate forward-looking ***ex-ante* $PD$** from backward-looking ***ex-post* realized default rate**. Three core headaches remain: **Low-Default Portfolios (LDPs)** (like **sovereign** government loans with ~0 past defaults), **economic cycle distortion** (training only on boom years), and **accuracy vs. explainability**—policed via mandatory **annual out-of-sample backtesting** (failure risks losing IRB approval and facing capital penalties).
 
-**Corporate lending** is bespoke and messy, combining three data streams: **financial statements** (focusing on *cash flow ratios* rather than accrual profit, plus corporate *leverage*—debt relative to equity/assets), **market data** (equity volatility and bond spreads), and **external ratings** (Moody's, S&P, CRISIL). Those sources rarely agree, as the **Kaveri Steels** comparison shows: a $\text{BBB}$ historical rating maps to **$0.17\%$** (Moody's global scale) or **$3.30\%$** (CRISIL domestic scale), whereas a **reduced-form hazard-rate model** using a $300\text{ bps}$ ($3\%$) bond yield spread and $40\%$ recovery ($\lambda = s / (1 - R) = 5\%$) implies **$4.88\%$** 1-year $PD$ ($22.12\%$ over 5 years, less than $5 \times 4.88\%$ because a firm can only default once!), and a **structural Merton model** puts it at **$6.66\%$**. Market-implied numbers run higher than historical defaults because bond spreads bake in downturn risk premia and illiquidity premia.
+## Risk Segmentation & Risk Bucketing
 
-And the job doesn't end at **loan sanction**. Especially on revolving **corporate cash-credit facilities**, banks watch **early warning signals** well before the $90$-day default line: **Special Mention Account (SMA)** tags ($1\text{–}90$ days overdue in India), **cheque bounces**, and **declining account turnover**—reacting quickly with **repricing** or **limit tightening**.
+Charging one pooled $5\%$ $PD$ rate to a mix of **prime** ($1\%$ $PD$) and **subprime** ($25\%$ $PD$) borrowers causes **adverse selection**: prime borrowers leave for cheaper rivals, while risky borrowers flood in! Banks stop this with **risk segmentation** (finding risk-driving traits like income, CIBIL score, loan **tenure**, industry, leverage via **decision trees**, **clustering**, or **expert rules**) and **risk bucketing** (grouping similar borrowers into homogeneous risk grades).
 
-> [!warning] Three Real-World Reality Checks
-> First, never confuse **ex-ante $PD$** (a forward-looking forecast) with the **realized default rate** (ex-post history). Second, watch out for **low-default portfolios (LDPs)** like sovereign debt (almost zero defaults), **economic cycle distortion** (boom-only training data), and the **accuracy vs. interpretability** tug-of-war. Third, regulators require annual **out-of-sample backtesting**—repeatedly under-predicting defaults can cost a bank its IRB approval.
-
-## Risk Segmentation and Bucketing
-
-Suppose you blend **prime** borrowers ($1\%$ $PD$) and **subprime** borrowers ($25\%$ $PD$) into one pool and price everyone at a $5\%$ average. Prime borrowers realize they're being overcharged and leave; subprime borrowers realize they're getting a bargain and flood in. That death spiral is **adverse selection**.
-
-Banks stop it with two steps: **risk segmentation** (finding the attributes that predict default) and **risk bucketing** (grouping similar borrowers into homogeneous grades, typically via decision trees, $k$-means clustering, or documented expert rules). To measure a bucket's empirical $PD$, you freeze an **initial cohort** at Day 1—so mid-year new loans don't artificially inflate the denominator—and compute:
-
+Freeze an **initial cohort** at Day 1 (so mid-year new loans don't distort the denominator):
 $$
 PD_{\text{bucket}} = \frac{\text{Defaults}_{\text{bucket}}}{\text{Total Borrowers}_{\text{bucket}}}
 $$
+Via the **inheritance mechanism**, new applicants placed in that bucket inherit its $PD$ (e.g., $80 / 4{,}000 = \mathbf{2\%}$).
+- **Why multi-variable homogeneity matters:** Crossing corporate **industry $\times$ leverage (debt-to-assets)** separates risk $25$-fold—from low-leverage finance ($0.6\%$) to medium-leverage manufacturing ($3\%$) to high-leverage retail ($15\%$). Similarly, if a "junior corporate" bucket averages **$8\%$** but actually hides Tech firms at **$12\%$** and Manufacturing at **$5\%$**, it fails **within-bucket homogeneity** and must be split into two buckets!
+- **7-Step Workflow & Design Trade-offs:** `(1) Define criteria` $\to$ `(2) Freeze cohort` $\to$ `(3) Track 1 yr` $\to$ `(4) Compute bucket PD` $\to$ `(5) Validate homogeneity` $\to$ `(6) Apply to new loans` $\to$ `(7) Monitor & recalibrate`.
+  - *Granularity vs. Precision (Bias–Variance):* Too few buckets ($2$) = mixed risk; too many ($50$) = tiny noisy cells. Sweet spot: **$8\text{–}12$ buckets**.
+  - *Data vs. Judgment:* Industry uses a **hybrid**—empirical history + documented expert overlays for new shifts.
 
-In plain English: *take the cohort you started the year with and count what fraction defaulted before year-end.* Under the **inheritance mechanism**, new applicants placed in that bucket inherit $PD_{\text{bucket}}$ (e.g., $80 / 4,000 = 2\%$).
-
-The catch is **within-bucket homogeneity**. In the corporate matrix example, crossing **industry sector** with **leverage** (debt-to-assets) separates risk across a $25$-fold span—from $0.6\%$ (low-leverage finance) to $15\%$ (high-leverage retail). Conversely, lumping junior tech firms ($12\%$) and junior manufacturing firms ($5\%$) into one "$8\%$ junior corporate" bucket fails homogeneity and recreates adverse selection until you split them.
-
-Building a bucketing system follows a **seven-step workflow** (define criteria $\to$ freeze starting cohort $\to$ track for 1 year $\to$ compute empirical $PD$ $\to$ validate homogeneity $\to$ apply via inheritance $\to$ monitor and recalibrate). Two big design compromises shape it:
-- **Granularity vs. Precision:** Like bias–variance, too few buckets blur distinct risks; too many starve cells of data. Banks typically settle on **$8\text{–}12$ buckets**.
-- **Data vs. Expert Judgment:** Pure history is objective but backward-looking; pure opinion adapts fast but isn't auditable. Industry favors a **hybrid approach**.
-
-> [!note] Don't Fall Into the Bucket Traps
-> Bucket $PD$ is **never permanent** (recalibrate annually), **never single-variable** (combine attributes), and **never means a borrower defaults on $10\%$ of their loan**—default is binary ($0$ or $1$), not partial.
-
-Once you try to slice four features into five tiers each, you get $5^4 = 625$ mostly empty cells and harsh pricing cliffs at every border. We need something smooth.
+> [!warning] Three Classic Bucketing Myths (and the Dimensionality Ceiling)
+> 1. **Bucket $PD$ is NOT permanent**—recessions can triple prime defaults, requiring annual recalibration.
+> 2. **Never bucket on one variable alone**—income without debt or history misprices risk.
+> 3. **A $10\%$ $PD$ bucket does NOT mean losing $10\%$ of one loan**—an individual either defaults ($1$) or doesn't ($0$); $10\%$ is the *group* default rate (loss size is $LGD$!).
+>
+> *Why move beyond buckets?* Crossing just 4 variables with 5 tiers each creates $5^4 = 625$ sparse cells and ugly pricing cliffs—pushing banks toward smooth statistical models!
 
 ---
 
-# 6.2 Statistical & Bayesian Approaches to PD
+# 6.2 Statistical Approaches: Logistic Regression & Bayesian $PD$
 
-## Why OLS and Altman Z-Score Fall Short
+## Why Logistic Regression Beats OLS & Altman Z-Score
 
-Early statistical credit models like **discriminant analysis** (think **Altman Z-Score**, where scores above $\sim 1.86\text{–}2.0$ signal soundness) output an unbounded *ordinal score*, not a true probability between $0$ and $1$—so you can't plug them straight into $EL = PD \times EAD \times LGD$. Standard **OLS linear regression** is even worse for binary default flags: its straight line shoots below $0\%$ for safe borrowers and past $100\%$ for distressed ones.
+- **OLS Linear Regression** fails for binary default ($0$ or $1$) because straight lines shoot below $0\%$ and above $100\%$.
+- **Discriminant Analysis (e.g., Altman Z-Score)** outputs an unbounded **ordinal score** (e.g., $> 1.86\text{–}2.0$ = healthy), NOT a probability in $(0, 1)$, so it cannot plug straight into $EL = PD \times EAD \times LGD$ without extra calibration.
+- **Probabilistic Models (Logit & Probit)** squeeze any score smoothly into $(0, 1)$—**Logit** (logistic regression) via the logistic S-curve (log-odds), and **Probit** via the normal bell-curve CDF $\Phi(\cdot)$ (thinner tails, mirroring Merton).
 
-That pushes banks to **probabilistic models** that squash linear scores cleanly into $(0, 1)$ using S-shaped cumulative distribution functions: **Probit** (standard normal CDF, slightly thinner tails) and the reigning industry king, **Logit** (**logistic regression**).
-
-## Logistic Regression: The Auditable Workhorse
-
-Instead of predicting $p$ directly, logistic regression predicts the **log-odds (logit)** of default as a straight line, then bends it back into a probability with the **sigmoid S-curve**:
-
+**Logistic Regression** models the **log-odds (logit)** of default linearly and converts it to $p \in (0, 1)$ via the **sigmoid function**:
 $$
-\text{logit}(p) = \ln\left(\frac{p}{1 - p}\right) = \beta_0 + \beta_1 x_1 + \dots + \beta_k x_k
+\text{logit}(p) = \ln\!\left(\frac{p}{1 - p}\right) = \beta_0 + \beta_1 x_1 + \dots + \beta_k x_k, \qquad p = \frac{1}{1 + e^{-\text{logit}(p)}}
 $$
+- **Key S-curve landmarks:** $\text{logit} = 0 \to 50\%$, $+3 \to 95\%$, $-3 \to 5\%$ *(healthy bank books live in the left tail $\le -3$!)*.
+- **Auditable signs:** $\beta_j > 0$ raises default odds by factor $e^{\beta_j}$ (expected for **DTI** [monthly debt / income], **credit utilization**, and **delinquencies**); $\beta_j < 0$ lowers risk (expected for income and **employment tenure**).
+- **MLE & Non-Linear Slope:** Fitted via **Maximum Likelihood Estimation (MLE)** (which guarantees average predicted $PD$ equals the training default rate!). Because $\frac{\partial p}{\partial x_j} = p(1-p)\beta_j$, sensitivity peaks at $p = 50\%$ and flattens near $0\%$ and $100\%$:
+  - *Worked Example ($\beta_0 = -3$, $\beta_1 = 0.04$ on DTI $x$):* $x = 25 \to \mathbf{11.9\%}$; $x = 30 \to \mathbf{14.2\%}$; $x = 50 \to \mathbf{26.9\%}$; $x = 70 \to \mathbf{45.0\%}$. Notice the same $+20$-point DTI jump adds $+12.7\text{ pp}$ from $30 \to 50$, but $+18.1\text{ pp}$ from $50 \to 70$!
+- **In Production:** Scores applications in milliseconds against a **credit policy threshold** (e.g., $< 8\%$ auto-approve, $\ge 8\%$ auto-decline or send to **manual underwriting**). *Main limit:* assumes **linear, additive, monotonic** effects in log-odds—missing curved thresholds and interactions!
 
-In plain English: *every unit bump in a feature adds a fixed step to the borrower's log-odds score, which the S-curve smoothly converts into a valid probability strictly between $0\%$ and $100\%$.*
+## Bayesian $PD$ Estimation: Solving Cold-Start & Low-Default Portfolios
 
-Three key curve landmarks keep your intuition anchored: logit $= 0$ gives $p = 50\%$, logit $= +3$ gives $\approx 95\%$, and logit $= -3$ gives $\approx 5\%$. Because healthy bank portfolios typically default at $0.5\%\text{–}5\%$, **almost every real borrower lives in the flat lower-left tail**.
+Standard frequentist MLE needs **at least $\sim 50$ observed defaults** to be stable (at $0.5\%$ default rate, that takes $10{,}000$ loan-years!). When launching a brand-new **fintech** microloan (**cold-start dilemma**) or scoring **sovereign / blue-chip LDPs** with $0\text{–}2$ defaults, frequentist math collapses to a ridiculous $0\%$ estimate—while pure guesswork fails regulator audits.
 
-Coefficients are estimated by **Maximum Likelihood Estimation (MLE)** (which, when unregularized with an intercept, automatically guarantees the portfolio's average predicted $PD$ matches its sample default rate). Every sign tells a clean, regulator-friendly story: **$\beta_j > 0$** pushes default odds up by $e^{\beta_j}$ (expected for **DTI**, **credit utilization**, and **delinquencies**); **$\beta_j < 0$** pushes odds down (expected for **income** and **employment tenure**).
+**Bayesian inference** treats $PD$ as an evolving probability distribution in **belief space**: start with a **Prior** (structured expert belief/benchmark) $\to$ multiply by the **Likelihood** (how likely the new evidence is under default vs. non-default) $\to$ get an updated **Posterior**! Next period, **today's posterior becomes tomorrow's prior**.
 
-Here's the sneaky part about the S-curve, shown by the **DTI worked example** ($\beta_0 = -3$, $\beta_1 = 0.04$): moving DTI from $30\%$ to $50\%$ raises $PD$ by **$+12.7$ percentage points** ($14.2\% \to 26.9\%$), whereas the exact same $20$-point jump from $50\%$ to $70\%$ raises $PD$ by **$+18.1$ percentage points** ($26.9\% \to 45.0\%$). Equal steps in log-odds do *not* mean equal steps in probability—sensitivity peaks right at $p = 50\%$ and flattens toward both extremes.
-
-In production, logistic regression scores applications in sub-milliseconds against a **credit policy threshold** (say, $8\%$): auto-approve below, auto-decline or route to **manual underwriting** above. It's fast, transparent, and easy to audit—its main blind spot is assuming features act **linearly, additively, and monotonically** in log-odds.
-
-## Bayesian PD: Solving Cold Starts and Rare Defaults
-
-Now flip the problem on its head. What if you launch a brand-new **fintech** microloan product with *zero* history (the **cold-start dilemma**), or lend to sovereign governments with $0\text{–}1$ defaults in a decade (**LDPs**)? Frequentist MLE typically needs **at least $50$ observed defaults** to behave reliably (at a $0.5\%$ rate, that's $10,000$ loan-years!). With zero defaults, MLE naively declares the loan risk-free ($0\%$).
-
-**Bayesian inference** fixes this by working in **belief space**: it treats $PD$ as an evolving probability distribution rather than one fixed number, blending a structured **prior** (benchmarks or expert belief) with observed evidence (**likelihood**) to produce an updated **posterior**. And **today's posterior becomes tomorrow's prior**. For discrete signals, **Bayes' Theorem** drives the update:
-
+Using **Bayes' Theorem** and the **Law of Total Probability**:
 $$
-P(\text{Default} \mid \text{Evidence}) = \frac{P(\text{Evidence} \mid \text{Default}) \cdot P(\text{Default})}{P(\text{Evidence})}
+P(\text{Default} \mid \text{Evidence}) = \frac{P(\text{Evidence} \mid \text{Default}) \cdot P(\text{Default})}{P(\text{Evidence} \mid \text{Default}) P(\text{Default}) + P(\text{Evidence} \mid \text{No Default}) P(\text{No Default})}
 $$
+*(Plain English: $\text{True Alarms} \div [\text{True Alarms} + \text{False Alarms}]$!)*
 
-In plain English: *your updated default risk equals the "true-alarm" probability divided by total alarms (both true defaults and false-alarm non-defaulters who showed the same warning sign).*
+- **Worked Example 1 (Late Payment Update):** Prior $P(\text{Default}) = 5\%$ ($95\%$ safe). $70\%$ of defaulters pay late ($P(\text{Late}\mid\text{Def}) = 70\%$), vs. $10\%$ of safe borrowers ($P(\text{Late}\mid\text{No Def}) = 10\%$).
+  - Total late probability $P(\text{Late}) = (0.70 \times 0.05) + (0.10 \times 0.95) = 0.035 + 0.095 = \mathbf{13\%}$.
+  - Posterior $P(\text{Default}\mid\text{Late}) = 0.035 / 0.13 \approx \mathbf{26.9\%}$! *(Check on 1,000 borrowers: 35 true-alarm late defaulters out of $35 + 95 = 130$ total late payers $\to 35/130 = 26.9\%$. Risk jumped $>5\times$, yet stayed well below $70\%$—avoiding **base-rate neglect**!)*
+- **Worked Example 2 (3-Year Microlending):** Expert prior = **$3.0\%$**. Year 1 ($0/100$ defaults) nudges posterior down modestly to **$2.5\%$** (preventing a naive $0\%$ rate!). Year 2 ($1/200$) lifts it to **$2.8\%$**; Year 3 ($2/500$) lifts it to **$3.2\%$**. As data grows, empirical evidence outweighs the prior and **credible intervals narrow**.
 
-Look at the **late-payment example**: start with a $5\%$ prior; $70\%$ of eventual defaulters pay late, versus $10\%$ of good borrowers. Seeing a late payment jumps $PD$ more than fivefold—to **$26.9\%$** (not $70\%$!). Checking $1,000$ borrowers makes it crystal clear: $35$ true alarms plus $95$ false alarms equals $130$ late payers, and $35/130 \approx 26.9\%$. The low $5\%$ base rate protects you from **base-rate neglect**. Over multiple years (the **microlending example**: prior $3.0\% \to$ Year 1 $0/100$ gives $2.5\% \to$ Year 2 $1/200$ gives $2.8\% \to$ Year 3 $2/500$ gives $3.2\%$), the data gradually takes over from the prior and credible intervals steadily tighten.
-
-| Feature | Frequentist (e.g., Standard Logistic) | Bayesian Approach |
+| Feature | Frequentist (e.g., Logistic) | Bayesian Approach |
 | :--- | :--- | :--- |
-| **View of $PD$** | Fixed unknown constant | Probability distribution over beliefs/uncertainty |
-| **Data Needed** | Data-heavy (typically $\ge 50$ defaults) | Works with sparse / zero internal history |
-| **Output** | Point estimate (+ asymptotic CIs) | Full posterior distribution |
-| **Updating** | Batch re-estimation | Continuous sequential updates (posterior $\to$ next prior) |
-| **Best Fit** | Mature retail & SME portfolios | Cold starts, LDPs (sovereign/specialized), stress testing |
+| **View of $PD$** | Fixed unknown number | Probability distribution (belief + uncertainty) |
+| **Data Needed** | Pure history ($\ge 50$ defaults) | Blends structured priors + live data |
+| **Updating** | Batch re-fitting | Continuous sequential updating |
+| **Best Fit** | Mature, data-rich retail & **SME** books | Cold-start launches, LDPs (sovereigns), **stress testing** |
 
-Regulators accept Bayesian subjectivity *only* with strict paper trails: document prior sources, justify likelihoods, run **prior sensitivity analyses**, and backtest posteriors against actual defaults.
+*Regulatory acceptance for Bayesian priors requires 4 safeguards:* **(1) document prior sources**, **(2) justify likelihoods**, **(3) run prior sensitivity tests**, and **(4) backtest posteriors** against actual defaults.
 
 ---
 
-# 6.3 Machine Learning, Evaluation & Governance
+# 6.3 Machine Learning, Model Comparison & Governance
 
-## Why ML? The Cost of Being Straight in a Curved World
+When datasets are large and risk factors interact non-linearly (e.g., high DTI hurts a young borrower with zero savings far more than a senior executive with huge reserves), linear models **underfit**—creating an **asymmetric double-sided penalty**: wrongly rejecting a safe borrower (**false negative**) loses modest interest margin, whereas wrongly approving a defaulter (**false positive**) wipes out huge principal (USD 45,000 lost on a USD 100,000 loan at 45% LGD!).
 
-Real credit risk refuses to stay linear. High DTI screams danger for a fresh grad with zero savings, yet barely registers for a late-career executive sitting on cash reserves. Forcing a single flat log-odds line across curved interactions causes **systematic underfitting**—and banks pay on *both* sides: **false negatives** (rejecting good borrowers) sacrifice steady interest income, while **false positives** (approving bad borrowers) torch principal (one \$100,000 default at $45\%$ $LGD$ wipes out \$45,000!).
+## Three Core ML Families for $PD$
 
-Three ML architectures step in to bend the boundary:
-- **Support Vector Machines (SVMs):** Draw the widest-corridor (**maximum-margin**) boundary around the closest edge cases (**support vectors**), using **kernel functions** like **RBF** to curve smoothly in high dimensions. *(Exam note: in banking, "margin" means interest spread or posted collateral—not corridor width.)* Because SVMs spit out signed distances rather than probabilities, you must bolt on a calibration layer to get $PD$. Great in high dimensions, slow on big loan books, hard to explain.
-- **Random Forests:** Train an ensemble of decorrelated decision trees on bootstrapped samples and random feature subsets, slicing space into **axis-aligned step rectangles** (e.g., utilization $> 75\%$ and tenure $< 2$ years). For credit risk, you **average leaf probabilities** across trees rather than taking a raw majority vote (though the worked example illustrates voting: $3$ `Default` vs. $2$ `No Default` $\to$ `Default`). Naturally captures interactions and resists noise/missing data, at the cost of lower transparency and heavier compute.
-- **Neural Networks (MLPs):** Stack layers of weighted sums and non-linear activations to carve fluid boundaries. Fun twist from the worked example: a *single* sigmoid neuron ($\hat{p} \approx 60.6\%$ there) is algebraically identical to logistic regression! Opacity arrives only when deep hidden layers twist and invert feature weights—shining on huge **alternative datasets** (mobile wallets, utility bills), yet suffering severe black-box opacity and data hunger.
+1. **Support Vector Machines (SVM):** Draws a boundary maximizing the **margin** (widest gap to nearest points = **support vectors**; *note: in banking, "margin" means profit spread or collateral!*). **RBF kernels** bend boundaries smoothly in higher dimensions. *Catch:* Slow on big books, hard to explain, and raw outputs are distances—requiring an extra calibration step to get probabilities!
+2. **Random Forests:** Averages many decision trees built on random borrower/feature subsets, slicing space into **axis-aligned step rectangles** (e.g., `utilization > 75%` AND `tenure < 2 yrs`). Uses **majority vote** for yes/no labels ($\hat{y} = \operatorname{mode}\{T_1(x), \dots, T_M(x)\}$) or **averaged leaf probabilities** for continuous $PD$. *Sweet spot:* Handles interactions/noise well; moderately explainable with overlays.
+3. **Neural Networks (MLPs):** Layers of neurons computing $z = \sum w_i x_i + b$ and $\hat{p} = \sigma(z) = 1/(1+e^{-z})$ to draw fluid non-linear boundaries. Great on huge **alternative data** (mobile wallets, utility bills), but severe **black boxes** needing massive data and heavy tuning.
+   - *Worked Check:* Single neuron with $x_1=0.6, x_2=0.3, w_1=0.8, w_2=0.5, b=-0.2 \implies z = 0.48 + 0.15 - 0.20 = 0.43 \implies \hat{p} = 1/(1+e^{-0.43}) \approx \mathbf{60.6\%}$ (identical to logistic regression until hidden layers stack!). Five-tree RF voting `[Def, No, Def, Def, No]` $\to$ **`Default`** ($3$ vs. $2$).
 
-## Measuring Success: Discrimination vs. Calibration
+## Grading Models: Discrimination (ROC/AUC/Gini) vs. Calibration
 
-Always compare models strictly on **out-of-sample holdout data**, and never mix up two completely separate skills:
-- **Discriminatory power:** *Ranking* accuracy—do real defaulters score higher than non-defaulters?
-- **Calibration:** *Level* accuracy—if you predict $10\%$ $PD$, do roughly $10\%$ actually default? (Halving every predicted $PD$ leaves ranking metrics identical while gutting your loan-loss reserves!)
+Always test on **out-of-sample holdout data**, checking **two separate skills**:
+- **Discriminatory Power (Ranking):** Do defaulters score higher than non-defaulters? The **ROC curve** plots **True Positive Rate** (defaulters caught) vs. **False Positive Rate** (good borrowers wrongly flagged). **AUC** spans $[0.5, 1.0]$ and equals the chance a random defaulter scores higher than a random non-defaulter. Banks convert AUC to the **Gini coefficient** *(distinct from economic income inequality!)*:
+  $$
+  \text{Gini} = 2 \times \text{AUC} - 1
+  $$
+  $\text{Gini} = 0$ is random guessing; $\approx \mathbf{0.50}$ is the standard credit-scoring bar for good separation!
+- **Calibration (Exact % Accuracy):** Do predicted $PD$ percentages match real default rates? *Crucial warning:* Dividing every predicted $PD$ in half leaves ROC-AUC and Gini **100% unchanged**, yet slices loss reserves in half!
+- *Challenger Example:* Baseline Logistic AUC $0.75$ ($\text{Gini} = \mathbf{0.50}$) vs. ML Challenger AUC $0.80$ ($\text{Gini} = \mathbf{0.60}$). Before switching for that $+0.10$ Gini gain, weigh higher profit against compute cost, opacity, and heavier regulatory validation!
 
-To judge ranking across every threshold at once, plot the **ROC curve** (**True Positive Rate** vs. **False Positive Rate**). Its area, **AUC** $\in [0.5, 1.0]$, is the chance a randomly chosen defaulter outranks a randomly chosen non-defaulter. Banks usually rescale AUC into the **Gini coefficient** (distinct from macroeconomic income inequality):
+## Comparison, Explainability & Model Governance (SR 11-7)
 
-$$
-\text{Gini} = 2 \times \text{AUC} - 1
-$$
-
-In plain English: *Gini stretches AUC from $[0.5, 1.0]$ onto $[0, 1]$, where $0$ is coin-flip guessing, $1$ is perfection, and $\text{Gini} \approx 0.50$ marks the practical floor for reasonable credit separation.*
-
-In the **challenger example**, a logistic baseline hits $\text{AUC} = 0.75$ ($\text{Gini} = 0.50$) while an ML challenger hits $\text{AUC} = 0.80$ ($\text{Gini} = 0.60$). That $+0.10$ Gini lift isn't automatically a green light—management has to weigh extra profit against compute cost, opacity, and heavier regulatory validation.
-
-## Choosing Wisely: Trade-Offs, Explainability & Governance
-
-| Model Family | Pattern Complexity | Data Needs | Interpretability | Compute Cost | Typical Banking Role |
+| Model Family | Pattern Shape | Data Needed | Explainability | Compute Cost | Typical Role |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Logistic Regression** | Linear in log-odds | Moderate, clean | **High** | **Low** | Production baseline, Basel IRB, audited underwriting |
-| **Bayesian PD** | Belief updating | **Low / Sparse** | **High** | Low–Moderate | Cold starts, LDPs, stress testing |
-| **SVM (RBF)** | Smooth curved kernels | Moderate–High | **Low** | **High** | High-dimensional benchmarks & challengers |
-| **Random Forest** | Step partitions & interactions | Moderate–Large | **Mod–Low** (+SHAP) | Mod–High | Practical ML compromise with explainability |
-| **Neural Networks** | Deep non-linear | **Very High** | **Very Low** | **Very High** | Massive/alternative data (e.g., fintech) |
+| **Bayesian $PD$** | Belief updating | **Low / Sparse** | **High** | Low–Mod | Cold-start products, LDPs, stress testing |
+| **SVM (RBF)** | Smooth curves | Mod–High | **Low** | **High** | High-dimensional benchmarks / challengers |
+| **Random Forest** | Step rectangles | Mod–Large, noisy | **Mod–Low** (+SHAP) | Mod–High | Top ML compromise under regulation |
+| **Neural Network** | Deep fluid curves | **Very High** | **Very Low** | **Very High** | Fintech alternative data / financial inclusion |
 
-Across *every* model, **data quality beats raw volume**—corrupted balances or boom-only histories break fancy networks and simple lines alike.
+*(Remember: **data quality** limits performance just as hard as data volume!)*
 
-Why can't banks just deploy the highest-AUC black box? Suppose an algorithm denies an emergency corporate **credit line**—both the CFO and the regulator demand concrete reasons. Under **Basel III** and **GDPR** (**adverse-action transparency**), lenders must explain denials and avoid **algorithmic bias** (indirectly excluding protected groups via proxies). Teams crack open black boxes using post-hoc overlays: **variable importance** (global), **SHAP** (exact game-theoretic attribution per applicant), and **LIME** (local linear surrogate). Context picks the winner: a **large European bank** pairs a **Random Forest with SHAP** to stay compliant, while an **emerging-market fintech** scoring **unbanked borrowers** on mobile logs may run a **deep neural network** to boost **financial inclusion**.
-
-To pick a model in practice, follow the **three-step framework**: (1) test if log-odds is genuinely non-linear (if not, keep Logistic Regression); (2) check data volume/quality (sparse $\to$ Bayesian; moderate/noisy non-linear $\to$ Random Forest); (3) apply regulatory limits (strict mandates rule out unassisted black boxes). Align with business purpose too: **pricing** prizes granular discrimination, **IFRS 9 provisioning** prizes cycle-to-cycle stability, and **Basel IRB** prizes conservative auditability. Many banks avoid an all-or-nothing choice using **champion–challenger** shadow runs, **ensemble blending**, or **hybrid architectures** (using ML to discover interactions fed into a transparent logistic scorecard).
-
-Finally, remember **concept drift**: macro shocks change what ratios mean (a $30\%$ DTI feels safe at low interest rates and lethal after rate hikes). Frameworks like **SR 11-7** require three standing guardrails: **independent validation** (separate from developers), **ongoing out-of-sample monitoring**, and **predefined retraining triggers**.
+- **Why Explainability & Fairness Are Non-Negotiable:** Under **Basel III** and **GDPR**, denying a borrower (e.g., an emergency corporate credit line requested by a **CFO**) requires clear **adverse-action reasons**, and models must never exploit proxies for **protected attributes** (race, gender, religion, region). Teams pair ML with **variable importance**, **SHAP** (exact per-applicant additive feature credits), or **LIME** (local linear approximations). Thus a **regulated European bank** chooses **Random Forest + SHAP**, whereas an **emerging-market fintech** scoring **unbanked** citizens via mobile data may use a **Deep Neural Network** for **financial inclusion**.
+- **3-Step Selection & Purpose Alignment:** `(1) Is it truly non-linear?` (No $\to$ Logistic) $\to$ `(2) Sparse data?` (Yes $\to$ Bayesian; else RF over NN on noisy data) $\to$ `(3) Strict regulation?` (Logistic or RF + SHAP). Within one bank: **Pricing** wants granular accuracy; **IFRS 9 provisioning** wants quarterly stability; **Basel IRB capital** wants conservative transparency! Banks blend worlds via **champion–challenger** shadow testing, **ensemble blending**, or **hybrid pipelines** (ML discovers interactions $\to$ fed into an auditable logistic scorecard).
+- **Concept Drift & SR 11-7 Governance:** When inflation or rate hikes make a previously safe $30\%$ DTI turn distressed (**concept drift**), formal frameworks like **SR 11-7** require **(1) independent validation**, **(2) continuous tracking/benchmarking**, and **(3) preset retraining triggers**.
 
 ---
 
-# 6.4 Applied Lab: Calibration & Five-Model Comparison
+# 6.4 Applied Labs: Decile Calibration & Five-Model Benchmark
 
-## Live Class Workflow: Diagnosing Logistic Regression in the Wild
+## Live Class Workflow (8,000 Retail Applicants, 17% Default Rate, 8 Features)
 
-The walkthrough starts with **$8,000$ retail applicants** (synthetic $17\%$ default rate, std $0.37$) across **eight origination features** (`age`, `monthly_income`, `existing_loans`, `credit_utilization`, `delinquencies_24m`, `employment_years`, `loan_amount`, `dti_ratio`) and exposes three habits every credit analyst needs:
+1. **Check Spread First (`describe()`):** Tightly clustered variables like `existing_loans` (mostly 1–2) separate poorly compared with widely spread features like `dti_ratio` and `employment_years`.
+2. **Audit Coefficient Signs:** Expected positives (`credit_utilization`, `delinquencies_24m`, `existing_loans`) and negatives (`employment_years`, `age`, `monthly_income`) appear—**except `dti_ratio` flips negative** due to **multicollinearity** with `loan_amount`, `monthly_income`, and `credit_utilization`! Unexplained sign flips fail SR 11-7 soundness and ruin rejection notices. Out-of-sample AUROC hovers near $0.69$ ($\text{Gini} \approx 0.38 < 0.50$), proving basic origination fields need bureau data.
+3. **Decile Calibration Plot:** Sort borrowers from safest (**Decile 1**) to riskiest (**Decile 10**) and overlay **average predicted $PD$** (smooth sigmoid curve) against **realized default rate** (jagged step-like curve). This catches **localized miscalibration** invisible to global AUC—e.g., over-predicting Deciles 1–4 means overpricing prime customers!
 
-1. **Check Dispersion First:** Running `describe()` spots low-variance predictors immediately—`existing_loans` clusters tightly around $1\text{–}2$, offering weaker standalone separation than widely spread `dti_ratio` or `employment_years`.
-2. **Audit Coefficient Signs Against Common Sense:** Most signs behave (`credit_utilization`, `delinquencies_24m`, `existing_loans` positive; `employment_years`, `age`, `monthly_income` negative), yet **`dti_ratio` flips negative** due to **multicollinearity** with `loan_amount`, `monthly_income`, and `credit_utilization` (while `loan_amount` hovers near zero). Unexplained sign reversals fail SR 11-7 soundness and ruin adverse-action explanations. Even tweaking variables leaves holdout AUROC stuck around **$0.69$** ($\text{Gini} \approx 0.38 < 0.50$)—proof that basic origination features hit an information ceiling.
-3. **Run Decile Calibration Plots:** Sort borrowers from lowest to highest predicted $PD$ into **10 equal deciles** and plot average predicted $PD$ (smooth sigmoid curve) against realized default rate (jagged empirical steps). This catches **localized miscalibration** that global AUC and portfolio averages hide—like systematically over-predicting prime Deciles $1\text{–}4$ and scaring away your best customers.
+## Five-Model Comparison Lab (`pd_model_bureau_extended.csv`: 9,000 Rows, 12 Features)
 
-## Five-Model Lab: Adding Credit Bureau Power
+Augmenting the 8 baseline fields with **4 credit bureau features**—`bureau_enquiries_6m` (credit hunger), `max_dpd_12m` (worst recent lateness), `credit_vintage_years` (age of oldest credit line), and `num_active_trade_lines` (open credit facilities)—and using a **stratified $70/30$ split** with train-only `StandardScaler` (zero data leakage!), the lab benchmarks five models:
+1. **Logistic Regression (`C=10.0`):** Weakly regularized frequentist baseline.
+2. **Bayesian-Style Logistic (`C=0.05`):** $200\times$ stronger L2 penalty—mathematically equivalent to a **Bayesian MAP** model with a tight zero-centered **Gaussian prior**! Shrinks noisy weights conservatively with virtually identical (or better) AUC.
+3. **SVM (`RBF`, `probability=True`):** Slowest by far (adds internal cross-validation calibration atop quadratic kernel math) $\to$ best kept for offline benchmarking, not live high-volume scoring!
+4. **Random Forest (`300` trees, `max_depth=6`):** Depth-capped to capture interactions without overfitting.
+5. **Neural Network / MLP (`(32, 16)`):** Two-layer network with light L2 weight decay.
 
-To break past $\text{Gini} \approx 0.38$, the lab (`pd_model_bureau_extended.csv`, **$9,000$ applicants**) adds **four credit bureau features**—**`bureau_enquiries_6m`** (recent hunger for credit), **`max_dpd_12m`** (worst days past due), **`credit_vintage_years`** (age of oldest line), and **`num_active_trade_lines`** (open facilities)—making $12$ predictors total.
-
-To stop **data leakage** (which falsely inflates AUC and causes under-provisioning), every model shares one disciplined pipeline: a **stratified 70/30 train–test split** preserving identical default rates, plus **`StandardScaler` fit strictly on `X_train`** before transforming `X_test`.
-
-| Model | Key Setup | Role in the Lab |
-| :--- | :--- | :--- |
-| **1. Logistic Regression** | `C=10.0` | Weakly regularized frequentist baseline |
-| **2. Bayesian-Style Logistic** | `C=0.05` | MAP proxy: $200\times$ stronger L2 penalty acts like a zero-centered Gaussian prior |
-| **3. SVM (RBF)** | `probability=True`, `gamma="scale"` | Non-linear max-margin classifier with internal probability calibration |
-| **4. Random Forest** | `300` trees, `max_depth=6` | Depth-capped ensemble capturing interactions without overfitting |
-| **5. Neural Network (MLP)** | Hidden layers `(32, 16)` | Compact two-layer MLP with light L2 weight decay |
-
-Beyond the **AUC/Gini leaderboard**, the lab overlays **ROC curves** (pay close attention to the **low-FPR regime**, crucial for selective prime lending) and **predicted-score density histograms** comparing actual non-defaulters vs. defaulters.
-
-> [!summary] Three Lab Takeaways to Quote in Your Exam
-> 1. **Histogram Overlap Mirrors AUC:** Less overlap between non-default and default score densities maps directly to higher AUC/Gini.
-> 2. **SVM Runtime Reality:** Setting `probability=True` forces internal cross-validation calibration atop quadratic kernel math—far too slow to justify production unless it delivers a major AUC win.
-> 3. **L2 Regularization = Conservative Bayesian Prior:** Shrinking `C` from `10.0` to `0.05` tames noisy weights via a Gaussian prior and delivers virtually identical (or slightly stronger) out-of-sample AUC.
-
-*(Next up in Week 7: modeling the other two legs of $EL$—$EAD$ via CCFs/LEFs, and $LGD$ across seniority, collateral, and downturn stress.)*
+*Evaluation trio:* **(1) AUC/Gini leaderboard**, **(2) overlayed ROC curves** (checking the low-FPR zone crucial for selective prime lending), and **(3) score density histograms** for non-defaulters vs. defaulters—where **smaller histogram overlap directly mirrors higher AUC and Gini**!
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# Quick Exam Cheat Sheet
 
-## Key Terms & Plain-English Meanings
+## Plain-English Word List
 
-| Term | Plain-English Meaning |
+| Term | Simple Meaning |
 | :--- | :--- |
-| **$PD$ (Ex-Ante) vs. Realized Rate** | Forecast chance of default (usually 12-month) vs. actual historical fraction that defaulted. |
-| **$EL = PD \times EAD \times LGD$** | Expected average loss; $EAD$ = owed at default, $LGD = 1 - R$ = unrecovered fraction. |
-| **PIT vs. TTC $PD$** | PIT moves with current macro (pricing, IFRS 9); TTC smooths cycles (Basel capital, avoids procyclicality). |
-| **LTV Cap / Equity Cushion** | Mortgage rule ($80\%\text{–}90\%$ cap) giving a $10\%\text{–}20\%$ buffer that stabilizes $LGD$. |
-| **SMA / Early Warning Signals** | Pre-default flags ($1\text{–}90$ DPD in India, cheque bounces, falling turnover) triggering repricing/limit cuts. |
-| **Adverse Selection** | Pooled pricing drives low-risk borrowers away and attracts high-risk ones. |
-| **Initial Cohort & Inheritance** | Frozen Day-1 pool used to compute $PD_{\text{bucket}}$; new applicants inherit that bucket's $PD$. |
-| **LDPs & Cold-Start Dilemma** | Portfolios with near-zero defaults (sovereigns) or zero history (new products) where MLE fails. |
-| **Logit / MLE / MAP** | Log-odds linear score; MLE fits frequencies ($\ge 50$ defaults ideal); L2 penalty = Bayesian Gaussian MAP prior. |
-| **Base-Rate Neglect** | Confusing $P(\text{Late} \mid \text{Default})$ with $P(\text{Default} \mid \text{Late})$ by ignoring low prior default rates. |
-| **Discrimination vs. Calibration** | Ranking order (AUC/Gini) vs. actual probability level accuracy (decile plots). |
-| **SHAP / LIME** | Post-hoc explainability overlays turning ML decisions into defensible reason codes. |
-| **Concept Drift & SR 11-7** | Shifting feature-to-default links from macro shocks; Fed governance requiring independent validation & retraining triggers. |
-| **Data Leakage & Credit Vintage** | Leaking test statistics into training/scaling (inflates AUC); age/seasoning of a borrower's oldest credit line. |
+| **Default / $PD$** | Missing payments (usually $90+$ DPD) / estimated chance of default over 1 year. |
+| **Expected Loss ($EL$)** | Average statistical loss: $EL = PD \times EAD \times LGD$ (where $LGD = 1 - R$). |
+| **PIT vs. TTC $PD$** | Today's macro-sensitive $PD$ (pricing/IFRS 9) vs. cycle-averaged $PD$ (Basel capital to avoid **procyclicality**). |
+| **Adverse Selection** | Pooled pricing drives away safe **prime** borrowers and attracts risky **subprime** ones. |
+| **Risk Bucketing / Homogeneity** | Grouping borrowers with truly similar risk (8–12 buckets) so new loans safely inherit $PD_{\text{bucket}}$. |
+| **LDP / Cold-Start Dilemma** | Low-Default Portfolios (sovereigns) or brand-new loans with too few defaults ($< 50$) for frequentist MLE. |
+| **Logit / Sigmoid** | Natural log of default odds $\ln(p/(1-p))$, squeezed into $(0, 1)$ by $1/(1+e^{-\text{logit}})$. |
+| **Bayesian Updating** | Blending a **Prior** with new **Likelihood** evidence to get a **Posterior** (which becomes tomorrow's prior). |
+| **Discrimination vs. Calibration** | Ranking defaulters higher (**ROC-AUC**, $\text{Gini} = 2\text{AUC}-1$) vs. predicting accurate exact $PD\%$ (decile plots). |
+| **SHAP / LIME** | Post-hoc explainability overlays explaining individual ML credit decisions for Basel III / GDPR compliance. |
+| **Concept Drift / SR 11-7** | Economic shifts changing how borrower traits predict default / US supervisory rulebook for independent validation. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **"Compare PIT and TTC $PD$ and explain why regulators prefer TTC."** Define both, link PIT to pricing/IFRS 9 and TTC to Basel IRB, and trace the **procyclicality** feedback loop (recession $\to$ capital spike $\to$ lending crunch $\to$ more defaults).
-2. **"Why do banks segment and bucket borrowers—and when do buckets break down?"** Start with **adverse selection** (prime vs. subprime pooled average), define **initial cohort**, **inheritance**, and **within-bucket homogeneity** (cite the 2D corporate industry $\times$ leverage matrix), mention the $8\text{–}12$ bucket bias–variance sweet spot, and end with the dimensionality ceiling ($5^4 = 625$ cells) motivating logistic regression.
-3. **"Contrast Logistic Regression, Bayesian PD, and Machine Learning models for PD."** Explain why OLS/Altman Z-Score don't yield probabilities; contrast frequentist data needs ($\ge 50$ defaults) vs. Bayesian sequential updating (cold starts/LDPs, prior governance); summarize SVM/RF/MLP strengths, double-sided P&L penalty from underfitting, and the **3-step selection framework** (non-linearity $\to$ data $\to$ regulation).
-4. **"How do you validate and govern a PD model?"** Separate **discrimination** (holdout ROC, AUC, $\text{Gini} = 2\text{AUC}-1$, $\approx 0.50$ benchmark) from **calibration** (decile plots catching prime over-prediction), mention coefficient-sign audits (multicollinearity flip on `dti_ratio`), leakage-free preprocessing (stratified split + train-only scaling), **Basel III/GDPR** + **SHAP/LIME**, and **SR 11-7** against **concept drift**.
-5. **"Explain how market-implied, structural, and rating-based corporate $PD$s differ."** Use the **Kaveri Steels** contrast: historical ratings (global Moody's $0.17\%$ vs. domestic CRISIL $3.30\%$), reduced-form hazard rate from yield spread ($\lambda = s/(1-R) \to 4.88\%$ 1-yr), and Merton option model ($6.66\%$), noting why market spreads sit higher (downturn risk & illiquidity premia).
-
-## Common Traps to Avoid
-
-- **High AUC $\neq$ Good Calibration:** Halving every predicted $PD$ keeps AUC and Gini completely unchanged while cutting IFRS 9 provisions in half. Always check **decile calibration plots** alongside AUC/Gini.
-- **Overloaded Terms:** Don't mix up banking **margin** (spread/collateral) vs. SVM **margin** (hyperplane corridor); corporate **leverage** (debt/assets) vs. regression leverage; yield **spread** vs. statistical dispersion; or credit-scoring **Gini** vs. income inequality.
-- **Confusing Base Rates in Bayes:** Never treat $P(\text{Late} \mid \text{Default}) = 70\%$ as the default chance of a late payer—a $5\%$ prior keeps $P(\text{Default} \mid \text{Late})$ at $26.9\%$.
-- **Fitting Scalers Before Splitting:** Scaling on the full dataset leaks test distribution stats into training and produces misleadingly optimistic holdout AUC.
+1. **"Explain Expected Loss, why $PD$ is its most sensitive parameter, and compare PIT vs. TTC $PD$."** — State $EL = PD \times EAD \times LGD$ ($LGD = 1-R$). Give the USD 1M mortgage example ($PD: 2\% \to 3\%$ jumps $EL$ by $+50\%$ from USD 9k to 13.5k) and note how $PD$ drives pricing, IFRS 9 provisions (expected loss), and Basel IRB capital (unexpected loss). Contrast PIT (cyclical, pricing/IFRS 9) vs. TTC (stable, Basel capital) and trace the **procyclicality** credit-crunch loop.
+2. **"Why do banks use risk bucketing, and when must they move to Logistic Regression?"** — Explain **adverse selection** from pooled pricing (prime 1% + subprime 25% priced at 5%), define frozen cohort $PD_{\text{bucket}}$, **inheritance mechanism**, and **within-bucket homogeneity** (cite splitting the 8% junior-corporate bucket into 12% Tech and 5% Manufacturing). Note the 8–12 bucket bias–variance sweet spot and the dimensionality cliff ($5^4 = 625$ cells) that motivates smooth Logistic Regression (bounding $(0,1)$ unlike OLS and outputting direct $PD$ unlike Altman Z-Score).
+3. **"When and why should a bank choose Bayesian $PD$ over frequentist Logistic Regression?"** — Cite **cold-start** launches (fintech/microlending) and **Low-Default Portfolios** (sovereigns) where frequentist MLE breaks down below ~50 defaults (giving naive 0%). Write Bayes' Theorem + Law of Total Probability, cite the **late-payment example** ($5\%$ prior $\to 26.9\%$ posterior, avoiding $70\%$ base-rate neglect) and 3-year microlending sequence ($3.0\% \to 2.5\% \to 2.8\% \to 3.2\%$), plus the 4 prior-governance rules.
+4. **"Compare Logistic Regression, Random Forests, SVMs, and Neural Networks for $PD$ modelling under banking regulations."** — Explain non-linear interactions + the asymmetric double-sided penalty (losing small margin vs. losing 45% LGD principal). Contrast all four on accuracy, data volume, compute/latency (flagging slow `probability=True` SVMs), and transparency. Explain **Basel III / GDPR** adverse-action and anti-bias mandates, post-hoc **SHAP/LIME**, and the **European bank (RF + SHAP)** vs. **emerging-market fintech (Deep NN)** contrast + champion–challenger/hybrid setups.
+5. **"Why isn't high ROC-AUC/Gini enough to approve a $PD$ model? Walk through practical validation diagnostics."** — Separate **discrimination** ($\text{Gini} = 2\text{AUC}-1$, benchmark $0.50$) from **calibration** (halving every $PD$ leaves AUC unchanged while halving reserves!). Detail the lab's three checks: **(1) feature dispersion (`describe()`)**, **(2) auditing coefficient signs** (catching `dti_ratio` multicollinearity sign flips), and **(3) decile calibration plots** (spotting localized over-prediction in Deciles 1–4) + score histograms and SR 11-7 drift triggers.

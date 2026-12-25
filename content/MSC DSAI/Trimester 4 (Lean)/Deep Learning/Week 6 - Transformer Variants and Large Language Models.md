@@ -1,239 +1,196 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Modern NLP splits the classic 2017 Transformer into specialists—bidirectional encoders for reading, causal decoder-only LLMs for generating, and hybrids for translating—then makes them fast, fluent, and practical through hardware-aware attention, subword tokenization, smart decoding, transfer learning, and RAG.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Deep Learning/Week 6 - Transformer Variants and Large Language Models.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** How did the original Transformer split into **BERT**, **GPT/LLMs**, and **T5**—and how do real AI teams make them fast on GPUs, break text into tokens, pick output words, and deploy them cheaply in business?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Deep Learning/Week 6 - Transformer Variants and Large Language Models.md>)
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: One Engine, Three Specialized Shapes
 
-Imagine you just built the classic 2017 Transformer—two towering stacks (an encoder to read input text, a decoder to write output text) that finally freed NLP from slow, word-by-word Recurrent Neural Networks. That invention worked brilliantly for translation, so naturally engineers asked the next obvious question: *do we always need both halves?* If you only want to classify sentiment, carrying a generation stack around is dead weight. If you want a chatbot that writes code and essays from scratch, you don't need a separate reading stack either.
+Week 5 built the classic two-part Translator (an **Encoder** to read, plus a **Decoder** to write). Very quickly, AI engineers realized you don't always need *both* halves! Reading comprehension wants to see the whole sentence at once, while chatbots need to write one word at a time.
 
-So Week 6 tells one clean, connected story of specialization and scale. First, we split the Transformer into three design families and look closely at **BERT** (the superstar reader) and **decoder-only LLMs** (the superstar writers driven by next-token prediction and scaling laws). Once models grow huge, two painful walls hit us immediately: GPUs choke moving giant attention matrices in memory, and naive word splitting explodes sequence length—giving us **FlashAttention**, sparse/latent/MoE tricks, and **subword tokenization**. From there, we ask how an LLM turns raw probability lists into natural prose (**decoding strategies**), how real organizations avoid spending millions retraining from scratch (**transfer learning, fine-tuning, and RAG**), and finally what Phase 2 fine-tuning looks like in code using a compact **DistilBERT** sentiment lab.
-
----
-
-# 6.1 Splitting the Classic Transformer: Variants & BERT
-
-Before Transformers (*Attention Is All You Need*, 2017), RNNs, LSTMs, and GRUs marched through text one **token** at a time. Because step $h_t$ waited on $h_{t-1}$, GPUs couldn't parallelize training and long-range gradients faded. The Transformer replaced recurrence with three ingredients paired with a **position-wise feed-forward network (FFN)** (a small two-layer MLP applied independently to every token):
-
-- **Self-Attention:** Lets every token look at every other token in parallel.
-- **Cross-Attention:** Lets the decoder consult the encoder's finished summary of the source text.
-- **Positional Encoding:** Stamps word order into token **embeddings**, since pure attention treats text like an unordered set.
-
-Recombining those exact same self-attention and FFN Lego bricks gives three specialized architectures, each matching a different direction of information flow.
-
-## The Three Transformer Design Families
-
-Think of reading comprehension versus writing a story. Reading works best when you can peek forward and backward across the whole sentence. Writing works best when you stay strictly left-to-right so you don't cheat off future words that don't exist yet.
-
-| Variant | Attention Flow | Can Generate Freely? | Best-Fit Tasks | Flagship Models |
-| :--- | :--- | :--- | :--- | :--- |
-| **Encoder-Only** | Unmasked bidirectional self-attention | No (comprehension) | Classification, sentiment, NER, dense embeddings, semantic search | BERT, DistilBERT |
-| **Decoder-Only** | Causally masked (left-to-right) self-attention | Yes (next-token loop) | Chat, open-ended writing, code synthesis, general LLMs | GPT family, Llama, Claude |
-| **Encoder-Decoder** | Bidirectional encoder + causal decoder + cross-attention | Yes (conditioned on source) | Translation, abstractive summarization, reference-based QA | T5, BART |
-
-In practice, pick a variant using three rules: **match attention flow to the task**, remember they **share the same building blocks** (so engineering patterns carry over), and **respect latency and memory**—throwing a massive decoder-only LLM at narrow sentiment tagging or short translation wastes compute when a compact encoder or hybrid will do.
-
-## BERT: Teaching a Reader to Think Both Ways
-
-Why does bidirectional context matter so much? Take the classic polysemous word `"bank"` in *"I walked down to the bank to..."* A strictly left-to-right model stuck at `"bank"` hasn't seen `"river"` or `"deposit"` yet, so it has to guess blind. **BERT** (Devlin et al., 2019) passes the whole sentence through unmasked self-attention simultaneously, so `"bank"` pulls clues from both sides and locks onto the right meaning immediately.
-
-That creates a clever training puzzle. If you let a bidirectional encoder predict the next word normally, multi-layer attention leaks the answer straight from position $i + 1$ into position $i$—it just copies instead of learning language! BERT solves this with two self-supervised pre-training games:
-
-- **Masked Language Modeling (MLM):** Before the text enters BERT, hide $15\%$ of tokens (usually swapped with a `[MASK]` placeholder) and ask the encoder to fill in the blanks using the remaining $85\%$ unmasked context. Given `"The [MASK] barked loudly at the mailman"`, BERT reads both sides to predict `"dog"`—absorbing syntax, word pairings (collocations like *"heavy rain"*), and meaning without peeking.
-- **Next Sentence Prediction (NSP):** MLM alone focuses on words, not document flow needed for QA or textual inference. So BERT also receives sentence pairs $(A, B)$—$50\%$ genuinely consecutive (`IsNext`) and $50\%$ random (`NotNext`)—and predicts whether $B$ actually follows $A$.
-
-Together, they power BERT's **two-phase workflow**: spend big compute once to **pre-train** the encoder on unlabeled corpora (**BooksCorpus** and **English Wikipedia**, over $3.3\text{ billion}$ words), then cheaply **fine-tune** it on small labeled datasets by snapping on a lightweight task-specific output head.
-
-> [!warning] Don't Mix Up "Masking"!
-> BERT's `[MASK]` **hides $15\%$ of input words** before the encoder runs so it can practice fill-in-the-blank learning. A decoder's **causal attention mask** keeps all input words intact and instead blocks attention scores to future positions inside self-attention. (We'll meet a *third* mask—padding `attention_mask`—in Section 6.6!)
+Week 6 follows the entire modern LLM lifecycle: splitting the Transformer into **3 design families & BERT** (`6.1`) $\to$ scaling **Decoder-only LLMs** with scaling laws & alignment (`6.2`) $\to$ beating **GPU memory & vocabulary bottlenecks** (`6.3`) $\to$ choosing **decoding rules** to turn probabilities into text (`6.4`) $\to$ **Transfer Learning vs. Fine-Tuning vs. RAG** (`6.5`) $\to$ fine-tuning **DistilBERT** in PyTorch (`6.6`).
 
 ---
 
-# 6.2 Decoder-Only Models & Large Language Models
+# 6.1 Three Transformer Variants and BERT
 
-Once you want open-ended generation instead of pure comprehension, the story shifts sharply. As models grew from millions to billions of parameters, juggling two separate stacks glued by cross-attention added engineering friction without better scaling returns. Frontier LLMs—**GPT**, **Llama**, and **Claude**—consolidated on one uniform column of identical decoder blocks for three reasons: **architectural simplicity** (easier to shard across GPUs), **unified compute focus** (every parameter chases one objective), and **smooth, predictable scalability**.
+All three Transformer families reuse the exact same building blocks—**self-attention** and **FFNs** (position-wise feed-forward networks)—wired for different directions of information flow:
 
-## The Autoregressive Loop & Causal Masking
+| Variant | How Attention Looks | Generates Text? | Best For | Famous Models |
+| :--- | :--- | :---: | :--- | :--- |
+| **Encoder-Only** | **Unmasked bidirectional** (sees left & right at once) | No (understanding only) | Sentiment/classification, **NER** (tagging names/places like `"Marie Curie"` / `"Paris"`), dense embeddings & semantic search | **BERT**, **DistilBERT** |
+| **Decoder-Only** | **Causally masked** (sees only left/past tokens $j \le t$) | Yes (next-token loop) | Chat, essays, open-ended writing, code generation | **GPT**, **Llama**, **Claude** |
+| **Encoder–Decoder** | Bidirectional encoder + causal decoder + **cross-attention** | Yes (tied to source) | Translation, **abstractive summarization** (writing fresh summaries, not copy-pasting), reference Q&A | **T5**, **BART** |
 
-A decoder-only LLM reframes *every* task—translation, QA, coding—as text completion starting from a prompt. At inference time, it runs a simple repeating cycle until emitting an **end-of-sequence (EOS) token** or hitting a length cap:
+**Rule of thumb for picking a variant:** Match the attention flow to the task, and **don't waste a giant LLM** on simple classification when a tiny encoder runs faster and cheaper!
 
-```mermaid
-flowchart LR
-    A["Input Prompt + Tokens"] --> B["N Causal Decoder Blocks"]
-    B --> C["Project to Logits & Softmax"]
-    C --> D["Sample Next Token"]
-    D -->|Append until EOS| A
-```
+## BERT and Deep Bidirectional Reading
 
-Notice the asymmetry between inference and training. Inference generates **one token at a time** because the future hasn't been written yet. Training already has the whole sentence of length $T$, so GPUs want to process every position in parallel. To stop position $i$ from cheating by reading token $j > i$, the **causal mask** $M$ adds $0$ for allowed positions ($j \le i$) and $-\infty$ for future positions ($j > i$) right before softmax. Because $\exp(-\infty) = 0$, every future token gets an exact attention weight of zero—keeping parallel training strictly left-to-right.
+Strictly left-to-right models get stuck on **polysemous words** (words with multiple meanings, like `"bank"`). In *"I walked down to the bank to..."*, a left-to-right reader has not seen `"river"` or `"deposit"` yet, so it has to guess blind. **BERT** (Bidirectional Encoder Representations from Transformers) reads the entire sentence in both directions at once, immediately linking `"bank"` to `"river"` or `"deposit"`.
 
-Inside a GPT-style model, raw text follows a crisp 5-step path: tokenize into IDs → sum token embeddings with positional encodings → pass through $N$ identical causal decoder blocks → project the last hidden state to vocabulary **logits** (unbounded raw scores) → apply softmax and sample the next token. *(Watch the notation shift: here $N$ is layer count; in scaling laws below, $N$ is total trainable parameters.)*
+**Wait—why couldn't BERT just train on "predict the next word"?** Because in a multi-layer bidirectional network, word $i$ would secretly peek at word $i+1$ (**information leakage**) and cheat! BERT solved this with two **self-supervised** (no human labels needed!) pre-training games:
 
-## Next-Token Prediction, Scaling Laws & Chinchilla
+1. **Masked Language Modeling (MLM):** Randomly hide **$15\%$** of input tokens (mostly replacing them with `[MASK]`) and make BERT guess the missing words from the remaining $85\%$ context (e.g., `"The [MASK] barked loudly at the mailman"` $\to$ `"dog"`). This teaches grammar, **collocations** (natural pairings like *"heavy rain"*), and meaning without leaking answers.
+2. **Next Sentence Prediction (NSP):** Feed sentence pairs $(A, B)$ — $50\%$ real consecutive pairs (`IsNext`) and $50\%$ random mismatches (`NotNext`) — so BERT learns document flow for Q&A and **textual inference** (checking if sentence B agrees with or contradicts A).
 
-If you ask a base model like **Llama 3** to finish `"the cat sat on the"`, it projects its final hidden state across the entire vocabulary so `"mat"` rises above `"rug"` or `"roof"`, while nonsense sinks near zero. Doing that across trillions of tokens of books, web text, and code forces the network to absorb grammar, facts, and multi-step reasoning purely to drive down cross-entropy loss.
+**BERT's 2-Phase Workflow:** **(1) Pre-train once** at huge cost on BooksCorpus + English Wikipedia ($3.3\text{ billion}$ words) $\to$ **(2) Fine-tune cheaply** by snapping on a tiny task head (like a 2-class sentiment classifier) and training briefly on labeled data.
 
-Because frontier runs cost fortunes, labs rely on empirical **Neural Scaling Laws**: as parameters $N$, training tokens $D$, or compute $C$ grow, test loss falls smoothly as a **power law** (a straight downward line on a log-log plot). Under the standard Transformer training compute approximation:
+---
+
+# 6.2 Decoder-Only Models and Large Language Models (LLMs)
+
+Why did frontier LLMs (**GPT, Llama, Claude**) drop the Encoder and Cross-Attention completely?
+1. **Simpler architecture** (one uniform stack of identical decoder blocks, easy to split across GPU clusters).
+2. **100% compute focus** (every single parameter trains on next-token prediction).
+3. **Predictable scaling** across billions of parameters and trillions of tokens.
+
+## Autoregressive Loop & Causal Mask Math
+
+Decoder-only LLMs turn *every* task (Q&A, translation, coding) into text completion from a **prompt** via a **4-step autoregressive loop**: `(1) Feed current tokens` $\to$ `(2) Forward pass through N decoder blocks` $\to$ `(3) Project last hidden state to vocabulary logits (raw scores) + Softmax` $\to$ `(4) Pick next token, append it, repeat until <EOS>`.
+*(Example: Given `"the cat sat on the"`, probabilities peak on `"mat"` over `"rug"`/`"roof"` and near zero on nonsense words.)*
+
+At **training time**, we process all $T$ words in parallel on GPUs by adding a **causal mask** $M$ to raw attention scores $S$ *before* Softmax:
 
 $$
-C \approx 6ND
+M_{i,j} = \begin{cases} 0, & j \le i \\ -\infty, & j > i \end{cases} \qquad \Longrightarrow \qquad A_{i,j} = \text{softmax}(S + M)_{i,j}
 $$
 
-In plain English, this just estimates total training compute in FLOPs by multiplying parameter count ($N$) by training tokens ($D$) times $6$—roughly $2$ FLOPs per parameter per token on the forward pass plus $4$ on the backward pass. DeepMind's **Chinchilla** study showed the big catch: cranking up $N$ without enough tokens leaves giant models *undertrained*. For a fixed compute budget $C$, **compute-optimal** training scales data $D$ directly in proportion to model size $N$—smaller, well-fed models beat oversized, data-starved ones and cost less to serve too.
+Because $e^{-\infty} = 0$, future words ($j > i$) get exact weight $0$ (`"The"` sees only `"The"`; `"cat"` sees `"The", "cat"`; `"sat"` sees all three).
 
-## Emergent Abilities & Going Beyond Raw Scale
+## Scaling Laws, Chinchilla & Emergent Abilities
 
-While cross-entropy loss drops smoothly, some downstream benchmarks jump abruptly once scale crosses a threshold—called **emergent abilities**. Classic examples include multi-step arithmetic/calculus and **In-Context Learning (ICL)**, where a model picks up a brand-new task purely from prompt examples (`"apple -> pomme"`, `"house -> maison"`, `"book ->"` produces `"livre"`) with zero weight updates.
-
-> [!warning] The Emergence Debate
-> Are emergent abilities real phase shifts, or artifacts of harsh **all-or-nothing metrics**? Under strict exact-match accuracy, getting $4$ of $5$ digits right still scores $0$—hiding smooth underlying progress until the final digit clicks. Continuous or partial-credit metrics often reveal gradual improvement instead.
-
-Modern LLM labs also know raw parameter count isn't the whole story. They push along three extra axes: **data quality over raw quantity** (curated signal beats noisy web scrapes), **post-training alignment** (a raw base model just imitates internet text, so **Supervised Fine-Tuning (SFT)** on prompt–response pairs plus **RLHF** using human preference rankings turns it into a helpful assistant), and **inference efficiency** (optimizing serving cost and **latency**—wall-clock time from prompt to output).
+1. **Neural Scaling Laws:** As parameters ($N$), training tokens ($D$), or compute ($C$) increase, test loss $L$ drops smoothly as a **power law** (a straight downward line on a log-log chart), letting labs forecast huge training runs from small pilots.
+2. **Compute Budget & Chinchilla Principle:** Training cost in **FLOPs** (floating-point math operations) is roughly:
+   $$
+   C \approx 6 N D
+   $$
+   *(Roughly $2$ FLOPs forward + $4$ FLOPs backward per parameter per token!)* DeepMind's **Chinchilla** study proved that making models huge without enough data wastes compute—for **compute-optimal** training, **scale data tokens $D$ in direct proportion to model size $N$**! (A smaller, well-fed model beats an oversized, undertrained one *and* runs faster!)
+3. **Emergent Abilities:** Skills that look near-zero in small models and suddenly jump alive past a scale threshold—such as multi-step math/calculus and **In-Context Learning (ICL)** (learning a new task purely from prompt examples with *zero* weight updates: `"apple -> pomme", "house -> maison", "book ->"` $\to$ `"livre"`).
+   > [!warning] The Emergence Debate
+   > Some researchers argue "sudden jumps" are actually an **evaluation-metric illusion**: harsh all-or-nothing exact-match grading scores 4-of-5 right digits as `0`, hiding smooth gradual progress underneath!
+4. **Beyond Raw Size:** Modern LLMs also focus on **(a) clean curated data** over messy scrapes, **(b) Post-Training Alignment** (turning a raw internet-mimicking **base model** into a safe helper via **SFT** [Supervised Fine-Tuning on good Q&A examples] + **RLHF** [Reinforcement Learning from Human Feedback ranking answers]), and **(c) low inference cost & latency** (response wait time).
 
 ---
 
-# 6.3 Breaking the Bottlenecks: Efficiency & Tokenization
+# 6.3 Making Transformers Fast + Subword Tokenization
 
-Once you scale decoder-only LLMs to long contexts and massive traffic, two stubborn bottlenecks crash the party: **memory traffic inside self-attention** and **bloated token sequences**.
+## The GPU Bottleneck: Why Attention Is Slow
 
-## The $O(T^2)$ Wall & the 61% Rule
+Standard self-attention creates a $T \times T$ grid, so compute and memory grow quadratically: **$O(T^2)$**. Making a **context window** (max input length $T$) $10\times$ longer ($1{,}000 \to 10{,}000$) blows up the grid **$100\times$** ($10^6 \to 10^8$)!
 
-Standard self-attention builds a dense $T \times T$ matrix over sequence length $T$, so both compute and memory grow as $O(T^2)$. Multiply your context window by $10\times$ (from $1{,}000$ to $10{,}000$ tokens), and the matrix balloons by $100\times$ (from $10^6$ to $10^8$ entries). Worse, profiling reveals attention isn't limited by math speed (**compute-bound**)—it's starved by data movement (**memory-bandwidth / I/O-bound**). That's the **61% Rule**: dense matrix multiplications account for **$99\%$ of FLOPs**, yet shuffling tensors back and forth to slow GPU memory eats **$61\%$ of total runtime**.
+> [!note] The 61% Rule (Memory-Bound, Not Math-Bound!)
+> Profiling GPUs shows an eye-opening surprise:
+> - Matrix math accounts for **$99\%$** of raw calculations (FLOPs).
+> - Yet shuffling intermediate tensors back and forth between big, slow off-chip **HBM** (High Bandwidth Memory) and tiny, ultra-fast on-chip **SRAM** eats **$61\%$** of total wall-clock time!
 
-Modern GPUs have two memory tiers: huge, slower off-chip **High Bandwidth Memory (HBM)** and tiny, blazing-fast on-chip **SRAM**. Standard attention keeps bouncing the giant $T \times T$ matrix between SRAM and HBM. **FlashAttention** (2022) refuses to materialize it in HBM at all, using **tiling** (computing attention block-by-block inside fast SRAM) and **recomputation** (saving only tiny normalization scalars for backpropagation and recomputing tiles on the fly). That trades cheap spare arithmetic for huge HBM savings—delivering **exact** attention with $O(T)$ memory and real wall-clock speedups.
+Modern efficient Transformers use **hardware-software co-design** to slash memory traffic and quadratic blowup:
 
-FlashAttention keeps every token pair; four other **hardware–software co-design** tricks reshape the architecture itself:
-
-| Technique | Bottleneck Targeted | Core Idea | Exact or Structural? |
+| Technique | Bottleneck Fixed | Plain-English Mechanism | Exact or Approx? |
 | :--- | :--- | :--- | :--- |
-| **FlashAttention** | HBM I/O bandwidth ($61\%$ rule) | SRAM tiling + backward recomputation | Exact (I/O optimization) |
-| **Sparse Attention (DSA / NSA)** | $O(T^2)$ pair count | Top-$k$ dynamic tokens (**DSA**) or fixed hierarchical local windows (**NSA**) | Sparse approximation |
-| **Mixture of Experts (MoE)** | FFN compute vs. capacity | Learned **router** activates only top experts per token (conditional computation) | Structural FFN change |
-| **Latent KV Compression (MLA)** | Decode KV-cache memory | Projects cached $K, V$ into compact low-rank latent vectors per token | Low-rank KV compression |
-| **Hybrid Stacks** | Long-context scaling | Interleaves attention with linear-time $O(T)$ layers like **SSMs** | Mixed-layer backbone |
+| **FlashAttention** | Slow GPU HBM traffic ($61\%$ rule) | **Tiling** (process chunks inside fast SRAM, never write $T \times T$ to HBM) + **Recomputation** (recompute tiles during backprop instead of storing them $\to$ $O(T)$ memory!) | **100% Exact** math |
+| **Sparse Attention (DSA / NSA)** | $O(T^2)$ sequence growth | Skip useless pairs: **DSA** dynamically picks top-$k$ keys; **NSA** uses fixed GPU-friendly hierarchical local windows | Approximation |
+| **Mixture of Experts (MoE)** | Huge FFN cost vs. capacity | A **router** wakes up only the top specialized FFN **experts** per token (**conditional computation**) | Structural FFN change |
+| **Latent KV Compression (MLA)** | Bloated **KV cache** during decode | After parallel **prefill** (reading prompt), sequential **decode** caches past $K, V$ in HBM; **MLA** shrinks $K, V$ into a tiny low-rank vector per token | Low-rank KV compression |
+| **Hybrid Stacks** | Long-context runtime | Mixes standard attention layers with linear-time $O(T)$ layers like **SSMs** (State Space Models) | Mixed backbone |
 
-*(Quick inference reminder for MLA: serving has a parallel **prefill** phase reading the prompt and a sequential **decode** phase generating one token at a time—where caching past Keys and Values in HBM, the **KV cache**, balloons with $T$ and throttles speed.)*
+## Tokenization: Turning Text Into Numbers
 
-## Tokenization: Shrinking Sequences Without Losing Words
+Why not chop text by **whole words**? Vocabularies $|V|$ explode with typos/jargon, and unseen words trigger **OOV** (Out-Of-Vocabulary) crashes! Why not chop by **single characters**? Zero OOV, *but* sequences $T$ become super long (crushing $O(T^2)$ attention!). **Subword tokenization** hits the sweet spot: common words stay whole, while rare words split into reusable pieces (**morphemes**).
 
-Because attention and KV-cache costs scale directly with $T$, how you slice raw text into token IDs (your **vocabulary** of size $|V|$) matters enormously. Whole-word splitting blows up $|V|$ and breaks on unseen jargon or typos (**Out-Of-Vocabulary / OOV** failures). Character-level splitting eliminates OOVs, but stretches $T$ dramatically and makes early layers assemble meaning from single letters. **Subword tokenization** hits the sweet spot: keep common words whole, break rare ones into reusable morphemes.
-
-| Algorithm | How It Builds Merges | Whitespace & Markers | Key Strength | Used In |
+| Tokenizer | How It Builds Vocabulary | Space & Piece Style | Best Strength | Used In |
 | :--- | :--- | :--- | :--- | :--- |
-| **BPE** | Bottom-up: merges **most frequent** adjacent pair | Pre-tokenizes on whitespace | Simple, fast; clean roots (`"unhappiness"` → `["un", "happi", "ness"]`) | GPT family |
-| **WordPiece** | Bottom-up: **PMI-style** score maximizing corpus likelihood | Pre-tokenizes; marks continuations with `##` (`"playing"` → `["play", "##ing"]`) | Favors cohesive morphemes over sheer repetition | BERT, DistilBERT |
-| **SentencePiece** | Internal **BPE** or top-down **Unigram** pruning | Raw Unicode stream; encodes spaces as `_` | Fully reversible; handles non-spaced scripts (Chinese, Japanese, Thai) | T5, mBERT |
+| **BPE** *(Byte Pair Encoding)* | Bottom-up: greedily merges **most frequent** adjacent pair (`"low"`/`"lower"`; `"unhappiness"` $\to$ `["un", "happi", "ness"]`) | Needs whitespace splitting first | Simple, fast, captures roots cleanly | **GPT** family |
+| **WordPiece** | Bottom-up: merges pair maximizing language-model likelihood (**PMI** — favors sticky pairs, not just frequent letters) | Uses `##` for word continuations (`"playing"` $\to$ `["play", "##ing"]`) | Higher-information merges than raw counts | **BERT**, **DistilBERT** |
+| **SentencePiece** | Raw Unicode stream (no space-splitting!); runs **BPE** or top-down **Unigram** pruning | Encodes spaces explicitly as `_` | **100% reversible**; works on unspaced scripts (**Chinese, Japanese, Thai**) | **T5**, **mBERT** |
 
-And keep the **core vocabulary trade-off** handy for exams: a **larger $|V|$** packs more characters per token (shrinking $T$ and $O(T^2)$ attention cost), *but* swells both the input embedding table and final output projection matrix in GPU memory.
-
----
-
-# 6.4 Decoding Strategies: Turning Probabilities into Words
-
-*(Heads up on notation: in this section, $L$ is output length and $T$ is **Temperature**, not sequence length! Also note $k$ gets reused across DSA, Beam Search, and Top-$k$.)*
-
-A Transformer doesn't hand you a finished sentence—it hands you a probability distribution over $|V|$ tokens at every step. Finding the single mathematically best sequence of length $L$ requires searching $|V|^L$ paths (like $50{,}000^{20}$!), which is utterly intractable. So we rely on approximate **deterministic** or **stochastic** decoding rules.
-
-- **Deterministic (pick the highest-scoring paths):** **Greedy Search** grabs the top token at each step—fast, yet *myopic*. In the note's mini-example, picking `"A"` ($0.5$) locks you into a best continuation of $0.4$ (joint score $0.20$), missing `"B"` ($0.4$) followed by $0.9$ (joint score $0.36$). **Beam Search** keeps the top $k$ partial hypotheses alive at once, finding that $0.36$ winner and improving global coherence. Still, both likelihood-maximizers suffer from **text degeneration** (Holtzman et al.): bland phrasing and repetitive loops (*"I don't know. I don't know..."*) in open-ended text.
-- **Stochastic (add controlled randomness):** **Temperature Scaling** rescales raw logits $z_i$ by $T > 0$ before softmax:
-
-$$
-P_T(w_i) = \frac{\exp(z_i / T)}{\sum_{j=1}^{|V|} \exp(z_j / T)}
-$$
-
-In plain English, dividing logits by $T$ is a **confidence dial**. Low $T < 1$ widens gaps between logits, sharpening probabilities toward safe picks (as $T \to 0^+$, it collapses to Greedy Search). High $T > 1$ flattens gaps, boosting variety (as $T \to \infty$, probabilities go uniform)—but flattening lifts thousands of goofy **long-tail** words. To trim that tail, **Top-$k$ Filtering** samples only from the top $k$ tokens and renormalizes, though a fixed $k$ is rigid (too sloppy when the model is sure about `"Paris"`, too restrictive when dozens of nouns fit). **Nucleus Sampling (Top-$p$)** fixes that by taking the smallest top-ranked set $V^{(p)}$ whose cumulative probability hits $p$ (often $0.90$): it shrinks to $1$ token when confident and widens automatically when uncertain.
-
-| Strategy | Type | Mechanism | Best-Fit Tasks & Watch-Out |
-| :--- | :--- | :--- | :--- |
-| **Greedy Search** | Deterministic | Single argmax token each step | Fast factual lookups, coding baselines; myopic & repetitive |
-| **Beam Search** | Deterministic | Tracks top-$k$ cumulative hypotheses | Math, reasoning, translation; higher cost, still risks loops |
-| **Temperature ($T$)** | Stochastic dial | Divides logits by $T$ pre-softmax | Pair with Top-$k$/Top-$p$; high $T$ alone admits long-tail noise |
-| **Top-$k$** | Stochastic filter | Fixed top-$k$ pool, renormalized | Controlled creativity; static $k$ ignores model confidence |
-| **Nucleus (Top-$p$)** | Stochastic filter | Dynamic prefix summing to $\ge p$ | Dialogue, stories, chat (modern default); tune $p$ with $T$ |
-
-Rule of thumb: **precision tasks** (math, logic, code) want Greedy, Beam, or low $T < 1$; **open-ended writing** wants Temperature paired with Top-$k$ or Top-$p$, tuned empirically on real validation outputs.
+> [!note] Vocabulary Size Trade-Off ($|V|$ vs. $T$)
+> Bigger $|V|$ packs more letters per token $\to$ shorter sequences $T$ (cheaper $O(T^2)$ attention), **but** bloats the embedding & output tables in GPU memory!
 
 ---
 
-# 6.5 Transfer Learning & Enterprise Strategy
+# 6.4 Decoding Strategies (Picking the Next Word)
 
-Before Transformers, NLP never had computer vision's "ImageNet moment" (pre-train once, adapt anywhere) because of two roadblocks: **static embeddings** like **Word2Vec** gave `"bank"` one frozen vector regardless of sentence meaning, and **sequential RNNs** couldn't parallelize web-scale pre-training.
+Ideally we want the full sequence $y = (y_1, \dots, y_L)$ with the highest overall probability $\prod_{t=1}^{L} P(y_t \mid x, y_{<t})$. Checking all $|V|^L$ combinations (e.g., $50{,}000^{20}$) is impossible, so we use fast approximations:
 
-## Multi-Head Self-Attention: The Engine of Transfer
+## Deterministic Methods (Predictable, No Dice Rolling)
+- **Greedy Search:** Always grab the single highest-% token right now ($\arg\max$). Super fast, **but myopic (short-sighted)**: picking `"A"` ($0.5 \to 0.4$, joint $0.20$) misses `"B"` ($0.4 \to 0.9$, joint **$0.36$**)!
+- **Beam Search:** Tracks the top-$k$ running paths (**beam width** $k$) in parallel, finding higher joint-probability sentences (e.g., catches the $0.36$ path with $k=2$).
+- **Shared flaw:** Both greedy and beam suffer **text degeneration** on open-ended writing—safe, bland, repetitive loops (*"I don't know. I don't know..."*).
 
-Transformers broke both roadblocks with a clean four-stage layer: split text into subword tokens → sum embeddings with positional encodings → project into **Query ($Q$)**, **Key ($K$)**, and **Value ($V$)** matrices for parallel multi-head attention → apply residual **Add & Norm** plus the FFN. The core calculation is **Scaled Dot-Product Attention**:
+## Stochastic Sampling (Controlled Creativity)
+1. **Temperature Scaling ($T > 0$):** Divides raw logits $z_i$ by $T$ before Softmax:
+   $$
+   P_T(w_i) = \frac{\exp(z_i / T)}{\sum_{j=1}^{|V|} \exp(z_j / T)}
+   $$
+   - **$T < 1$ (Cold/Sharp):** Focuses on top picks ($T \to 0^+$ becomes Greedy). For logits `(2, 1, 0)`: $T=0.5$ sharpens `(66.5%, 24.5%, 9.0%)` to `(86.7%, 11.7%, 1.6%)`.
+   - **$T > 1$ (Hot/Flat):** Boosts creativity ($T=2.0$ flattens to `(50.6%, 30.7%, 18.6%)`), **but** raises collective odds on thousands of weird **long-tail** nonsense words!
+2. **Top-$k$ Filtering:** Keeps only the top $k$ words, zeroes the rest, and renormalizes. **Catch:** A fixed $k = 20$ keeps ~17 junk words on a certain prompt (`"The capital of France is"`) yet cuts valid nouns on an open prompt (`"Yesterday I walked into the"`).
+3. **Nucleus Sampling (Top-$p$) — Modern Default!** Keeps the **smallest top group** whose probabilities add up to at least $p$ (e.g., $p = 0.90$): $\sum_{w \in V^{(p)}} P(w \mid x, y_{<t}) \ge p$. Automatically shrinks to **1 word** when confident and expands to **35+ words** when uncertain!
 
-$$
-\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}}\right) V
-$$
+**Task-Matching Cheat Rule:** Use **Greedy, Beam, or low $T$** for math, coding, and translation; combine **Temperature + Top-$p$** (tuned empirically on validation examples) for chat and creative writing.
 
-In plain English, $QK^\top$ scores how strongly each token matches every other token, dividing by $\sqrt{d_k}$ keeps huge scores from flattening softmax gradients, and the resulting weights take a custom blend of the Value vectors $V$. Running multiple heads in parallel lets one layer track syntax, coreference, and semantics at once—turning static words into **dynamic contextual embeddings**.
+---
 
-That unlocked the **"NLP ImageNet Moment"**: pre-train a foundation model (**BERT**, **GPT**, **T5**) once on billions of unlabeled tokens, then fine-tune cheaply on labeled data—either updating just the new task head or nudging all weights with a tiny learning rate. You check whether transfer worked in two complementary ways: **direct probing** (qualitative test prompts for domain accuracy) and **held-out test metrics** (quantitative accuracy, precision, recall, and a confusion matrix).
+# 6.5 Transfer Learning, Fine-Tuning & RAG (Enterprise Strategy)
 
-## Pre-Training vs. Fine-Tuning vs. RAG
+Before Transformers, NLP couldn't copy computer vision's ImageNet transfer learning because **(1) Word2Vec embeddings were static** (`"bank"` had one fixed vector regardless of context) and **(2) RNNs were too sequential** to pre-train on the whole web. Parallel **Multi-Head Self-Attention** created the **"NLP ImageNet Moment"**: pre-train a **foundation model** once on billions of unlabeled tokens, then **fine-tune** cheaply on your task (updating just the new head, or gently tuning all layers with a tiny learning rate so general skills aren't wiped out).
 
-Here's the catch every enterprise hits on day one: a model's weights are a **static snapshot** frozen on its training cutoff. Ask it about newly revised **RBI financial regulations**, and a pure parametric model guesses or **hallucinates**. **Retrieval-Augmented Generation (RAG)** fixes that at runtime by pulling current documents from an external store and pasting them straight into the prompt—far cheaper than full retraining every $6$–$12$ months.
+*(How to verify fine-tuning worked? Combine **qualitative probing** [test domain prompts] with **quantitative held-out metrics**: accuracy, **precision**, **recall**, and a **confusion matrix**.)*
 
-| Strategy | Core Mechanism | Cost | Evolving Facts (e.g., New Regulations) | Who Uses It |
+## When Knowledge Changes: Scratch vs. Fine-Tuning vs. RAG
+
+A model's weights are a **frozen snapshot** of its training date—ask it about newly revised **RBI financial regulations**, and it guesses wrongly (**hallucinates**). **RAG** (Retrieval-Augmented Generation) fixes this *without retraining*: it fetches live policy documents from a database and pastes them into the prompt as grounding evidence!
+
+| Strategy | How It Works | Cost | Handling Changing Facts (e.g., RBI Rules) | Best For |
 | :--- | :--- | :--- | :--- | :--- |
-| **Pre-Training from Scratch** | Train from random weights on huge corpora | Extremely high | Full retrain every $6$–$12$ months | Mostly tech giants (Google, Meta, OpenAI, Microsoft) |
-| **Fine-Tuning** | Adapt pre-trained backbone on labeled data | Low–moderate | Re-fine-tune if task distribution shifts | Teams tailoring format, tone, classification, or NER |
-| **RAG** | Keep weights fixed; inject retrieved live docs | Very low | Just update the external document index | Most enterprises needing current, factual answers (banking, healthcare) |
+| **Pre-Train from Scratch** | Train from random weights on huge corpora | Extreme (mega GPU clusters) | Needs costly full retraining every $6$–$12$ months | Tech giants only (OpenAI, Google, Meta) |
+| **Fine-Tuning** | Adapt outer/task layers of a pre-trained backbone on labeled data | Low–Moderate (minutes–hours) | Must re-fine-tune if task shifts | Teaching a specific task, format, classification, NER, or tone |
+| **RAG** | Keep LLM frozen; fetch live external docs into the prompt at runtime | Very Low (no retraining!) | Instantly update the doc database anytime | Banking/healthcare chatbots needing accurate, live facts |
 
-The industry default is **both, not either/or**: use **fine-tuning** to teach style, format, and task behavior, and **RAG** to supply fresh, verifiable facts.
-
----
-
-# 6.6 Lab Briefing: Fine-Tuning DistilBERT for Sentiment
-
-To turn Phase 2 transfer learning from theory into practice, `Module_6_EL_.ipynb` fine-tunes **DistilBERT** (Sanh et al., 2019) for binary movie-review sentiment. Full BERT-Base is heavy, so DistilBERT uses **knowledge distillation**—training a compact $6$-layer *student* to mimic the soft probability outputs of a $12$-layer BERT-Base *teacher* (instead of pruning or quantization). The payoff: **$97\%$ of BERT's performance**, **$40\%$ fewer parameters**, and **$60\%$ faster execution**.
-
-While the notebook imports Hugging Face's high-level `Trainer` API, it deliberately writes an explicit **native PyTorch loop** so every forward pass, loss, clip, and scheduler step stays visible. Here is the conceptual workflow and what happened when it ran:
-
-1. **Setup & Tokenization Contract:** Set `torch.manual_seed(42)` and auto-select CUDA/CPU (`cpu` in the run). Wrap $4$ tiny labeled reviews (`1` positive, `0` negative) using `DistilBertTokenizerFast` (`distilbert-base-uncased`, lowercase WordPiece) with `padding=True`, `truncation=True`, and `max_length=128` inside `TextClassificationDataset`. This produces synchronized `input_ids` and a binary `attention_mask` (`1` real token, `0` `[PAD]`).
-2. **Swapping the Task Head:** Loading `DistilBertForSequenceClassification(..., num_labels=2)` keeps the pre-trained $6$-layer encoder and randomly initializes the `pre_classifier` and `classifier` layers—triggering an *expected* warning reminding you to train the new head. A `compute_metrics` helper handles accuracy (and hooks precision/recall/confusion matrix for real test sets).
-3. **Training Idioms:** Use `DataLoader` (`batch_size=2`, shuffled), **`AdamW`** ($\eta = 5 \times 10^{-5}$, weight decay $0.01$) so small updates preserve pre-trained knowledge, **linear warmup** (`5` warmup steps of `6` total steps across $3$ epochs) so noisy initial head gradients don't wreck encoder weights, built-in **cross-entropy loss** triggered by passing `labels`, and **gradient clipping** (`max_norm=1.0`).
-4. **Executed Loss & Inference Check:** Average epoch loss starts near the random binary cross-entropy baseline ($\ln 2 \approx 0.693$) at **`0.7063`** (Epoch 1), drops to **`0.6631`** (Epoch 2), and rebounds to **`0.6817`** (Epoch 3)—meaning **stopping at Epoch 2** avoids wasting compute or degrading weights. In `predict_sentiment` (`model.eval()` + `torch.no_grad()` + softmax + argmax), the unseen sentence *"The performance was surprisingly brilliant and engaging!"* is predicted **Positive** with **`50.46%` confidence**—a slim margin strictly because a freshly initialized head only got $6$ gradient steps on $4$ dummy sentences.
-
-> [!warning] All Three "Masks" of Week 6 in One Place
-> 1. **MLM `[MASK]` token (6.1):** Replaces $15\%$ of input tokens so BERT learns bidirectional cloze prediction.
-> 2. **Causal attention mask (6.2):** Upper-triangular $-\infty$ matrix inside decoder self-attention blocking future tokens ($j > i$).
-> 3. **Padding `attention_mask` (6.6):** Binary $1/0$ mask telling self-attention to ignore artificial `[PAD]` tokens in batched inputs.
-
-**Key lab takeaways:** distillation delivers near-BERT accuracy at a fraction of the cost; encoders expect matched `input_ids` + `attention_mask` tensors; `from_pretrained(..., num_labels=...)` makes task swapping effortless; and real deployment needs held-out test sets with precision, recall, and confusion matrices—never a single-sentence spot check. *(Up next in Week 7: extending this exact Transformer backbone to 2D image patches in **Vision Transformers**!)*
+> [!note] Enterprise Golden Rule
+> Most real companies don't pre-train from scratch—they combine **Fine-Tuning** (for task format/style) with **RAG** (for live, verifiable facts)!
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# 6.6 Lab Summary: Fine-Tuning DistilBERT for Sentiment
 
-## Key Terms & Plain-English Meanings
+In `Module_6_EL_.ipynb`, we fine-tune **DistilBERT** (`distilbert-base-uncased`)—a compact $6$-layer **student** trained via **knowledge distillation** (mimicking a $12$-layer BERT **teacher's** soft probabilities) that keeps **$97\%$** of BERT's accuracy with **$40\%$ fewer parameters** and **$60\%$ faster speed**!
 
-| Term | Plain-English Meaning |
+> [!warning] Three Different "Masks" in Week 6 — Don't Confuse Them!
+> 1. **BERT MLM `[MASK]` (`6.1`):** Replaces $15\%$ of input words for fill-in-the-blank pre-training.
+> 2. **Decoder Causal Mask (`6.2`):** Upper-triangular $-\infty$ inside attention blocking future tokens $j > i$.
+> 3. **Padding `attention_mask` (`6.6`):** Binary `1/0` mask telling batches to ignore `[PAD]` filler slots.
+
+**Key PyTorch & Hugging Face workflow (`4` dummy movie reviews, `batch_size=2`, `3` epochs = `6` steps):**
+- **Tokenization:** `DistilBertTokenizerFast` (`padding=True`, `truncation=True`, `max_length=128`) creates synchronized `input_ids` + `attention_mask` wrapped in a `Dataset`.
+- **Model swap:** `DistilBertForSequenceClassification.from_pretrained("distilbert-base-uncased", num_labels=2)` keeps the pre-trained encoder and attaches a fresh random `pre_classifier` + `classifier` head (triggering the expected "newly initialized weights" message!).
+- **Safe training idioms:** Explicit PyTorch loop (transparent alternative to Hugging Face's high-level `Trainer`) using **`AdamW`** ($\eta = 5\times 10^{-5}$, decoupled weight decay $0.01$), **linear warmup** (`5` of `6` steps so noisy random-head gradients don't wreck the pre-trained encoder!), **gradient clipping** (`max_norm=1.0`), and automatic cross-entropy via `labels=labels`.
+- **Executed Loss Diagnostic:** Epoch 1 avg **`0.7063`** (right near 50/50 random binary guess $\ln 2 \approx 0.693$) $\to$ Epoch 2 drops to **`0.6631`** $\to$ Epoch 3 rebounds to **`0.6817`** $\implies$ **stop at Epoch 2** to avoid overfitting/wasted steps!
+- **Inference (`model.eval()` + `torch.no_grad()`):** `"The performance was surprisingly brilliant and engaging!"` predicts **Positive (`50.46%` confidence)**—right direction, modest confidence because the new head only saw $4$ samples ($6$ steps)!
+
+---
+
+# Quick Exam Cheat Sheet
+
+## Plain-English Word List
+
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Autoregressive Generation** | Predicting one token at a time, appending it to the prompt, and repeating until EOS. |
-| **MLM / NSP** | BERT's pre-training tasks: fill in $15\%$ masked tokens / classify `IsNext` vs. `NotNext` pairs. |
-| **Causal Mask** | Upper-triangular $-\infty$ mask in decoder self-attention that forces future weights to $0$. |
-| **Chinchilla Optimal** | With $C \approx 6ND$, scale tokens $D$ proportionally to parameters $N$ instead of starving big models. |
-| **In-Context Learning (ICL)** | Doing a new task from prompt examples alone, with zero gradient updates. |
-| **SFT / RLHF** | Post-training alignment steps turning a raw base model into a helpful, safe assistant. |
-| **61% Rule / FlashAttention** | $99\%$ of FLOPs are matmuls, yet $61\%$ of runtime is HBM memory traffic; FlashAttention tiles in SRAM + recomputes to hit $O(T)$ memory exactly. |
-| **MoE / MLA / SSM Hybrid** | Conditional FFN routing (MoE), low-rank KV-cache compression (MLA), mixing attention with linear-time layers (SSMs). |
-| **BPE / WordPiece / SentencePiece** | Subword tokenizers merging by frequency (BPE), PMI likelihood with `##` (WordPiece), or raw Unicode `_` spaces (SentencePiece). |
-| **Nucleus (Top-$p$)** | Dynamic sampling pool of top tokens whose cumulative probability hits $p$ (modern default). |
-| **RAG** | Injecting fresh retrieved documents into the prompt at runtime instead of retraining weights. |
-| **Knowledge Distillation** | Training a smaller student (DistilBERT) to match a teacher's (BERT-Base) soft probabilities. |
+| **Encoder / Decoder / Enc-Dec** | Bidirectional reader (BERT) / left-to-right writer (GPT) / reader-to-writer translator (T5). |
+| **MLM & NSP (BERT)** | Guess $15\%$ `[MASK]`ed words & judge `IsNext`/`NotNext` pairs—self-supervised pre-training. |
+| **Chinchilla Law ($C \approx 6ND$)** | Don't starve giant models—scale training tokens $D$ proportionally with parameters $N$. |
+| **Emergent Ability & ICL** | Skills jumping alive at scale (like learning from prompt examples with zero weight updates). |
+| **SFT & RLHF (Alignment)** | Turning a raw text-completing base model into a helpful, safe assistant using human feedback. |
+| **61% Rule & FlashAttention** | Slow HBM memory traffic eats $61\%$ of runtime; FlashAttention tiles inside fast SRAM + recomputes (exact $O(T)$ memory!). |
+| **MoE / MLA / Hybrid Stacks** | Route tokens to active FFN experts / compress decode KV cache / mix attention with $O(T)$ SSMs. |
+| **BPE / WordPiece / SentencePiece** | Frequency merges (GPT) / PMI likelihood + `##` (BERT) / raw Unicode `_` for unspaced scripts (T5). |
+| **Greedy / Beam / Degeneration** | Top-1 myopic / top-$k$ paths / both fall into boring repetitive loops in open writing. |
+| **Temperature / Top-$k$ / Top-$p$** | Rescale randomness / fixed top-$k$ pool / adaptive probability nucleus ($V^{(p)}$, modern default!). |
+| **RAG vs. Fine-Tuning** | Fetch live external docs to stop hallucinations vs. update weights for task format/classification. |
+| **DistilBERT (Distillation)** | Student trained on BERT teacher's soft probabilities: $97\%$ accuracy, $40\%$ smaller, $60\%$ faster. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **Compare Encoder-Only, Decoder-Only, and Encoder-Decoder Transformers:** Anchor on attention flow (bidirectional vs. causal vs. both + cross-attention), generation ability, flagship examples (BERT / GPT-Llama-Claude / T5-BART), and task-to-hardware selection criteria.
-2. **Explain how BERT achieves bidirectional understanding without cheating:** Contrast unidirectional `"bank"` ambiguity with unmasked self-attention; explain why naive bidirectional next-token prediction leaks targets; detail MLM ($15\%$/$85\%$), NSP ($50/50$), and the two-phase pre-train → fine-tune workflow.
-3. **Discuss LLM scaling, Chinchilla, and emergent abilities:** Write $C \approx 6ND$ and unpack $2+4$ FLOPs; state Chinchilla's $N \propto D$ insight; give ICL/arithmetic as emergence examples **and** mention the discontinuous exact-match metric debate; note data quality, SFT/RLHF, and latency.
-4. **How do modern Transformers overcome long-context and tokenization bottlenecks?** Cite $O(T^2)$ and the 61% Rule (HBM vs. SRAM), walk through FlashAttention tiling + recomputation, compare DSA/NSA, MoE, MLA, and hybrid SSMs, and contrast BPE vs. WordPiece vs. SentencePiece plus the $|V|$ vs. $T$ memory trade-off.
-5. **Contrast Pre-Training, Fine-Tuning, and RAG (or walk through DistilBERT fine-tuning):** Emphasize static weights/hallucination on evolving policies (e.g., RBI regulations), cost/update cycles, and the hybrid rule of thumb; for the lab, highlight distillation ratios ($97\% / 40\% / 60\%$), `input_ids` + padding `attention_mask`, `AdamW` + warmup + clipping, and diagnosing Epoch 2 stopping (`0.7063 → 0.6631 → 0.6817`).
-
-## Common Traps to Avoid
-
-- **Conflating the three "masks":** Always specify whether you mean BERT's input `[MASK]`, the decoder's causal $-\infty$ mask, or the batching padding `1/0` `attention_mask`.
-- **Mixing up overloaded symbols:** $N$ means decoder layers in architecture flow *and* parameters in scaling laws; $T$ means sequence length in 6.2–6.3 *and* Temperature in 6.4; $k$ is reused in DSA, Beam Search, and Top-$k$.
-- **Treating FlashAttention as an approximation:** It produces **exact** attention (unlike Sparse Attention); it speeds things up by cutting HBM memory traffic, not dropping token pairs.
-- **Assuming `Top-k` adapts or big models always win:** Fixed $k$ fails on sharp vs. flat distributions (that's why Top-$p$ exists), and big data-starved models lose to Chinchilla-balanced smaller ones.
+1. **"Compare Encoder-Only, Decoder-Only, and Encoder–Decoder Transformers with examples, and explain how BERT avoids cheating during pre-training."** — Contrast bidirectional self-attention (**BERT**: classification, NER, embeddings), causal masked self-attention (**GPT/Llama/Claude**: chat, code), and dual-stack + cross-attention (**T5/BART**: translation, abstractive summarization). Explain `"bank"` disambiguation; naive bidirectional next-word prediction leaks token $i+1$, so BERT uses **MLM** ($15\%$ `[MASK]`) + **NSP** (50/50 consecutive pairs).
+2. **"Explain Neural Scaling Laws, the Chinchilla finding, Emergent Abilities, and why a base LLM needs Alignment."** — Loss falls as a smooth power law with $N, D, C$ ($C \approx 6ND$). **Chinchilla** proved $D$ must scale proportionally with $N$ for compute-optimal training. Define **Emergent Abilities** (e.g., ICL `"apple -> pomme"`) plus the discontinuous-metric debate. Raw base models only mimic web text, requiring **SFT + RLHF** to become safe assistants.
+3. **"Why is standard attention slow on GPUs, and how do FlashAttention, MoE, and MLA fix different bottlenecks?"** — Cite $O(T^2)$ scaling and the **61% Rule** (HBM memory traffic, not math FLOPs, dominates runtime). **FlashAttention** computes *exact* attention via SRAM **tiling + recomputation** ($O(T)$ memory); **MoE** routes tokens to sparse FFN experts; **MLA** compresses the decode **KV cache** into compact latent vectors; **Sparse Attention (DSA/NSA)** & **Hybrid Stacks** cut $O(T^2)$.
+4. **"Compare BPE, WordPiece, and SentencePiece, and contrast Greedy, Beam, Temperature, Top-$k$, and Top-$p$ decoding."** — Explain why subwords beat whole words (OOV) and characters (long $T$). Contrast BPE (raw frequency, GPT), WordPiece (PMI likelihood, `##`, BERT), and SentencePiece (raw Unicode `_`, reversible, Chinese/Japanese/Thai, T5). Explain why $|V|^L$ requires approximate decoding, why Greedy/Beam degenerate, and why **Top-$p$ (Nucleus)** dynamically adapts to sharp vs. flat confidence better than static Top-$k$.
+5. **"A bank wants a chatbot answering live RBI policy questions—should it pre-train from scratch, fine-tune, or use RAG? Also explain the DistilBERT lab loss curve."** — Pre-training is tech-giant-only and freezes facts; fine-tuning teaches task structure/classification (like our DistilBERT sentiment head with `AdamW` + warmup); **RAG** retrieves live RBI docs at runtime cheaply without hallucinations! For the lab: Epoch 1 (`0.7063` $\approx \ln 2$) $\to$ Epoch 2 (`0.6631`) $\to$ Epoch 3 (`0.6817`) shows stopping at **Epoch 2** prevents overfitting.

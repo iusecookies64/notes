@@ -1,242 +1,261 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Week 3 closes out Part I (Financial Statement Diagnostics) by turning raw, audited regulatory filings into a reproducible data-to-dashboard pipeline—ending with a credit-committee verdict on **NovaTech Ltd**.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Applied Financial Analytics/Week 3 - Financial Data Visualization and Dashboards.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** How do you pull trustworthy numbers from official company reports, clean them properly, and turn them into clear, honest one-screen charts (**dashboards**) that help decision-makers spot problems fast?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Applied Financial Analytics/Week 3 - Financial Data Visualization and Dashboards.md>)
+> *(Note: In Week 3's teaching dataset, NovaTech's FY2025 operating cash flow is ₹670 cr with opening cash ₹380 cr and closing cash ₹400 cr—slightly different from Week 2's ₹630 cr version, though the same story holds! Currency key: **₹** = Indian Rupees; 1 crore = 100 lakh = 10 million.)*
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: From Messy 250-Page PDFs to Honest One-Screen Decisions
 
-Imagine you are handed a 250-page Annual Report and asked a high-stakes question by a bank's credit committee: *"Should we lend money to NovaTech Ltd?"* On the surface, NovaTech looks great—revenue is growing about $11\%$ a year, operating margins sit rock-steady at $16.0\%$, and return on equity is a juicy $25.3\%$. If you stopped at those headline numbers, you would miss the quieter cracks underneath: interest costs rising nearly twice as fast as sales, dividends funded by fresh debt, slower inventory turnover than rivals, eroding margins on earbuds and smartwatches, and growing dependence on a single retail buyer.
+Week 3 wraps up **Part I** (understanding a company's past health). Imagine a bank's lending team hands you NovaTech Ltd's 250-page Annual Report and asks: *"Should we lend them money?"* If the numbers stay buried in giant spreadsheets, crucial warning signs get missed—like loan interest growing almost twice as fast as sales, dividends funded by new debt, falling profits on earbuds, and rising reliance on one big buyer.
 
-Week 3 teaches you how to build an institutional **data-to-dashboard pipeline** so those cracks jump off the page instead of hiding in spreadsheet tabs. It unfolds like a detective story in three acts. First, you lock down the accounting engine underneath every number (**3.1**), hunt down reliable primary filings instead of trusting shortcuts (**3.2**), and scrub the raw extracts clean with strict governance (**3.3**). Second, you translate those clean figures into **four progressive single-screen dashboards**: Earnings (**3.4**), Cash Flow & Earnings Quality (**3.5**), Peer Benchmarking (**3.6**), and Forward Scenarios (**3.7**). Finally, you stitch everything together in Python—catching duplicate invoices and transaction-level red flags that summary financial statements completely hide (**3.8**).
+Week 3 builds a clean **data-to-dashboard pipeline** in three stages:
+1. **Lock down the foundation (`3.1`–`3.3`):** Know how the 3 statements connect (and **standalone vs. consolidated** group reports), pull numbers from **official filings** instead of shortcut websites, and clean/log every rule.
+2. **Build 4 focused one-screen dashboards (`3.4`–`3.7`):** Earnings → Cash Flow & Quality → Peer Comparison → Future "What-If" Scenarios.
+3. **Run it in Python (`3.8`):** Catch duplicate invoices and hidden product-level traps that summary statements completely erase!
 
 ```mermaid
 flowchart LR
-    A["3.1 Three-Statement<br/>Accounting Engine"] --> B["3.2 Primary Filings<br/>& Notes"]
-    B --> C["3.3 Cleaning &<br/>Definitions Log"]
-    C --> D["3.4 Earnings<br/>Dashboard"]
-    D --> E["3.5 Cash Flow<br/>& Quality"]
-    E --> F["3.6 Peer<br/>Benchmarking"]
-    F --> G["3.7 Forward<br/>Scenarios"]
-    G --> H["3.8 Python Lab &<br/>Credit Memo"]
+    A["3.1 How the 3<br/>Reports Connect"] --> B["3.2 Official Reports<br/>& Footnotes"]
+    B --> C["3.3 Clean Data<br/>& Rule Log"]
+    C --> D["3.4–3.7 Four<br/>Clear Dashboards"]
+    D --> E["3.8 Python Audit<br/>& Loan Memo"]
 ```
 
 ---
 
-# 3.1 Three-Statement Accounting: The Engine Underneath
+# 3.1 How the Three Reports Fit Together (and Group Accounts)
 
-Before you design a single chart, you have to know what the numbers actually measure—otherwise a dashboard just visualizes confusion faster. Every listed company publishes three primary financial statements: two are **period flows** (like a video recording over a fiscal year) and one is a **point-in-time stock** (like a photograph taken on March 31 under India's April 1–March 31 financial calendar).
+Quick recap of the three reports under **India's April 1–March 31 financial year** (`FY2026` = 1 Apr 2025 to 31 Mar 2026):
+- **Income Statement (P&L — yearly "video"):** Sales earned minus costs matched to those sales (accrual profit).
+- **Balance Sheet (one-date "photo"):** Stuff owned (Assets) = money owed (Liabilities) + owners' leftover slice (**Shareholders' Equity / book value**).
+- **Cash Flow Statement (yearly "video"):** Real cash moving through **Operations ($CFO$)**, **Investing ($CFI$)**, and **Financing ($CFF$)**.
 
-| Statement | Type | What It Measures |
-| :--- | :--- | :--- |
-| **Income Statement** (*Statement of Profit & Loss*) | Flow | Accrual profit earned over a period by matching revenues with expenses |
-| **Balance Sheet** | Stock | Assets, liabilities, and shareholders' equity (**book value**) *as of* a date |
-| **Cash Flow Statement** | Flow | Actual cash moving across **Operating ($\text{CFO}$)**, **Investing ($\text{CFI}$)**, and **Financing ($\text{CFF}$)** |
+*(Quick word check: **Book value** = old accounting equity on the Balance Sheet; **Market value** = live stock-market price $\times$ shares; **Intrinsic value** = estimated true value of future cash flows. Week 3 Balance Sheets always use **book value**.)*
 
-Two quick distinctions save tons of exam points. First, *value* has three meanings: **book value** (historical Balance Sheet equity, i.e., $\text{Assets} - \text{Liabilities}$), **market value** (stock-exchange price), and **intrinsic value** (present value of future cash flows). Only book value sits on the Balance Sheet. Second, **accrual accounting** separates *earning* money from *collecting* cash: shipping goods on 60-day credit records revenue today and creates **trade receivables** until cash lands. Under the **matching principle**, direct production costs (**$\text{COGS}$**) hit the Income Statement only when units *sell*—unsold raw materials are capitalized on the Balance Sheet as **Inventory** so profits aren't distorted by bulk buying. Indirect overhead like head-office salaries and marketing (**$\text{SG\&A}$**) is expensed immediately as incurred.
+## Matching Costs Fairly (Why Unsold Goods Stay on the Balance Sheet)
 
-As you walk down the Income Statement, each subtotal peels off another cost layer: **Gross Profit** (after $\text{COGS}$), **$\text{EBITDA}$** (after cash operating expenses), **$\text{EBIT}$** (after non-cash **$\text{D\&A}$**, where *depreciation* covers tangible assets and *amortization* covers intangibles—unlike *loan amortization*, which is cash debt repayment), **$\text{EBT}/\text{PBT}$** (after interest), and **Net Profit / $\text{PAT}$** (after taxes).
+Under the **going-concern assumption** (assuming the company stays open rather than shutting down tomorrow), the **matching principle** puts direct making costs (**$COGS$** — raw materials, factory labor) on the P&L **only for units actually sold**. Unsold goods sit on the Balance Sheet as **Inventory** (said to be **capitalized** = stored as an asset for now, not expensed yet!).
+- *Example:* In Year 1, buy materials for 10 lakh units, sell 5 lakh → only 5 lakh hits Year 1 $COGS$; 5 lakh waits in Inventory! In Year 2, buy 7 lakh more (12 lakh available), sell 10 lakh → 10 lakh hits Year 2 $COGS$; 2 lakh left in Inventory. Expensing purchases right away would make Year 1 look falsely terrible and Year 2 falsely amazing!
+- Meanwhile, indirect office costs (**$SG\&A$** — head-office staff, ads, rent) are counted in the year they happen regardless of units sold (e.g., 10 corporate staff $\times$ ₹1 lakh/mo $\times$ 12 mo = **₹1.2 crore** Year 1 $SG\&A$).
 
-Meanwhile, the Balance Sheet splits assets and liabilities by a **$12$-month horizon** (current vs. non-current) and obeys the core identity $\text{Total Assets} = \text{Total Liabilities} + \text{Shareholders' Equity}$, where equity combines **Share Capital** and cumulative **Retained Earnings**. The Cash Flow Statement then ties opening cash to closing cash:
+*(Personal-life Balance Sheet example: Bank ₹1L + shares ₹10L + fixed deposit ₹5L = ₹16L owned; minus ₹6L education loan = **₹10L net worth**! And each year's unspent salary savings—say ₹5L out of ₹20L—adds to net worth, just like kept company profit adds to **Retained Earnings** inside Equity.)*
 
-$$
-\text{Closing Cash} = \text{Opening Cash} + \text{CFO} + \text{CFI} + \text{CFF}
-$$
+> [!warning] Classic Cash Flow Sorting Trap: Interest & Dividends *Received*
+> - **Interest *paid*** & **dividends *paid*** (to the company's *own* lenders/owners) belong in **$CFF$** *(note: Week 3 treats interest paid as a $CFF$ flow conceptually, alongside lease repayments)*.
+> - **Interest *received*** (from bank fixed deposits) & **dividends *received*** (from shares bought in other firms) belong in **$CFI$** (investing spare cash)—**never** $CFF$!
+> - Quick cash check example: start ₹50 cr + $CFO$ ₹100 cr − plant $CFI$ ₹40 cr + loan $CFF$ ₹25 cr = **₹135 cr closing cash**.
 
-In plain English, this just says every rupee that enters or leaves the bank account must be accounted for in operations, investing, or financing. Notice the sneaky terminology trap: **$\text{CapEx}$** (buying long-lived plant/equipment), **working capital** (short-term operating items like inventory, receivables, and payables), and **share capital** (owner equity) are three completely different things.
+## Standalone vs. Consolidated Reports (Big Company Groups)
 
-> [!warning] Classic Cash Flow Trap: Returns on Idle Cash
-> Cash flows with the firm's *own* capital providers (equity owners, lenders, preferred shareholders)—like **interest paid** and **dividends paid**—go in **$\text{CFF}$**. When a company parks idle cash in a fixed deposit or another firm's shares, **interest received** and **dividends received** belong in **$\text{CFI}$**, never $\text{CFF}$!
+Large companies often own stakes in smaller companies. So Indian listed firms publish **two** sets of reports:
+- **Standalone:** Only the **parent** company alone (ignores subsidiaries—can make a giant group look tiny!).
+- **Consolidated (mandatory default!):** Combines the parent + controlled companies as **one economic family**, stripping out **inter-company sales** (internal sales between group members so you don't double-count! E.g., parent sells ₹100 cr parts to its own subsidiary, subsidiary sells final product externally for ₹150 cr → true sales = **₹150 cr**, NOT ₹250 cr).
 
-## Standalone vs. Consolidated & How All Three Tie Together
+| Relationship | Typical Ownership | How It Enters Group Report (under **Ind AS / IFRS** rules) |
+| :--- | :---: | :--- |
+| **Subsidiary** (full control) | **> 50%** (e.g., 51% or 100%) | **Add 100%** of its sales, costs, assets, debts line-by-line! *(Even at 51% ownership—the outside 49% owners' share is tracked separately.)* |
+| **Joint Venture / JV** (shared control) | **50%** (contractual co-control) | Class walkthrough adds **parent's share (e.g., 50%)** of sales; real audited Ind AS reports commonly show one single *"share of profit"* line. |
+| **Associate** (influence, not control) | **> 20% and < 50%** | **₹0 added to top-line sales!** Only your % slice of its **net profit** appears on one line (*equity method*). |
+| **Passive Investment** | **< 20%** (e.g., 5%) | **No combining at all**—just record investment value and any dividends received. |
 
-Once companies grow into corporate groups, they publish **Standalone** statements (parent legal entity only) and **Consolidated** statements (parent plus controlled subsidiaries as one economic unit, with **inter-company eliminations** stripping out internal transfers to stop double-counting). Whenever a corporate group exists, **consolidated is the mandatory default**.
+*Maruti Suzuki walkthrough example:* Parent ₹10,000 cr + 100% subsidiary ₹5,000 cr + 51% subsidiary **full** ₹7,500 cr + 50% JV **half** (₹1,000 cr of ₹2,000 cr) + 30% associate (₹0 sales) + 5% Tata Motors (₹0 sales) = **₹23,500 cr consolidated revenue**. And a 49%-owned associate making ₹1,000 cr profit adds **₹490 cr** to *Share of Profit*—not to sales!
 
-| Category | Typical Stake | Consolidated Treatment ($\text{Ind AS}/\text{IFRS}$) |
-| :--- | :--- | :--- |
-| **Subsidiary** (Full Control) | $>50\%$ | **Full ($100\%$) consolidation** line-by-line (even at $51\%$ ownership) |
-| **Joint Venture ($\text{JV}$)** | $=50\%$ / joint | Proportionate share in walkthroughs; commonly *Share of profit* line in audited $\text{Ind AS}$ |
-| **Associate** (Significant Influence) | $>20\%$ and $<50\%$ | **No revenue consolidation**; proportionate *Share of profit* line only (equity method) |
-| **Passive Investment** | $<20\%$ | No consolidation; carrying value and dividends received only |
+## Linking All Three Reports (Balance Check = 0)
 
-In the startup tie-out walkthrough, all three statements lock into one closed system verified by $\text{Total Assets} - (\text{Total Liabilities} + \text{Equity}) = 0$: $\text{PAT}$ feeds both indirect $\text{CFO}$ and **Retained Earnings** ($\text{RE}_{t-1} + \text{PAT}_t - \text{Dividends}_t$); **$\text{CapEx}$** reduces cash in $\text{CFI}$ and adds **$\text{PPE}$**; annual **$\text{D\&A}$** lowers $\text{EBIT}$ and Net $\text{PPE}$ while getting added back as non-cash inside $\text{CFO}$; and **$\text{CFF}$** debt/equity moves update Balance Sheet borrowings and share capital.
+In a properly built model, **Assets − (Liabilities + Equity) = ₹0** every single year thanks to three plugs:
+1. **Net Profit ($PAT$)** goes into top of indirect $CFO$, AND leftover profit adds to **Retained Earnings** ($\text{Old RE} + \text{PAT} - \text{Dividends}$).
+2. **Buying machines ($CapEx$)** reduces cash in $CFI$ and raises fixed assets on Balance Sheet; later, yearly **$D\&A$** lowers profit on P&L, lowers net asset value on Balance Sheet, and gets added back in $CFO$.
+3. **Loans/shares ($CFF$)** update debt/share capital on Balance Sheet, and **Closing Cash** from Cash Flow becomes Balance Sheet Cash.
+
+*(Startup tie-out walkthrough: Year 0 starts with ₹10L owner cash → Balance check ₹0. Year 1 earns ₹2,50,000 sales, 55% $COGS$, ₹75,000 $SG\&A$, 30% tax → **₹26,250 $PAT$**; buys ₹12.5L furniture + computers, takes ₹10L loan → Closing cash **₹7,76,250**; Total Assets = L&E = **₹20,26,250**, check = ₹0! Year 2+ straight-line $D\&A$ = 5% of ₹5L + 10% of ₹7.5L = **₹1,00,000/yr** hitting all 3 statements together.)*
 
 ---
 
-# 3.2 Sourcing Data: Don't Trust Shortcuts Blindly
+# 3.2 Where to Get Reliable Numbers (Official Filings)
 
-Now that you know how the statements connect, a practical headache hits: sourcing trustworthy numbers eats **$40\%$–$60\%$ of an analyst's time**. In India, legally binding **primary regulatory filings** are governed by **$\text{SEBI}$** and **$\text{MCA}$** under **$\text{Ind AS}$** (converged with $\text{IFRS}$) and posted on **$\text{NSE}/\text{BSE}$**—the counterpart to U.S. **$\text{SEC}$ Form 10-K/10-Q** filings under **$\text{US GAAP}$**.
+Getting trustworthy numbers takes **40%–60%** of an analyst's project time. In India, public-company rules are run by **SEBI** (stock-market regulator) and **MCA** (government company registry) under **Ind AS** (Indian accounting standards, aligned with global **IFRS**), posted on **NSE / BSE** stock exchanges. *(In the US, the equivalents are **SEC Form 10-K** yearly and **10-Q** quarterly under **US GAAP**.)*
 
-| Layer | Examples | Strengths | Risks / Limits |
+| Layer | Examples | Good For | Catch / Risk |
 | :--- | :--- | :--- | :--- |
-| **1. Annual Report** | Audited FY PDF on Investor Relations site | Highest authority, audited, complete footnotes | Annual only; $250+$ page PDFs |
-| **2. Exchange Filings** | $\text{NSE}$ / $\text{BSE}$ corporate filings | Official, regulated, timely quarterly updates | Quarterly results are unaudited and less granular |
-| **3. Screening Platforms** | Stock screeners / aggregators | Fast filtering of large company lists | **Secondary sources** that silently reclassify/net items |
+| **1. Annual Report** *(Best!)* | Audited yearly PDF on company's Investor Relations page | Highest trust, full **audited** reports & footnotes | Only once a year; 250+ pages long |
+| **2. Stock Exchange Filings** | NSE / BSE announcements | Fast, official quarterly updates | Quarterly numbers are **unaudited** (only lightly reviewed, less detail) |
+| **3. Stock Screener Websites** | Online financial aggregators | Fast filtering of 50 stocks down to 5 | **Secondary sources** that quietly rename/merge lines! *(Trap: a site shows ₹1,500 cr "debt" by subtracting ₹500 cr cash [**net debt**] instead of true ₹2,000 cr loans [**gross debt**]!)* |
 
-A screener might net NovaTech's $\text{Rs } 500\text{ crore}$ cash against its $\text{Rs } 2{,}000\text{ crore}$ borrowings and quietly display **net debt** ($\text{Rs } 1{,}500\text{ crore}$) instead of **gross debt**—corrupting any leverage model built on top of it. That gives you the **Foundational Working Rule**: *screen on platforms, but verify and conclude from official filings.*
+> [!theorem] Golden Sourcing Rule
+> **Filter stocks on screener websites, but check and build conclusions strictly from official Annual Reports / NSE–BSE filings.**
+>
+> *SEBI India deadlines:* Unaudited **quarterly results** within **45 days** of quarter-end; full-year results within **60 days** of 31 March. Always read prior-year columns from the **newest** PDF to catch **restatements** (revised past numbers).
 
-Under $\text{SEBI}$ timelines, unaudited **quarterly results** must be filed within **$45$ days** of quarter-end, and **annual results** within **$60$ days** of March 31 (always check prior-year **restatements** and watch India's April–March fiscal year vs. global Jan–Dec calendars). Inside every Annual Report, look across four standard sections: **Director's Report**, **$\text{MD\&A}$** (management's operational narrative), **Independent Auditor's Report**, and **Financial Statements + Notes to Accounts**.
+## Four Parts of an Annual Report (and Why Footnotes Are Gold)
 
-> [!note] Audit Terminology Check (Easy Exam Trap!)
-> An **unqualified opinion** is the *good* one—a clean bill of health with no reservations. A **qualified opinion** flags audit issues, scope limits, or accounting non-compliance.
+1. **Director's Report:** Board summary, governance, dividend proposal.
+2. **MD&A (Management Discussion & Analysis):** Management's story on industry trends, risks, and plans.
+3. **Independent Auditor's Report** *(trust checkpoint!)*: Check whether outside chartered accountants gave an **unqualified (clean) opinion** (= *"looks trustworthy, no issues"*) vs. a **qualified opinion** (= *"warning: there's a problem or missing evidence"*). *(Weirdly, "unqualified" is the GOOD one!)*
+4. **Financial Statements + Notes to Accounts (footnotes):** Front summary tables leave out huge details! **Footnotes** tell you: (a) accounting policies (how they depreciate/count sales), (b) loan breakdowns (bank loans vs. bonds vs. short-term credit lines), and (c) hidden/off-balance-sheet risks—**Ind AS 116 lease commitments** (long-term rentals acting like debt), **contingent liabilities** (possible future bills like a ₹400 cr tax fight or lawsuit not yet booked), and **related-party transactions** (deals with promoters/family/group firms that could be unfairly priced!).
 
-Never stop at the front ("face") summary tables. The **Notes to Accounts (footnotes)** hold accounting policies, line-item breakdowns (e.g., splitting total borrowings into bank loans, corporate bonds, and short-term working capital lines), and hidden risks: **$\text{Ind AS 116}$ lease obligations** (debt-like rental commitments), **contingent liabilities** (e.g., a contested $\text{Rs } 400\text{ crore}$ tax dispute), and **related-party transactions**. In the live **Maruti Suzuki FY2026** walkthrough, the team practiced navigating those real disclosures—converting $\text{Rs million}$ to $\text{Rs crore}$ ($\div 10$), reading consolidated revenue ($\text{Rs } 1{,}83{,}316\text{ cr}$), *Share of profit of associates/JVs* ($\text{Rs } 2{,}591\text{ cr}$), **$\text{OCI}$** (non-core valuation swings bypassing operating profit), **Basic vs. Diluted $\text{EPS}$**, **$\text{CWIP}$** (assets under construction), and subsidiary/JV/associate schedules.
-
----
-
-# 3.3 Data Cleaning & Governance: Making Numbers Reproducible
-
-Even audited PDFs aren't analysis-ready. Worse, two analysts reading the *exact same* Balance Sheet can publish conflicting ratios simply by choosing different definitions—the **Definition Paradox**. On NovaTech's FY2025 Balance Sheet ($\text{LT Debt } 1{,}600 + \text{ST Debt } 400 = \text{Rs } 2{,}000\text{ cr}$; $\text{Cash } 400\text{ cr}$; $\text{Equity } 3{,}200\text{ cr}$), **Gross Debt-to-Equity** is $2{,}000 / 3{,}200 = 0.63$, while **Net Debt-to-Equity** is $(2{,}000 - 400)/3{,}200 = 0.50$. Gross D/E captures contractual debt-service burden (since operating cash isn't always free to pay off debt); Net D/E captures long-run **solvency** if all cash retired debt. (Keep **solvency**—long-run debt capacity—distinct from **balance-sheet liquidity**—12-month obligations—and **market-trading liquidity**—how easily shares trade.)
-
-When you pull raw extracts into a model, five structural defects show up repeatedly—and the **Five-Step Cleaning Checklist** neutralizes them:
-
-1. **Structural clutter** (merged cells, multi-row headers) $\to$ Enforce one clean row per line item.
-2. **Sign inconsistencies** (mixing positive and negative expenses) $\to$ Standardize one sign rule model-wide.
-3. **Unit mismatches** (mixing $\text{Rs crore} = 10^7$, $\text{Rs million} = 10^6$, and $\text{Rs lakh} = 10^5$) $\to$ Convert everything to **one unit** and declare it. *(In NovaTech's extract, leaving $\text{Rs } 30{,}000\text{ lakh}$ unnormalized turned a $1.60\times$ Current Ratio into an absurd $21.4\times$!)*
-4. **Prior-year restatements** $\to$ Pull both current and prior columns from the **latest** filing.
-5. **Split line items & missing rules** $\to$ Roll up economic totals (like Total Debt) and **log explicit definitions**.
-
-For cross-company or mid-year comparisons, two extra tools help: **$\text{LTM}/\text{TTM}$ calendarization** ($\text{Latest Full FY} + \text{New YTD} - \text{Prior YTD}$) aligns firms with different fiscal year-ends onto a 12-month window, and **common-size statements** scale Income Statement lines by Revenue and Balance Sheet lines by Total Assets.
-
-Underneath, **model governance** rests on three pillars: **Separation** (locked read-only raw data layer vs. calculations/presentation for a clean audit trail), **Standardization**, and **Transparency** via a **Definitions Log** tracking five choices: **Gross vs. Net Debt**, **closing vs. average balances** (for flow-over-stock ratios like returns/turnover), **$365$-day count convention**, **consolidated basis**, and **reported profit** (primary baseline, flagging genuine one-offs separately—since **non-GAAP/adjusted profit** helps strip real extraordinary items but can be abused to hide recurring costs). Finally, run the **Reproducibility Test**: delete all ratio formulas and rebuild them using *only* the locked data sheet and Definitions Log. Exact same numbers = governed model.
+*(Real-world Maruti Suzuki FY2026 walkthrough: divide reported **₹ million** by **10** to get **₹ crore**! Spot key lines like **OCI** [Other Comprehensive Income — non-core value swings like currency/investment changes bypassing operating profit], **Basic vs. Diluted EPS** [profit per share using current shares vs. including potential extra shares like employee options], and **CWIP** [Capital Work-in-Progress — factories/assets still under construction, not depreciated yet].)*
 
 ---
 
-# 3.4 Earnings Dashboard: Turning Ratios Into Decisions
+# 3.3 Cleaning Messy Data & Keeping a Rule Log
 
-Clean numbers buried in a 40-page table still won't move a room. A **financial dashboard** is a single-screen cognitive instrument built to answer **exactly one strategic question**, governed by **five core design principles**:
+Even official audited PDFs aren't Excel-ready! Worse, **two analysts using the exact same audited Balance Sheet can get different answers** if they don't state their definitions:
+- **Gross Debt-to-Equity** $= \dfrac{\text{Total Debt}}{\text{Equity}}$ → NovaTech: $2,000 / 3,200 = \mathbf{0.63}$ *(stricter: cash may be busy paying salaries, so count all debt!)*.
+- **Net Debt-to-Equity** $= \dfrac{\text{Total Debt} - \text{Cash}}{\text{Equity}}$ → NovaTech: $(2,000 - 400) / 3,200 = \mathbf{0.50}$ *(asks: what if we used all cash to pay debt?)*.
+Both are mathematically right—leaving out the label makes them look like a contradiction!
 
-1. **One question per screen** (e.g., *"How is NovaTech performing?"*—don't cram peer comparisons or *"why?"* onto it).
-2. **$5$ to $7$ visuals maximum** to respect working memory (typically 3–4 top-row **$\text{KPI}$ cards** plus 2–3 charts).
-3. **Finding-based titles** (*"Revenue growing at ~11% a year"*, not passive *"Revenue FY23–FY25"*).
-4. **Three-year minimum for trends** (one year is a snapshot; two years is just a line segment—the **Two-Year Trend Illusion**).
-5. **Visual-form matching:** column/line charts (or inline **sparklines**) for trends, **waterfall charts** for step-by-step decompositions, number cards for headline levels, and aligned **small multiples** for peer comparisons.
+**5 Common Messes & the 5-Step Cleanup:**
+1. **Broken layout** (merged cells, multi-row headers) → make clean 1-row-per-item tables.
+2. **Mixed +/- signs** (some costs negative, some positive) → pick ONE sign rule (e.g., all costs negative).
+3. **Mixed units** (mixing ₹ lakh, ₹ million, ₹ crore — e.g., entering 30,000 **lakh** instead of **300 crore** turned NovaTech's Current Ratio into an absurd $21.4\times$ instead of $1.60\times$!) → convert everything to one unit and write it in the header.
+4. **Old unrevised past years** → pull both current and prior year from the *latest* report.
+5. **Split totals** (e.g., long-term + short-term debt listed separately with no total row) → combine explicitly and **log every formula choice**.
 
-On **NovaTech's Company Earnings Dashboard (FY2023–FY2025)**, the headline picture looks strong: revenue climbs from $\text{Rs } 6{,}500\text{ cr}$ to $\text{Rs } 7{,}200\text{ cr}$ to $\text{Rs } 8{,}000\text{ cr}$ ($+11.1\%$ YoY in FY25; **$10.9\%$ 2-year $\text{CAGR}$**). Gross Margin ($35.0\%$), $\text{EBITDA}$ Margin ($20.0\%$), and Operating Margin ($16.0\%$) are flat as a table. Below the operating line, though, **Net Margin slips from $10.4\%$ to $10.1\%$**—a drop of $0.3$ **percentage points ($\text{pp}$)** (always use $\text{pp}$ for differences *between* percentages). Meanwhile, **$\text{ROE}$ is $25.3\%$** while **$\text{ROA}$ is only $12.7\%$**. By the **DuPont identity**, NovaTech's **Equity Multiplier** ($\text{Assets}/\text{Equity} = 6{,}400/3{,}200 = 2.0\times$, funding half the business with liabilities) doubles asset returns into equity returns via **financial leverage**. *(Note: an Equity Multiplier is a balance-sheet ratio, not a market valuation multiple like $\text{P/E}$.)*
+*(Two extra comparing tricks: **LTM / TTM** [Last/Trailing Twelve Months] aligns firms with different year-ends or mid-year updates using `Latest Full Year + New YTD − Prior YTD`; **Common-size** divides P&L by Sales and Balance Sheet by Assets.)*
 
-So why did Net Margin dip? If you plot Revenue ($\text{Rs } 6{,}500$–$8{,}000\text{ cr}$) and Interest Expense ($\text{Rs } 140$–$200\text{ cr}$) on sloppy dual vertical axes, you can distort the slopes however you like. Instead, **index both series to $\text{FY2023} = 100$** on one shared axis:
-
-$$
-\text{Index}_t = 100 \times \frac{\text{Value}_t}{\text{Value}_{\text{base}}}
-$$
-
-In plain English, this puts tiny and huge numbers on the same starting line so their true growth rates fight fairly. NovaTech's FY2025 **Revenue Index hits $123$** ($+23\%$), while its **Interest Expense Index shoots to $143$** ($+43\%$)—nearly twice as fast! And never forget the **Zero-Baseline Rule**: starting a bar/column axis above zero visually exaggerates modest moves into fake leaps (starting NovaTech's revenue axis at $7{,}000$ turns an $11.1\%$ bump into a fake $5\times$ jump).
-
----
-
-# 3.5 Cash Flow Dashboard: Is the Profit Actually Real?
-
-A dashboard is a gateway, not the destination. NovaTech's rising interest index raises an urgent follow-up question: **is that $\text{Rs } 810\text{ crore}$ Net Profit actually turning into bank cash?** That is **earnings quality**. Because accrual profit books sales before cash arrives, growth absorbs cash into **working capital**: increases in operating *assets* (**Inventory** and **Trade Receivables**) are **cash outflows**, while increases in operating *liabilities* (**Trade Payables**) are **cash inflows**.
-
-The Cash Flow Dashboard answers *"Is performance collected in cash?"* through **four panels**:
-
-1. **Cash Conversion of Profit** ($\text{CFO} / \text{Net Profit}$): fraction of accounting profit collected in real cash.
-2. **The Three Cash Flows**: $\text{CFO}$, $\text{CFI}$, and $\text{CFF}$ side by side to trace sources and uses.
-3. **Free Cash Flow ($\text{FCF}$)**: discretionary cash left after capital spending, available for dividends, debt payoff, or expansion:
-   $$
-   \text{FCF} = \text{CFO} - \text{CapEx}
-   $$
-   In plain English, $\text{FCF}$ is the spare cash the business can genuinely spend without borrowing or selling assets.
-4. **Cash Conversion Quality** ($\text{CFO} / \text{EBITDA}$): shows how much pre-tax operating cash profit survives working capital builds and cash taxes.
-
-Using a **waterfall profit-to-cash bridge** (indirect method) on NovaTech FY2025 makes the story crystal clear: start at **$\text{Rs } 810\text{ cr}$ Net Profit**, add back non-cash **$\text{D\&A}$ ($+320$)**, subtract the **Inventory build ($-250$)** and **Receivables build ($-230$)**, and add **Payables growth ($+20$)**. Net working capital soaked up $\text{Rs } 460\text{ cr}$, landing **$\text{CFO}$ at $\text{Rs } 670\text{ cr}$**—a solid **$82.7\%$ cash conversion of profit** and **$41.9\%$ $\text{CFO}/\text{EBITDA}$**. That divergence is largely normal for a firm growing $11.1\%$ a year.
-
-> [!warning] Red Flag Uncovered by Panels 2 & 3: Debt-Funded Dividends
-> NovaTech spent **$\text{Rs } 420\text{ cr}$ on $\text{CapEx}$**, leaving only **$\text{Rs } 250\text{ cr}$ of $\text{FCF}$**—yet it paid **$\text{Rs } 510\text{ cr}$ in dividends**! It plugged the $\text{Rs } 260\text{ cr}$ shortfall by raising **$\text{Rs } 280\text{ cr}$ in net new debt** (closing cash ticked up from $380$ to $\text{Rs } 400\text{ cr}$). Always remember: positive profit does not guarantee liquidity, a single year below $80\%$ conversion isn't automatic doom for a grower (watch *multi-year deterioration in mature firms*), and negative or insufficient $\text{FCF}$ matters even when Net Profit looks healthy.
+**3 Model-Governance Rules + Definitions Log:**
+1. **Separation:** Keep raw copied data locked on a separate sheet from calculations and final charts (so anyone can trace back to the PDF — an **audit trail**).
+2. **Standardization:** Same signs, units, and dates everywhere (**365-day year**, **consolidated** basis, **closing vs. average balances** logged explicitly).
+3. **Transparency:** Write a **Definitions Log** (gross vs. net debt, closing vs. average, 365 days, consolidated, and **reported profit** as the baseline—only flagging genuine one-offs separately, since **adjusted / Non-GAAP profit** can be abused if bosses keep excluding routine costs!).
+- **Reproducibility Test:** Delete all calculated formulas and rebuild purely from the raw sheet + Definitions Log—you must get the exact same decimals!
 
 ---
 
-# 3.6 Peer Comparison Dashboards: How Good Is NovaTech Really?
+# 3.4 Designing Clear Dashboards & the Earnings Dashboard
 
-Knowing NovaTech earns $10.1\%$ net margin and holds $63$ days of inventory doesn't tell you whether to applaud or worry until you benchmark against rivals (**Volt Edge** and the **Industry Median**). Why the **median** instead of the mean? Because one distressed competitor with $-80\%$ margin wrecks an average, whereas the median shrugs off outliers.
+*(Quick word check: **"CFO"** means Chief Financial Officer in job titles, and **Cash Flow from Operations** in financial reports!)*
 
-Rather than burying 18 numbers in an exhausting spreadsheet table, use **six paired bar panels (small multiples)**—keeping **focal company (dark blue, always left)**, **primary competitor (muted slate, middle)**, and **industry median (light gray, right)**. Pick your chart form by data shape: **paired bar panels** (few peers, several metrics), **bullet charts** (few peers, tight space), or **ranked bar charts** (many peers, one metric).
+A **financial dashboard** is a **single screen built to answer ONE clear question** using a clear hierarchy: 3–4 big headline numbers (**KPIs** = Key Performance Indicators) across the top, backed by 2–3 charts below.
 
-Crucially, financial metrics have opposite **polarities**—higher is better for Net Margin or $\text{ROE}$, while **lower is safer/better** for Debt-to-Equity and Inventory Days. Lock a single subtraction order:
+**The 5 Dashboard Rules:**
+1. **One question per screen** (don't jam earnings, cash flow, and rivals onto one cluttered page).
+2. **5 to 7 visuals maximum** (keeps human memory from overloading).
+3. **Finding-based titles:** Say the takeaway (*"Revenue growing ~11% a year"*), NOT a boring label (*"Revenue FY23–25"*).
+4. **At least 3 years for trends:** 1 year is a photo, 2 years is just a straight line between two dots—you need 3+ to see a real trend!
+5. **Pick the right chart for the job:** Over time → line/column charts (or tiny inline **sparklines**); step-by-step breakdowns (profit-to-cash or margin drop) → **waterfall chart** (bars stepping up/down from start to finish); headline stats → number cards; comparing peers → **small multiples** (identical mini-charts side by side).
 
-$$
-\text{Gap} = \text{Company Value} - \text{Industry Median}
-$$
+## NovaTech's Earnings Dashboard (FY2023–FY2025)
 
-In plain English, always measure how far NovaTech sits above ($+$) or below ($-$) the typical rival—then check polarity before celebrating! Apply the **Polarity Flagging Rule (Double Cueing)** on negative-polarity watch items: (1) write an explicit cue (*"Lower is safer"* / *"Lower is better"*), and (2) switch the focal bar from blue to **warning rust/coral**.
+- **Top Row (4 KPI Cards):** Sales ₹8,000 cr (+11.1% $YoY$, 10.9% 2-yr $CAGR$) | Operating Margin **16.0%** (flat 3 yrs) | Net Margin **10.1%** (slipped from 10.4% → 10.3% → 10.1%, i.e., **−0.3 pp** [percentage points]) | $ROE$ **25.3%** vs. $ROA$ **12.7%** (gap = **12.6 pp**, doubled by $2.0\times$ Equity Multiplier leverage!).
+- **Bottom Row:** 3-year sales column chart + margin staircase waterfall ($35\% \to 20\% \to 16\% \to 10.1\%$) + **indexed** Sales vs. Interest chart (FY23 = 100 → Sales **123**, Interest **143**!).
+- **Takeaway:** Core business is steady, but **fast-growing loan interest is quietly squeezing final profit**.
 
-| Metric | NovaTech | Median | Polarity | Gap | Readout |
-| :--- | ---: | ---: | :--- | ---: | :--- |
-| **Net Margin** | $10.1\%$ | $9.0\%$ | Higher ($+$) | $+1.1\text{ pp}$ | Strength |
-| **$\text{ROE}$** | $25.3\%$ | $20.0\%$ | Higher ($+$) | $+5.3\text{ pp}$ | Clear leader |
-| **Revenue Growth** | $11.1\%$ | $8.5\%$ | Higher ($+$) | $+2.6\text{ pp}$ | Clear leader |
-| **Current Ratio** | $1.60\times$ | $1.50\times$ | Higher ($+$) | $+0.10\times$ | Marginal strength |
-| **Gross D/E** | $0.63$ | $0.50$ | Lower ($-$) | $+0.13$ | **Watch item** (rust/coral) |
-| **Inventory Days** | $63\text{ d}$ | $55\text{ d}$ | Lower ($-$) | $+8\text{ d}$ | **Watch item** (rust/coral) |
-
-*(**Inventory Days** uses the 365-day rule: $(\text{Inventory}/\text{COGS})\times 365$.)* The verdict echoes the cash flow screen: NovaTech beats peers on growth, profit, and liquidity, yet carries **higher leverage** and **slower inventory turnover**. Watch the four peer-benchmarking traps: never mix incompatible scales on one axis, never treat the median as a strategic *target* (it's only context), don't confuse spotting a gap with explaining its root cause, and keep the peer set homogeneous. Follow the **8-step checklist**: check polarity, match visual form, lock colors/order, double-cue risks, print gaps directly, synthesize a verdict, schedule root-cause follow-ups, and disclose peer limits.
-
----
-
-# 3.7 Forward Scenarios: Stress-Testing Tomorrow Without False Precision
-
-Saying *"FY2026 revenue will be $\text{Rs } 8{,}880\text{ crore}$"* sounds confident—and hides all the assumptions behind it. Forward dashboards replace single-point guesses with **driver-based scenario ranges**, visually separated by a vertical **History vs. Assumptions boundary**. Everything builds on **Four Pillars**: an explicit **Driver** (revenue growth $g$), a historical **Anchor** (NovaTech's $\sim 10.9\%$ 2-yr $\text{CAGR}$ anchors base $g = 11\%$), conditional **Scenarios** (Pessimistic/Bear, Base, Optimistic/Bull—deterministic *"what-if"* paths, *not* probability distributions summing to $100\%$), and the **Range** (which is the real finding, not one number).
-
-A **Fan Chart** shows actual history as one solid line fanning out into colored dashed lines using three simple mechanics ($\text{Rev}_{t+1} = \text{Rev}_t(1+g)$, $\text{EBIT}_{t+1} = \text{Rev}_{t+1}\times m_{\text{op}}$, and $\text{Interest Coverage}_{t+1} = \text{EBIT}_{t+1}/I$). Holding NovaTech's operating margin at $m_{\text{op}} = 16.0\%$ and fixed interest at $I = \text{Rs } 200\text{ cr}$:
-
-| FY2026 Scenario | Growth ($g$) | Revenue ($\text{Rs cr}$) | $\text{EBIT}$ ($\text{Rs cr}$) | Interest Coverage |
-| :--- | ---: | ---: | ---: | ---: |
-| **Pessimistic (Bear)** | $+5\%$ | $8{,}400$ | $1{,}344$ | **$6.7\times$** |
-| **Base** | $+11\%$ | $8{,}880$ | $1{,}421$ | $7.1\times$ |
-| **Optimistic (Bull)** | $+15\%$ | $9{,}200$ | $1{,}472$ | $7.4\times$ |
-
-The **revenue range is $\text{Rs } 800\text{ cr}$** and the **$\text{EBIT}$ range is $\text{Rs } 128\text{ cr}$**. Even if growth gets chopped in half to $5\%$, $\text{EBIT}$ still covers interest **$6.7\times$**—solid near-term solvency resilience.
-
-Be careful with three traps: don't treat Base Case as a forecast, don't treat Bear/Base/Bull as probabilities, and don't keep operating margin constant under huge volume shocks. Big swings trigger **operating leverage**—fixed *operating* costs sitting *above* $\text{EBIT}$ (like plant rent, depreciation, and permanent staff) amplifying margin gains in booms and pain in slumps (contrast with **financial leverage**, where fixed *interest* sits *below* $\text{EBIT}$).
-
-> [!summary] The Five-Step Financial Analytics Framework (Week 3 Synthesis)
-> **Compute** verified ratios (clean data + Definitions Log) $\to$ **Trend** over $\ge 3$ years $\to$ **Benchmark** against homogeneous peers with polarity cues $\to$ **Synthesize** verdict + forward stress tests $\to$ **Visualize** on disciplined single-screen dashboards.
+> [!warning] Three Classic Chart Tricks to Never Use
+> 1. **Dual-axis distortion (use Base-100 Indexing instead!):** Putting ₹8,000 cr Sales on the left axis and ₹200 cr Interest on the right axis lets you stretch either scale to hide or fake trends. Resetting both to **100 in Year 1** instantly proves interest grew **+43%** vs. sales **+23%**!
+> 2. **Cut-off bar axes (The Zero-Baseline Rule):** Bar/column charts **must ALWAYS start at 0**! Starting NovaTech's sales axis at ₹7,000 cr turns a modest +11.1% jump (7,200 → 8,000) into a fake **5$\times$ taller bar** (height 200 vs. 1,000)!
+> 3. **Two-year trend illusion:** ₹100 cr → ₹150 cr looks like "+50% rocket growth" even if Year 3 crashes to ₹80 cr!
 
 ---
 
-# 3.8 Experiential Learning Lab: Python Pipeline & Hidden Red Flags
+# 3.5 The Cash Flow Dashboard (Checking Earnings Quality)
 
-In the **Arka Capital Advisors** lab, you move from tidy annual tables into a real, messy Excel workbook (`AFA1_Week3_Lab_Data.xlsx`) to deliver executive Matplotlib dashboards and a 150–200-word **credit committee memo** with proposed **lending covenants** (e.g., debt-to-equity ceilings or $\text{FCF}$-tied dividend limits). Four tabs mix granularities and units: `SalesCube` ($\sim 8{,}993$ **$\text{ERP}$** invoice rows in $\text{Rs lakh}$), `Monthly_PL` ($39$ months FY23–Q1 FY26 in $\text{Rs lakh}$), `BalanceSheets` (FY24–FY25 in $\text{Rs crore}$), and `CashFlow_FY2025` ($\text{Rs crore}$). The `fy_of` helper maps April–December to calendar year $+1$ and keeps Jan–March in the same year, excluding partial `FY2026` (Q1 only) from full-year totals.
+Earnings Dashboard asks *"Is it performing?"* **Cash Flow Dashboard** asks *"Did that profit actually arrive in cash?"* (Remember: Week 3's dataset uses NovaTech $CFO = ₹670\text{ cr}$, $CapEx = ₹420\text{ cr}$, Net Borrowings $= +₹280\text{ cr}$, Opening Cash $= ₹380\text{ cr}$, Closing Cash $= ₹400\text{ cr}$.)
 
-The Python workflow runs in four stages:
-- **Part A (Hygiene & Tie-Out):** `drop_duplicates()` catches **$8$ duplicated $\text{ERP}$ invoice rows** (systems re-posts) that overstated raw cube revenue by **$\sim \text{Rs } 1{,}962\text{ lakh}$ ($\text{Rs } 19.62\text{ cr}$)**. After cleaning, `SalesCube` ties out *exactly* to `Monthly_PL` across all 39 months and matches consolidated FY23–FY25 totals ($\text{Rs } 6{,}500 / 7{,}200 / 8{,}000\text{ cr}$).
-- **Part B (Revenue Quality $2\times 2$ Dashboard):** Peeking inside invoices exposes risks invisible in consolidated statements: recurring **Oct–Nov festive spikes**, product mix (hardware + **$\text{AMC}$** services), **gross margin erosion in wearables** (earbuds and smartwatches, hidden beneath the flat $35.0\%$ consolidated margin!), and **single-buyer concentration** as **BrightBuy Retail** jumps from **$12\%$ to $18\%$** of sales.
-- **Part C (Executive Matplotlib Dashboards):** Clean helpers (`strip()` removes chartjunk spines; `card()` draws uniform $\text{KPI}$ cards; locked palette uses navy/slate/gray for context, green for inflows/bull, red for outflows/risks) plus automated `assert` tests (`cfo == 670`, `fcf == 250`, Base FY26 revenue `== 8880`, Bear coverage `== 6.7`).
-- **Part D (Credit Memo & 5 Red Flags):** (1) Interest outpacing sales ($143$ vs. $123$ index), (2) debt-funded dividends ($\text{Rs } 510\text{ cr}$ paid vs. $\text{Rs } 250\text{ cr}$ $\text{FCF}$), (3) $\text{Rs } 460\text{ cr}$ working capital drain + peer lag ($0.63$ D/E, $63$ inventory days), (4) wearables margin erosion *(cube-only)*, and (5) BrightBuy concentration rising $12\% \to 18\%$ *(cube-only)*.
+**Four-Panel Layout & NovaTech Numbers:**
+1. **Profit vs. $CFO$ (Cash Conversion of Profit):** $CFO / \text{Net Profit} = 670 / 810 = \mathbf{82.7\%\ (\approx 0.83)}$ — healthy! *(Visual bridge waterfall: ₹810 profit + ₹320 $D\&A$ − ₹250 inventory − ₹230 customer bills + ₹20 supplier bills = ₹670 $CFO$; ₹460 cr absorbed by working capital.)*
+2. **Three Cash Flows side by side:** $CFO = +670$, $CFI = -420$, $CFF = +280 - 510 = -230$ → Net change **+₹20 cr** ($380 + 20 = ₹400\text{ cr}$).
+3. **Free Cash Flow ($FCF = CFO - CapEx$):** $670 - 420 = \mathbf{₹250\text{ cr}}$ leftover cash. **RED FLAG:** NovaTech paid **₹510 cr** in dividends—more than double $FCF$!—plugging the **₹260 cr hole** with **₹280 cr of new debt**.
+4. **Cash Conversion Quality ($CFO / EBITDA$):** $670 / 1,600 = \mathbf{41.9\%}$ (strips out $D\&A$ to show how much cash operating profit survived taxes & working capital).
 
-> [!warning] Stretch Lab Trap: The Partial-Year Comparison Illusion
-> Plotting partial **Q1 FY2026** ($\text{Rs } 1{,}918.08\text{ cr}$) beside full-year **FY2025** ($\text{Rs } 8{,}000\text{ cr}$) manufactures a fake **$-76.0\%$ revenue collapse**. Switching to a **like-for-like** comparison against **Q1 FY2025** ($\text{Rs } 1{,}728.00\text{ cr}$) reveals steady **$+11.0\%$ YoY growth**!
+*(3 traps to remember: (1) high profit $\neq$ lots of cash; (2) cash conversion below 80% isn't automatically evil for fast-growing firms—worry when it **keeps falling in a mature firm**; (3) negative $FCF$ **IS** a warning sign even with positive profit, because dividends/bills must rely on new debt or selling shares!)*
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# 3.6 Peer Comparison Dashboard (Beating Rivals?)
 
-## Key Terms & Plain-English Meanings
+An 18-number raw peer table forces readers to do exhausting mental subtraction. Replace it with **6 paired mini bar charts ("small multiples")**, keeping **one fixed color & spot** across every chart: NovaTech (**dark blue, left**), VoltEdge (**slate blue, middle**), Industry Median (**light gray, right** — always **median**, never mean, so one crashing rival doesn't wreck the benchmark!).
 
-| Term | Plain-English Meaning |
+**Pick the visual by shape:** Few peers + several metrics → **paired bar panels**; few peers + tiny space → **bullet chart** (compact bar + target tick); many peers + 1 metric → **ranked bar chart**. Every panel needs: metric + unit title, **zero baseline**, fixed bar order, and **direct gap printed on the chart**.
+
+## Metric Direction ("Polarity") & Double Cueing
+
+Not every metric is "higher = better"!
+- **Positive polarity (higher = better):** Net Margin, $ROE$, Sales Growth, Current Ratio.
+- **Negative polarity (lower = better/safer):** Debt-to-Equity, Inventory Days.
+
+Compute $\text{Gap} = \text{Company} - \text{Median}$. **Double Cueing Rule** on negative-polarity charts: (1) write *"Lower is safer/better"* right on the chart, AND (2) recolor the company's bar from blue to **warning rust/coral red** when it's worse than the median!
+
+| Metric | NovaTech | Median | Better Direction | Gap | Visual Flag |
+| :--- | :---: | :---: | :--- | :---: | :--- |
+| Net Margin / $ROE$ / Growth / Current | 10.1% / 25.3% / 11.1% / 1.60$\times$ | 9.0% / 20.0% / 8.5% / 1.50$\times$ | Higher ($+$) | +1.1 / +5.3 / +2.6 pp / +0.10$\times$ | Blue (Strengths!) |
+| **Debt-to-Equity** | **0.63** | 0.50 | **Lower ($-$)** | **+0.13** | **Red/Rust + "Lower is safer"** |
+| **Inventory Days** | **63 days** | 55 days | **Lower ($-$)** | **+8 days** | **Red/Rust + "Lower is better"** |
+
+*(4 peer traps: never mix different units like %, $\times$, and days on one shared axis; median is just a reference, not a goal; charts show **where** gaps are, not **why** [you still need DuPont!]; make sure peers are truly comparable. **8-Step Checklist:** polarity → chart type → lock colors/order → double cueing → print gaps → verdict → follow-up root-cause check → disclose peer limits.)*
+
+---
+
+# 3.7 Future Scenarios Dashboard ("What If Next Year Is Worse?")
+
+Saying *"Next year's sales will be exactly ₹8,880 crore"* sounds smart—and is almost guaranteed to be wrong (**false precision**). Replace single guesses with **bounded "what-if" ranges** built on two ideas:
+1. Draw a clear vertical line between **History (actual audited past, solid line)** and **Assumptions (future guesses, dashed lines)**.
+2. **4 Pillars:** **Driver** (the knob we turn, e.g., sales growth $g$) → **Anchor** (past history justifying the middle guess: ~10.9% $CAGR \implies$ **11% Base**) → **Scenarios** (**Pessimistic/Bear**, **Base**, **Optimistic/Bull** — plain "what-if" stories, *not* exact probabilities!) → **Range** *(the spread itself is the finding!)*.
+
+**NovaTech FY2026 Fan Chart & Loan Stress Test** (FY25 sales ₹8,000 cr, flat 16.0% operating margin, fixed ₹200 cr interest):
+
+| Scenario | Growth Guess ($g$) | Projected Sales | Operating Profit ($EBIT$ @ 16%) | Interest Coverage ($\div 200$) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Pessimistic (Bear)** | +5% | ₹8,400 cr | ₹1,344 cr | **6.7$\times$** *(still safe!)* |
+| **Base** | +11% | ₹8,880 cr | ₹1,421 cr | **7.1$\times$** |
+| **Optimistic (Bull)** | +15% | ₹9,200 cr | ₹1,472 cr | **7.4$\times$** |
+
+- **Spreads:** Sales range **₹800 cr**; $EBIT$ range **₹128 cr**. Even if growth gets cut in half to 5%, NovaTech still covers interest **6.7$\times$**!
+
+> [!warning] Three Forecasting Traps (and Operating vs. Financial Leverage)
+> 1. Don't treat the Base Case as a promised prediction.
+> 2. Don't treat Bear/Base/Bull as probabilities adding up to 100%—reality can land *outside* the range!
+> 3. **Constant margin fails in huge crashes/booms** because of **operating leverage** (fixed *running* costs above $EBIT$, like plant rent and permanent staff—if sales crash 30% or jump 40%, profit swings *way* more than sales!). *(Compare with **financial leverage**, where fixed loan interest sits below $EBIT$.)*
+
+**5-Step Week 3 Master Plan:** `1. Compute` (cleaned + Definitions Log) → `2. Trend` (3+ yrs) → `3. Benchmark` (fair peers + polarity flags) → `4. Synthesize` (verdict + scenario stress tests) → `5. Visualize` (clean 1-screen dashboards).
+
+---
+
+# 3.8 Python EL Lab: Finding Hidden Clues in Invoice Data
+
+Acting for **Arka Capital Advisors**, you prepare dashboards and a 150–200 word **Credit Committee Memo** (a short loan-approval report—recommending whether to lend and what safety rules, or **lending covenants**, like debt limits or dividend caps tied to $FCF$, to require).
+
+The Excel file has **4 tabs** *(watch the units!)*:
+- `SalesCube` (~8,993 individual sales invoices, **₹ lakh** — exported from an **ERP** billing system, which tracks **SKUs** [individual product models] and **AMCs** [yearly maintenance contracts]).
+- `Monthly_PL` (39 months: 3 full fiscal yrs + Q1 FY2026, **₹ lakh**).
+- `BalanceSheets` (FY24–FY25, **₹ crore**).
+- `CashFlow_FY2025` (**₹ crore**).
+
+*(Unit fix: divide lakh by **100** to get crore! Date fix: Apr–Dec of year $y$ belongs to Indian fiscal year `FY(y+1)`; Jan–Mar belongs to `FY(y)`. And `FY2026` only has **3 months [Q1]**—never plot it next to 12-month years!)*
+
+**What Python Caught That Summary Reports Completely Hid:**
+1. **8 Duplicate Invoices (`drop_duplicates()`):** A billing-system glitch double-posted 8 rows, faking **~₹1,962 lakh (~₹19.62 cr)** extra sales! Removing them made monthly sums match `Monthly_PL` **to the exact rupee** (diff = 0).
+2. **Revenue Quality Dashboard (2$\times$2):** (a) Recurring **Oct–Nov festive spikes**; (b) product mix; (c) **falling gross margins on wearables (earbuds & smartwatches)** hidden underneath a flat 35% company-wide margin!; (d) **customer concentration risk**—one retail chain (**BrightBuy Retail**) grew from **12% → 18%** of total sales!
+3. **Clean Matplotlib Dashboards + Automated Checks (`assert`):** Remove top/right chart borders (`strip()`), consistent KPI cards (`card()`), fixed colors (dark blue = company, green = good/inflows, red = warning/outflows/bear case).
+4. **Partial-Year Comparison Trap (Stretch Exercise):** Putting Q1 FY2026 (**₹1,918.08 cr**) next to full-year FY2025 (**₹8,000 cr**) fakes a crazy **−76.0% sales crash**! Comparing **Q1 FY2026 vs. Q1 FY2025 (₹1,728.00 cr)** reveals the truth: **+11.0% growth**, right on trend!
+
+**All 5 Red Flags in the Loan Memo:** (1) Interest outpacing sales (143 vs. 123); (2) debt-funded dividends (₹510 cr vs. ₹250 cr $FCF$); (3) ₹460 cr working-capital build, higher debt (0.63 vs. 0.50), slower stock (63 vs. 55 days); (4) **earbuds/smartwatches margin drop** *(invoice-only clue!)*; (5) **BrightBuy Retail 12% → 18%** *(invoice-only clue!)*.
+
+*(Next up: **Part II — Week 4** flips from looking backward at past reports to looking forward—how a company decides which BIG new projects deserve its money.)*
+
+---
+
+# Quick Exam Cheat Sheet
+
+## Plain-English Word List
+
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Flow vs. Stock** | Period accumulation (IS, CFS) vs. point-in-time snapshot (Balance Sheet) |
-| **Consolidated Statements** | Parent + controlled subsidiaries combined, internal transfers eliminated (default) |
-| **Unqualified vs. Qualified Opinion** | Clean audit bill of health (*unqualified*) vs. flagged reservations (*qualified*) |
-| **$\text{Ind AS 116}$ / Contingent Liability** | Debt-like lease commitments / unbooked potential claims (e.g., tax disputes) |
-| **Gross vs. Net D/E** | Total debt vs. debt minus cash, divided by shareholders' equity |
-| **$\text{LTM}$ ($\text{TTM}$)** | Rolling 12-month window (`Latest Full FY + New YTD - Prior YTD`) |
-| **Equity Multiplier / DuPont** | $\text{Assets}/\text{Equity}$; explains how financial leverage amplifies $\text{ROA}$ into $\text{ROE}$ |
-| **Percentage Points ($\text{pp}$)** | Absolute gap between two percentages (avoids confusion with relative $\%$ change) |
-| **Earnings Quality & $\text{FCF}$** | How well accrual profit turns into cash; $\text{FCF} = \text{CFO} - \text{CapEx}$ |
-| **Polarity / Double Cueing** | Higher-better vs. lower-safer metrics; cue with text label *and* warning color |
-| **Operating vs. Financial Leverage** | Fixed *operating* costs above $\text{EBIT}$ vs. fixed *interest* costs below $\text{EBIT}$ |
-| **Lending Covenants** | Loan conditions protecting lenders (e.g., D/E cap, $\text{FCF}$-tied dividend limits) |
+| **Going concern / Matching** | Assuming the business stays open / counting product cost only when that unit actually sells. |
+| **Standalone vs. Consolidated** | Parent alone vs. entire corporate family combined (with internal sales removed — default!). |
+| **Subsidiary / JV / Associate** | >50% owned (add 100% sales) / 50% shared control / 20%–50% owned (profit share line only, ₹0 sales). |
+| **SEBI / Ind AS / Audit opinion** | India's market regulator / accounting rules / **"unqualified"** = clean pass; **"qualified"** = warning! |
+| **Contingent liability / Related party** | Possible future bill (like lawsuit) in footnotes / deals with promoters or family firms. |
+| **OCI / Diluted EPS / CWIP** | Non-core value swings / profit per share incl. future options / buildings still under construction. |
+| **Gross vs. Net Debt** | Total loans owed vs. loans *minus* cash sitting in the bank. |
+| **LTM / TTM** | Last 12 months (`Latest FY + New YTD − Prior YTD`), handy for mid-year or mismatched dates. |
+| **KPI / Sparkline / Waterfall / Small multiples** | Key headline number / mini inline trend line / step-up-down bridge chart / identical mini peer charts. |
+| **Polarity & Double Cueing** | Whether higher or lower is better; flag worse-than-median risk bars with **red color + text cue**. |
+| **Operating vs. Financial Leverage** | Fixed running costs (rent, staff) magnifying $EBIT$ vs. fixed loan interest magnifying Net Profit. |
+| **ERP / SKU / AMC / Covenant** | Company billing system / single product model / yearly service contract / loan safety rule. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-- **Compare the three financial statements & linkages:** Define flow vs. stock, matching principle ($\text{COGS}$ vs. Inventory vs. $\text{SG\&A}$), consolidation thresholds ($>50\%$, $50\%$, $20\text{--}50\%$, $<20\%$), and trace how $\text{PAT}$, $\text{D\&A}$, $\text{CapEx}$, and $\text{CFF}$ tie out to $\text{Assets} - (\text{L\&E}) = 0$.
-- **How to source and govern financial data reliably:** Walk through the 3-layer hierarchy (*screen on platforms, verify in filings*), $\text{SEBI}$ 45/60-day timelines, why footnotes matter, the 5 raw defects + 5-step cleaning checklist, Definitions Log (5 items), and the Reproducibility Test.
-- **Evaluate a dashboard or critique a misleading chart:** Cite the 5 core design principles (1 question, 5–7 visuals, finding-based titles, $\ge 3$-year trends, visual-form matching) and spot manipulation (truncated axes, dual axes vs. base-100 indexing, two-year illusion, partial-year bars).
-- **Assess NovaTech's earnings quality & peer standing:** Contrast flat operating margin ($16.0\%$) with rising interest index ($143$ vs. $123$), walk the profit-to-cash waterfall ($810 \to \text{CFO } 670$, $82.7\%$ conversion, $\text{FCF } 250$ vs. dividends $510$), and read polarity-aware peer gaps (strengths vs. D/E $+0.13$ and inventory days $+8\text{ d}$).
-- **Build a forward forecast & credit recommendation:** Explain the 4 driver-based pillars, History vs. Assumptions boundary, Fan Chart range ($8{,}400\text{--}9{,}200\text{ cr}$ rev, Bear coverage $6.7\times$), why cube-level data is essential (wearables erosion, BrightBuy $12\% \to 18\%$), and propose covenants.
-
-## Common Traps to Avoid
-
-- **Interest/dividends *received* in $\text{CFF}$:** Wrong—returns on idle cash investments go in **$\text{CFI}$**; only payments to *your own* capital providers go in $\text{CFF}$.
-- **Mixing up "qualified" audit opinions:** *Unqualified* = clean; *qualified* = problem flagged.
-- **Comparing incompatible units or periods:** Always normalize $\text{Rs lakh}$ ($\div 100$) and $\text{Rs million}$ ($\div 10$) to $\text{Rs crore}$, and never plot partial Q1 FY26 beside full FY25.
-- **Equating high profit, scenarios, or industry medians with certainty:** Positive profit can mask debt-funded dividends; scenarios are conditional *"what-ifs"* (not probabilities); and the industry median is context, not a target.
+1. **"Why use Consolidated instead of Standalone statements—and how do ownership % rules work?"** — Standalone hides subsidiaries and lets internal group sales distort reality; Consolidated treats the group as one company (removing inter-company sales). Explain >50% (100% line-by-line), 50% JV, 20%–50% associate (equity-method profit line only, zero sales), <20% passive.
+2. **"Why shouldn't analysts rely only on stock-screener websites?"** — They are secondary tools that merge/rename lines (e.g., quietly showing Net Debt instead of Gross Debt). Rule: **screen on platforms, verify in official audited Annual Reports & footnotes** (check audit opinion, Ind AS 116 leases, lawsuits, related-party deals).
+3. **"Name 5 rules of a good financial dashboard and 3 chart tricks to avoid."** — One question/screen, 5–7 visuals max, finding-based titles, 3+ year trends, right chart type. Avoid **truncated bar axes** (always start at 0!), **dual axes** (index both to 100 instead!), and **2-year trend illusions**.
+4. **"How do you compare peers clearly on a dashboard?"** — Use the **median** (outlier-safe), fixed colors/positions, paired mini-panels (one unit per panel), print exact `Company − Median` gaps, and apply **double cueing** (red bar + text note) on "lower is better" risk metrics like $D/E$ and Inventory Days.
+5. **"Why can summary statements miss important business risks?"** — Give the Week 3 Python lab proof: duplicate ERP invoices (₹19.62 cr fake sales), falling margins on specific products (earbuds/smartwatches masked by flat 35% company margin), single-buyer dependence (BrightBuy 12% → 18%), and the **partial-year trap** (comparing 3-month Q1 FY26 to 12-month FY25 fakes a −76% crash when true growth is +11%).

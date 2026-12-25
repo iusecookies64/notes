@@ -1,243 +1,194 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Dense neural networks break down on images because flattening pixels destroys 2D geometry and blows up parameter counts; Convolutional Neural Networks (CNNs) solve this by reusing tiny sliding filters to build a hierarchy of visual features, pairing cleanly with transfer learning, imbalance-aware metrics, and smart regularisation to perform reliably even with limited data.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Deep Learning/Week 2 - Convolutional Neural Networks (CNNs).md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** Why do standard neural networks fail miserably on photos, how do Convolutional Neural Networks (CNNs) actually "see" shapes efficiently, and how do we evaluate, regularize, and reuse pre-trained vision models?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Deep Learning/Week 2 - Convolutional Neural Networks (CNNs).md>)
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: Giving Neural Networks Eyes
 
-Imagine handing a photograph to a standard Week 1 fully connected network. To even accept the image, that network demands you chop the 2D grid into one giant, flat ribbon of numbers—throwing away which pixels sit next to which, exploding your weight count into the tens of millions, and forgetting how to recognize a cat the instant it steps three pixels to the left. Week 2 is the story of how deep learning fixed that mistake by redesigning neural networks around how images actually work.
+In Week 1, a plain fully connected network handled a 30-column spreadsheet effortlessly. Try feeding a photo into that same network, and everything blows up: unrolling a picture into one giant 1-D list rips apart neighboring pixels and creates tens of millions of weights on Layer 1 alone!
 
-Across four connected sections, you'll follow a clean engineering arc. First (**2.1**), we build the core CNN toolbox—sliding filters, padding, stride, and pooling—to extract spatial features without drowning in weights. Next (**2.2**), we bolt a decision-making head onto those features and discover a massive shortcut: **transfer learning**, where instead of training from scratch on tiny datasets, we borrow visual knowledge from giant pretrained models. Then (**2.3**), because good models can still lie on skewed data or memorize training noise, we bring in honest evaluation metrics (beyond misleading accuracy) and three frontline regularisers. Finally (**2.4**), we step into a real PyTorch lab on CIFAR-10 comparing a from-scratch VGG-style CNN against pretrained ResNet-18—complete with a classic real-world plot twist where a silent CSV bug hijacked the labels and taught an unforgettable debugging lesson.
+**Convolutional Neural Networks (CNNs)** solve this by scanning small, reusable magnifying glasses (**filters**) across the 2-D picture—just like human vision builds up from tiny edges to textures to whole objects. Week 2 walks through the full stack: **how convolutions and pooling extract visual features** (`2.1`) → **turning feature maps into class labels & reusing pre-trained brains via transfer learning** (`2.2`) → **honest metrics under class imbalance & CNN regularizers** (`2.3`) → **a PyTorch CIFAR-10 showdown (plus catching a sneaky real-world data bug!)** (`2.4`).
+
+```mermaid
+flowchart LR
+    A["Raw Image (H x W x 3)"] --> B["2.1 Conv + ReLU + Pool Backbone"]
+    B --> C["2.2 Flatten/GAP + Dense Head"]
+    C --> D["2.3 Metrics & Regularization"]
+    D --> E["2.4 CIFAR-10 Lab: Scratch vs ResNet-18"]
+```
 
 ---
 
-# 2.1 CNN Architecture and Feature Extraction
+# 2.1 CNN Architecture & Feature Extraction
 
-## Why Flat Dense Networks Fail on Images
+## Why Standard Fully Connected Networks Fail on Images
 
-To a computer, a grayscale image is a 2D grid of pixel intensities (usually integers in $[0, 255]$) of shape $H \times W$. A color image stacks three of those planes—Red, Green, and Blue (**RGB**)—into a 3D tensor of shape $H \times W \times 3$, where each plane is a **channel**.
+Computers see a **grayscale** picture as a 2-D grid ($H \times W$) of **pixel** brightness numbers ($0$–$255$), and a color photo as three stacked grids (**Red, Green, Blue — RGB**) forming a 3-D **tensor** ($H \times W \times 3$), where each color plane is a **channel**. Feeding this into a Week 1 dense layer triggers **three fatal failures**:
+1. **Destroys 2-D Neighborhoods (Flattening):** Unrolling a $256 \times 256$ image into a 1-D vector of **$65{,}536$ numbers** ($196{,}608$ for RGB!) pushes vertically touching pixels $256$ slots apart—tearing up edges and shapes.
+2. **Parameter Explosion, Overfitting & Bottlenecks:** Connecting $65{,}536$ pixels to just $1{,}000$ hidden neurons takes **$65.5\text{ million}$ weights** in Layer 1 alone! That explodes memory/compute and lets the model memorize training noise.
+3. **The Location Problem (No Shift Tolerance):** Every pixel position gets its own dedicated weight. Move a cat 20 pixels to the right (**geometric translation**), and totally different weights fire—the network has to relearn "cat" at every spot!
 
-Feed that 3D grid into a standard dense layer and three things immediately go wrong:
+## Three CNN Superpowers
 
-1. **Spatial Geometry Gets Shredded:** Dense layers only read 1D vectors, so the image has to be flattened row by row. Pixels sitting right above and below each other suddenly land $W$ indices apart, erasing local edges, corners, and contours.
-2. **Parameter Explosion, Overfitting, and Compute Pain:** In the worked example, flattening a modest $256 \times 256$ grayscale image produces $65{,}536$ inputs (or $196{,}608$ for RGB). Connecting that grayscale vector to just $1{,}000$ hidden neurons costs **65.5 million weights in the very first layer alone** ($O(H \cdot W \cdot C \cdot d_{\text{hidden}})$). With that many knobs to turn, the network happily memorizes pixel noise while chewing through memory and compute.
-3. **The Location Problem:** Because each pixel coordinate owns its own private weights, shifting an object horizontally or vertically—a geometric **translation**—sends it into a totally different set of weights. The network has to relearn the same object at every position.
+1. **Local Receptive Fields & Weight Sharing:** Instead of looking at every pixel at once, a small learnable grid (like $3 \times 3$ or $5 \times 5$) called a **convolutional filter** (or **kernel**) slides across the image, inspecting one small local patch (**local receptive field**) at a time. **Weight sharing** reuses the *exact same* filter weights everywhere—so detecting a vertical edge anywhere in a giant photo takes just $3 \times 3 = 9$ spatial weights!
+   > [!warning] Overloaded Term: "Kernel" & "Channel"
+   > - **Kernel:** In CNNs = a small learnable filter grid; in GPUs = a parallel CUDA code routine; in SVMs = a similarity math function.
+   > - **Channel:** At the input = physical color planes (1 grayscale, 3 RGB); inside hidden layers = stacked 2-D outputs of different learned filters.
+2. **Spatial Hierarchy of Vision:** Stacking layers divides visual understanding naturally: **Early layers** spot basic edges/corners/colors $\to$ **Middle layers** combine them into textures/parts (fur, wheels, eyes) $\to$ **Deep layers** recognize full objects (faces, cars).
+3. **Translation Equivariance + Pooling = Translation Invariance:**
+   - **Translation equivariance** ($f(T(\mathbf{x})) = T(f(\mathbf{x}))$): Convolution *alone* shifts its output map when the object shifts.
+   - **Translation invariance** ($f(T(\mathbf{x})) = f(\mathbf{x})$): Pairing convolution with **pooling** (summarizing local neighborhoods) ignores tiny pixel shifts so the network recognizes the object anywhere!
 
-## The CNN Breakthrough: Local Filters, Weight Sharing, and Hierarchy
+## Convolutional Layers: Filters, Feature Maps, Stride & Padding
 
-CNNs dodge all three traps with three elegant ideas. First, instead of staring at the entire image at once, a **convolutional filter** (or **kernel**) is a tiny learnable patch—typically $3 \times 3$ or $5 \times 5$—that slides across the image, inspecting a **local receptive field** at a time. Second, through **weight sharing**, the *exact same* filter weights are reused at every position. Detecting a vertical edge anywhere in the frame now takes only $3 \times 3 = 9$ spatial weights regardless of image size, slashing parameters and curing the location problem.
+At every stopping spot, a filter computes an **element-wise dot product** (multiply overlapping numbers and sum them up) to output one score. *(Fun fact: deep learning "convolution" is technically **cross-correlation** without flipping the filter—it makes zero difference because backpropagation learns the weights anyway!)* For example, sliding a $3 \times 3$ vertical-edge filter (`+1` left column, `0` middle, `-1` right) across a bright-to-dark $5 \times 5$ boundary scores **$+30$** right on the edge and **$0$** on uniform areas.
 
-Third, stacking convolutional layers creates a **spatial hierarchy of vision**:
-- **Early layers** spot low-level building blocks—edges, corners, colors, contrast shifts.
-- **Middle layers** stitch those primitives into textures, shapes, and motifs (fur patterns, wheel spokes, eye contours).
-- **Deep layers** assemble motifs into high-level semantic objects (faces, vehicles, animals).
+**Crucial Depth Rule:** Every filter *always* stretches across the **entire incoming channel depth $C_{\text{in}}$**! So a $5 \times 5$ filter on a $3$-channel RGB photo is actually a $5 \times 5 \times 3$ block containing **$75$ learnable weights** (+ 1 bias), collapsing Red, Green, and Blue together into one output score per spot.
 
-There is a subtle distinction worth keeping sharp for exams. A standalone convolutional layer gives you **translation equivariance**—shift the input image by $10$ pixels and the output activation simply shifts by $10$ pixels. Practical **translation invariance** (where the representation stays steady despite small shifts) only emerges when we pair convolutions with **pooling layers**.
-
-> [!note] Two Overloaded Words to Keep Straight
-> - **"Kernel":** In CNNs, it's a small learnable grid of weights (synonymous with *filter*)—*not* a CUDA GPU compute routine or an SVM similarity function.
-> - **"Channel":** At the input, channels are physical color planes ($1$ grayscale, $3$ RGB). Inside hidden layers, channels are the stacked 2D outputs produced by different learned filters.
-
-## Inside a Convolutional Layer: Filters, Stride, and Padding
-
-At each stop on the image, a filter computes an element-wise dot product and sums the result into a single number: high values mean a strong feature match, low values mean no match. Technically, PyTorch performs **cross-correlation** (sliding without flipping the filter), which is mathematically harmless here because backpropagation learns the filter weights from scratch anyway.
-
-One rule students frequently forget: **every filter always spans the full input channel depth $C_{\text{in}}$**. In the RGB worked example, a single $5 \times 5$ filter on a $3$-channel color image isn't $25$ weights—it's a $5 \times 5 \times 3$ block containing **$75$ learnable weights** (plus $1$ optional bias), blending Red, Green, and Blue together at once.
-
-Don't confuse the **filter** with the **activation map** (or **feature map**). The filter is the stored block of learnable weights; the activation map is the transient 2D output grid created each forward pass. Run a bank of distinct filters (say, different detectors lighting up on the top loop versus the stem of a handwritten $9$), stack their maps along the depth axis, and you get a 3D output volume. Textbooks write these channels-last ($H \times W \times C$), while PyTorch stores channels-first $(C, H, W)$—or batched $(B, C, H, W)$.
-
-Two hyperparameters control how the filter moves and handles edges:
-- **Stride ($s$):** The pixel step size. $s = 1$ moves one pixel at a time (maximum detail, heavier compute); $s = 2$ leaps two pixels at a time, cutting height and width roughly in half.
-- **Padding ($p$):** Without a border, interior pixels get visited over and over while edge pixels barely participate, and every layer shrinks the image until deep maps vanish (the **boundary problem**). CNN padding wraps a 2D border of zeros around the frame (unlike NLP sequence padding, which appends dummy tokens to equalize sentence lengths).
-
-Both combine into one headline formula for output height or width (applied per axis if non-square):
+- **Filter vs. Activation Map (Feature Map):** The **filter** is the saved weight block; the **activation map** is the 2-D heatmap output showing *where* that pattern matched strongly (high score) or didn't (low score). Running a bank of $K$ different filters (e.g., separate filters for the top loop, stem, and inner hole of a handwritten digit `9`) stacks $K$ maps into a 3-D output volume. *(Textbooks write channels-last $H \times W \times C$; **PyTorch** uses channels-first $(B, C, H, W)$!)*
+- **Stride ($s$):** How many pixels the filter jumps each step ($s = 1$ keeps fine detail; $s = 2$ halves height/width faster).
+- **Padding ($p$):** Without a border, corner/edge pixels barely get visited and images shrink away (**boundary problem**). Wrapping neutral zeros (**zero padding**) around the outside fixes this. *(Different from NLP sequence padding, which pads short sentences!)*
+  - **Valid Padding ($p = 0$):** No border; output shrinks naturally.
+  - **Same Padding:** Adds just enough border so output size equals input size (at $s = 1$, $p = \frac{f - 1}{2}$, e.g., $p = 1$ for $3 \times 3$, $p = 2$ for $5 \times 5$).
 
 $$
 n_{\text{out}} = \left\lfloor \frac{n + 2p - f}{s} \right\rfloor + 1
 $$
 
-In plain English, this just says: add the border padding to both sides of the image size $n$, subtract the filter width $f$ to see how far the window can slide, divide by your step size $s$ (dropping any partial leftover fit), and add $1$ for the starting position.
+*(Apply separately to height and width if non-square; floor $\lfloor\cdot\rfloor$ drops leftover partial edges.)*
+- **Quick Worked Check:** Pass a $32 \times 32 \times 3$ RGB image through $6$ filters of size $5 \times 5 \times 3$ with valid padding ($p = 0$) and $s = 1$: $n_{\text{out}} = \lfloor(32 - 5)/1\rfloor + 1 = 28 \implies$ output volume is **$28 \times 28 \times 6$**!
+- **4-Step Conv Layer Cascade:** `1. Input Volume` $\to$ `2. Slide Filter Bank` $\to$ `3. Apply ReLU` (zeros negative anti-matches) $\to$ `4. Stack Output Volume`.
 
-| Padding Mode | Setup | Effect on Spatial Size | Best For |
+## Pooling Layers & Receptive Field Growth
+
+A **pooling layer** has **zero learnable weights** and shrinks height/width independently inside each channel (keeping depth $C$ unchanged). **Why add pooling?** (1) Builds **translation invariance**, (2) cuts memory & compute (**downsampling**), (3) expands each deep neuron's **receptive field** (the patch of raw image it sees—growing from $3 \times 3$ early on to roughly **$64 \times 64$ by Layer 4**!), and (4) reduces overfitting.
+
+| Pooling Type | How It Works (e.g., $2 \times 2$, $s = 2$) | What It Keeps | Classic Uses |
 | :--- | :--- | :--- | :--- |
-| **Valid Padding** | No border ($p = 0$) | Shrinks each layer | When shrinking is fine and border pixels aren't critical |
-| **Same Padding** | $p = (f - 1)/2$ (for $s = 1$) | Preserves exact $H$ and $W$ | Deep networks where border cues and resolution matter |
+| **Max Pooling** | Picks the **largest** number in each window *(e.g., $\{1,1,5,6\}\to 6$)* | Strongest feature match; suppresses weak noise | Intermediate layers of AlexNet, VGG, ResNet |
+| **Average Pooling** | Takes the **mean** of each window *(e.g., $\{2,2,9,4\}\to 4.25$)* | Smooth background textures & continuity | Segmentation, captioning |
+| **Global Average Pooling (GAP)** | Averages an *entire* $H \times W$ map into **1 number** *(e.g., $(512, 7, 7) \to 512$)* | Whole-channel summary with **0 weights!** | Modern classification heads (e.g., ResNet) |
 
-Put it all together and every convolutional layer follows the same four-step rhythm: **Input Volume $\to$ Filter Bank Convolution $\to$ ReLU ($\max(0, z)$) to kill negative anti-matches $\to$ Stacked Output Volume**. In the worked example, passing a $32 \times 32 \times 3$ image through six $5 \times 5 \times 3$ filters with valid padding ($p = 0$) and $s = 1$ produces a $28 \times 28 \times 6$ output volume.
-
-## Pooling: Compressing Space and Growing Vision
-
-Once a convolutional layer spots features, **pooling layers** step in to summarize local neighborhoods. Crucial fact: pooling has **zero learnable weights** and operates independently on each channel—shrinking $H$ and $W$ while keeping depth $C$ untouched. Why bother? Four payoffs: better **translation invariance**, **spatial compression** (less memory and compute), less **overfitting** to tiny pixel quirks, and **larger receptive fields**. Because pooling shrinks the grid, a simple $3 \times 3$ filter four layers deep ends up effectively seeing roughly a $64 \times 64$ patch of the original image!
-
-| Pooling Type | How It Works | What It Keeps & Suppresses | Typical Role |
-| :--- | :--- | :--- | :--- |
-| **Max Pooling** | Outputs the largest value per window (e.g., $2 \times 2$, $s = 2$) | Keeps peak feature presence; actively suppresses weak noise | Default intermediate downsampler in AlexNet, VGG, ResNet |
-| **Average Pooling** | Outputs the arithmetic mean per window | Preserves diffuse textures and smooth spatial continuity | Dense tasks like image segmentation and captioning |
-
-Modern classifiers also lean heavily on **Global Average Pooling (GAP)** right at the end of the feature extractor: it averages an entire $H \times W$ plane into a single number—collapsing $(512, 7, 7)$ straight into a $512$-D vector with zero parameters. (As for picking stride, padding, and pooling type on a real project, there is no universal magic setting—you tune them empirically on validation performance.)
-
-```mermaid
-flowchart LR
-    A["Input Image (H x W x C)"] --> B["Conv + ReLU (Extract Features)"]
-    B --> C["Pooling (Downsample Space)"]
-    C --> D["Flatten or GAP (3D to 1D)"]
-    D --> E["Dense Head + Softmax (Class Probs)"]
-```
+*(Hyperparameters like stride, padding, and pooling type are tuned empirically on validation data.)*
 
 ---
 
-# 2.2 CNN Classification and Transfer Learning
+# 2.2 Classification Heads & Transfer Learning
 
-## From 3D Feature Maps to Class Probabilities
+Every vision classifier has two halves: a **backbone** (convolutional base that extracts spatial features) and a **classification head** (turns features into final class probabilities).
 
-Modern vision networks split cleanly into two parts: a **backbone** (the convolutional base / featurizer that extracts spatial features) and a task-specific **head** bolted on the end. For classification, the head needs to weigh evidence from *all* corners of the image together—ear shape up top, fur in the middle, paws below—to pick a class.
+## From 3-D Feature Maps to Class Probabilities
 
-That means bridging a 3D feature volume down to a 1D vector, either with GAP (like ResNet) or a **Flattening Layer**. Flattening simply unrolls $H \times W \times D$ into one long vector with **zero information loss** (for example, $7 \times 7 \times 512$ becomes $25{,}088$ numbers). Notice the huge contrast with Section 2.1: flattening *raw pixels at the input* ruins spatial structure, whereas flattening *after* the convolutional backbone only rearranges already-extracted semantic features.
+To weigh clues across the whole photo simultaneously (combining upper-left ears, center fur, and bottom-right paws into "cat"), we convert the backbone's 3-D volume into a 1-D vector using either **GAP** or a **Flattening Layer** (unrolling $H \times W \times D$ into one list—e.g., $7 \times 7 \times 512 \to \mathbf{25{,}088}$ numbers—with **zero information loss**; safe *here* because convolutions already extracted spatial meaning!).
 
-From there, the classification head stacks **fully connected (dense) layers** in a **funnel shape** (narrowing, say, $4{,}096 \to 1{,}024 \to 256 \to C$), using ReLU inside hidden layers for non-linearity. The final linear layer emits unbounded raw scores called **logits**, and **Softmax** turns those logits into a clean probability distribution summing to $1.0$ across all $C$ classes.
+Next, a **funnel-shaped** stack of dense layers (e.g., $4{,}096 \to 1{,}024 \to 256 \to C$) runs $\mathbf{y} = \text{ReLU}(\mathbf{W}\mathbf{x} + \mathbf{b})$ to distill evidence down to $C$ raw scores (**logits**). Finally, **Softmax** ($\frac{e^{z_k}}{\sum_j e^{z_j}}$) turns logits into clean probabilities adding up to $1.0$.
 
-## Transfer Learning: Don't Reinvent the Edge Detector
+## Transfer Learning & Fine-Tuning
 
-Once you see how neatly a CNN splits into backbone and head, an obvious question pops up: *why train all those edge, corner, and texture filters from scratch every single time?* Training from zero on a small dataset (say, $50$ medical scans) hurts in three ways: it demands millions of labeled images, burns weeks of GPU time, and wastes effort relearning the exact same universal early visual primitives.
+Training a deep CNN from random weights on a tiny dataset (say $50$ medical scans) fails due to **data hunger** (needs millions of images), **huge GPU cost**, and **wasted work relearning universal edges**.
 
-**Transfer learning** takes a shortcut. You grab a **pretrained model** already trained on a massive **source domain**—most famously **ImageNet** (over $1.2\text{ million}$ images across $1{,}000$ classes)—and adapt it to your **target domain**:
-1. Keep the pretrained convolutional **backbone** and **freeze** its weights (`requires_grad = False` in PyTorch so backpropagation leaves them untouched).
-2. Rip off the old $1{,}000$-class head, attach a fresh head sized to your target classes, and train on your data.
+**Transfer Learning** solves this by taking a **pre-trained model** already trained on a massive **source domain** like **ImageNet** ($>1.2\text{ million}$ images, $1{,}000$ classes) and adapting it to your **target domain**:
+1. **Feature Extraction (Freeze Backbone):** Lock all convolutional weights (`requires_grad = False`), chop off the old $1{,}000$-class head, attach a fresh head for your classes, and train *only* the new head. Fast, cheap, low overfitting!
+2. **Fine-Tuning (Selective / Full Unfreezing):** Unfreeze deeper (or all) backbone layers so high-level detectors adapt gently to your domain while universal early edge filters stay stable.
 
-You have two ways to dial how much you adapt:
-- **Feature Extraction:** Keep the entire backbone frozen and train only the new head. Fast, low compute, minimal overfitting.
-- **Fine-Tuning:** Unfreeze deeper (or all) backbone layers so they gently adapt alongside the head for maximum accuracy.
+> [!warning] Golden Rule of Fine-Tuning: Use a VERY Small Learning Rate!
+> A brand-new random head sends huge, noisy early gradients. Pair that with a high learning rate on unfrozen layers, and you will smash the pre-trained visual knowledge you borrowed!
 
-> [!warning] The Fine-Tuning Learning Rate Trap
-> Whenever you unfreeze pretrained backbone layers, **always use a very small learning rate**. A high learning rate sends big, noisy gradients from your freshly initialized head straight back into the backbone and catastrophically overwrites the visual features it already learned.
-
-Which strategy should you pick? Match it to your dataset size and how close your task looks to ImageNet:
-
-| Target Dataset Size | High Task Similarity (e.g., new animal breed) | Low Task Similarity (e.g., medical ultrasound) |
+| Target Dataset Size | High Similarity to ImageNet *(e.g., new dog breeds)* | Low Similarity *(e.g., medical ultrasound scans)* |
 | :--- | :--- | :--- |
-| **Small Dataset** | **Feature Extraction:** Freeze the entire backbone; train only the new head. Fast and safe from overfitting. | **Selective Freezing:** Freeze only the earliest universal edge layers; retrain deeper layers plus the new head. |
-| **Large Dataset** | **Fine-Tuning:** Unfreeze deeper/all layers with a very small learning rate to push accuracy highest. | **Deep Fine-Tuning or From Scratch:** Fine-tune deeply—or train from scratch if data and budget are huge. |
+| **Small Dataset** | **Feature Extraction:** Freeze entire backbone; train only the new head. | **Selective Freezing:** Freeze only earliest universal edge layers; retrain deeper layers + head. |
+| **Large Dataset** | **Fine-Tuning:** Unfreeze deep/all layers and train gently with a tiny LR. | **Deep Fine-Tuning or Train from Scratch** (if dataset & GPU budget are truly massive). |
 
-Before shipping a pretrained model, verify that your target data aligns with its source domain and input preprocessing—and remember this pretrain-then-adapt pattern isn't just for vision; it powers sequence and language models too.
-
----
-
-# 2.3 CNN Evaluation Metrics and Regularisation
-
-## Why Accuracy Lies (and What to Measure Instead)
-
-Once your CNN starts making predictions, how do you know if it's actually good? Start with the **confusion matrix**, which sorts predictions against ground truth into four buckets (and expands to $C \times C$ for multiclass tasks): **True Positives ($TP$)**, **True Negatives ($TN$)**, **False Positives ($FP$, Type I error / false alarm)**, and **False Negatives ($FN$, Type II error / missed hit)**.
-
-Overall **accuracy** ($\frac{TP + TN}{\text{total}}$) looks comforting—until your classes are imbalanced. In the classic **1% fraud** worked example, a completely broken model that ignores every feature and always yells "no fraud!" still scores **99% accuracy** while catching **0%** of actual fraud. That's why accuracy is trustworthy *only* on balanced datasets.
-
-When errors carry unequal costs, switch to targeted metrics:
-
-| Metric | Plain-English Question | Error It Punishes Most | Use It When... |
-| :--- | :--- | :--- | :--- |
-| **Accuracy** | Overall, how often was I right? | Both equally (breaks on skew) | Classes are strictly balanced |
-| **Precision** | Of everything I flagged positive, how much really was? | False Positives ($FP$, Type I) | False alarms hurt (spam filters, invasive medical alerts, legal flags) |
-| **Recall** | Of all real positives out there, how many did I catch? | False Negatives ($FN$, Type II) | Misses are catastrophic (pneumonia X-rays, fraud, safety monitoring) |
-| **$F_1$ Score** | Are Precision and Recall *both* healthy? | Collapse in *either* $FP$ or $FN$ | Imbalanced datasets where both misses and false alarms matter |
-
-Raising your decision threshold boosts precision while hurting recall (and lowering it does the opposite). The **$F_1$ score** balances them using their **harmonic mean**:
-
-$$
-F_1 = 2 \cdot \frac{\text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}
-$$
-
-In plain English, because Precision and Recall are multiplied in the numerator, **$F_1$ collapses toward zero if either one fails**. In the worked example, a model with $100\%$ precision and $0\%$ recall gets a flattering $50\%$ simple average—but a brutal $0\%$ $F_1$, exposing the failure immediately. (You may also hear about **ROC curves**, which plot sensitivity/Recall against $1 - \text{specificity}$ across thresholds; they're great for threshold analysis, though Precision, Recall, and $F_1$ often reflect operational trade-offs more directly in imbalanced medical imaging.)
-
-## Three Regularisers That Stop Overfitting
-
-Even with honest metrics, a deep CNN has enough capacity to memorize lighting quirks and background noise—giving near-perfect training accuracy alongside terrible test accuracy. **Regularisation** fixes that by nudging training toward simpler, more robust patterns. Week 2 relies on three workhorses:
-
-1. **Dropout (Break Co-Adaptation):** Sometimes neurons get lazy and only work when specific neighbor neurons fire together (**co-adaptation**). During training, Dropout randomly switches off each hidden neuron with probability $p$ via a Bernoulli mask (classically $p = 0.5$ in dense heads, though practitioners often start around $10\%$–$15\%$ and tune). Every surviving neuron is forced to learn useful features on its own. At test time, every neuron stays *on*—PyTorch uses *inverted dropout*, dividing active training values by $1 - p$ so inference needs no extra rescaling—effectively mimicking an ensemble of smaller networks.
-2. **Batch Normalisation (Stabilise Internal Flow):** As early weights update, the distribution of activations fed into deeper layers constantly shifts (**internal covariate shift**), destabilizing gradients. **BatchNorm** stabilizes each mini-batch in four steps: take the batch inputs, compute batch mean $\mu_B$ and variance $\sigma_B^2$, normalize to zero mean and unit variance, and then apply *learnable* scale ($\gamma$) and shift ($\beta$) so the layer keeps full expressive power. At test time, it swaps in non-learnable **running statistics** tracked during training. Payoff: significantly higher learning rates, faster convergence, and mild built-in regularisation from batch noise.
-3. **Data Augmentation (Free Diversity):** Generate slightly modified copies of training images on the fly—**geometric** tweaks (random crops, rotations, scaling, flips) for spatial invariance, and **photometric** tweaks (brightness, contrast, color jitter) for lighting and sensor robustness.
-
-> [!warning] Don't Break Your Labels While Augmenting
-> Every augmentation must be **label-preserving**. Flipping a road scene horizontally is great for autonomous driving—flipping handwritten digits turns a **$6$** into a **$9$** and poisons your labels.
+*(Always verify that your target preprocessing matches the pre-trained model's! Transfer learning also powers NLP/sequence models, not just vision.)*
 
 ---
 
-# 2.4 Experiential Learning: From-Scratch CNN vs. Transfer Learning on CIFAR-10
+# 2.3 Honest Evaluation Metrics & CNN Regularization
 
-## The Head-to-Head Experiment Setup
+## Confusion Matrix & Why Accuracy Lies on Imbalanced Data
 
-To see Sections 2.1–2.3 in action, the lab (`Module_2_EL_.ipynb`) simulates a **low-data regime** using a class-balanced slice of **CIFAR-10** ($4{,}000$ of its $60{,}000$ images: $3{,}000$ train, $1{,}000$ test, all $32 \times 32$ RGB across $10$ classes). It streams rows from S3 in compact `uint8` format ($8\times$ less RAM than `float64`), calls `gc.collect()`, fits one global `LabelEncoder` *before* doing a stratified split (so both splits share class balance and consistent IDs), wraps everything in a lazy `CSVDataset` (casting labels to `torch.long` for `CrossEntropyLoss`), and seeds Python, NumPy, and PyTorch separately (`SEED = 42`) for fair reproducibility.
+A **confusion matrix** compares predicted labels vs. **ground truth** (extends to $C \times C$ for multi-class):
+- **True Positive ($TP$):** Correctly caught positive.
+- **True Negative ($TN$):** Correctly rejected negative.
+- **False Positive ($FP$ — Type I error):** False alarm ("crying wolf").
+- **False Negative ($FN$ — Type II error):** Missed real case!
 
-Two crucial engineering details keep the comparison honest:
-- **Matching Preprocessing Pipelines:** Both models read the *exact same* images through different `torchvision.transforms` pipelines. `SimpleCNN` gets native $32 \times 32$ inputs normalized with CIFAR-10 stats; `ResNet-18` gets images upscaled to **$224 \times 224$** ($49\times$ more pixels!) and normalized with **ImageNet** mean/std so its frozen early filters see the exact activation scale they were calibrated for.
-- **Shared Training & Eval Engine:** Both train for $5$ epochs using `CrossEntropyLoss` (which expects **raw logits**, no extra Softmax layer!) and `Adam` ($\text{lr} = 10^{-3}$), with an optional `params` argument so Adam skips tracking frozen weights. Training enables `model.train()` and computes sample-weighted epoch loss; evaluation uses `@torch.no_grad()`, `model.eval()`, and `.argmax(1)` straight on raw logits (since Softmax is monotonic, the winner is identical).
+> [!warning] The Accuracy Paradox ($1\%$ Fraud Example!)
+> **Accuracy** $= \frac{TP + TN}{\text{Total}}$ is trustworthy **only on balanced datasets**. If only $1\%$ of bank transactions are fraud, a lazy broken model that screams "No Fraud!" every single time scores **$99\%$ Accuracy** while catching **$0\%$ of actual fraud** ($\text{Recall} = 0\%$)!
 
-## Meet the Two Contenders
+| Metric | Formula | Plain-English Meaning | Prioritize When... |
+| :--- | :---: | :--- | :--- |
+| **Accuracy** | $\frac{TP+TN}{TP+TN+FP+FN}$ | Overall % right | Classes are strictly balanced |
+| **Precision** | $\frac{TP}{TP+FP}$ | Of everything flagged positive, how many truly were? | **False alarms ($FP$) hurt most:** spam filters, invasive medical alerts, legal flags |
+| **Recall** *(Sensitivity)* | $\frac{TP}{TP+FN}$ | Of all real positives, how many did we catch? | **Missed cases ($FN$) are catastrophic:** pneumonia X-rays, fraud, nuclear safety |
+| **$F_1$ Score** | $2 \cdot \frac{\text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}$ | **Harmonic mean** of Precision & Recall | Imbalanced data / medical scans where *both* errors matter! |
 
-| Feature | Model 1: `SimpleCNN` (From Scratch) | Model 2: Pretrained `ResNet-18` (Feature Extraction) |
-| :--- | :--- | :--- |
-| **Architecture** | 3 VGG-style blocks (two $3 \times 3$ `Conv-BN-ReLU` + `MaxPool2d(2)`); channels $3 \to 32 \to 64 \to 128$; spatial $32 \to 16 \to 8 \to 4$; Flatten ($2{,}048$) $\to$ `Linear(256)` + `Dropout(0.5)` $\to C$ | ImageNet-1K pretrained backbone ($\approx 11.18\text{M}$ params **frozen**) + new `resnet.fc` (`Linear(512 -> C)`) |
-| **Input Resolution** | $32 \times 32 \times 3$ | $224 \times 224 \times 3$ ($49\times$ more pixels) |
-| **Trainable Params ($C = 10$)** | **$815{,}018$** (over $64\%$ sit in `Linear(2048 -> 256)` alone!) | **$5{,}130$** (**$159\times$ fewer!**) |
-| **CPU Wall-Clock Time** | **$63\text{ s}$** | **$1{,}155\text{ s}$** ($\approx 19.3\text{ min}$) |
-| **Clean $10$-Class Expected Accuracy** | $\approx 50\%$–$65\%$ | **$\approx 80\%+$** |
+**Why harmonic mean ($F_1$) beats a simple average?** Suppose a broken classifier gets $\text{Precision} = 100\%$ and $\text{Recall} = 0\%$. A regular average gives a misleading **$50\%$**, whereas $F_1 = 2 \cdot \frac{1 \times 0}{1 + 0} = \mathbf{0\%}$—instantly exposing total failure! Raising your decision threshold boosts Precision (hurts Recall); lowering it boosts Recall (hurts Precision). *(Note: **ROC curves** plot Sensitivity/Recall against $1 - \text{Specificity}$ [where Specificity $= \frac{TN}{TN+FP}$] across thresholds, though Precision/Recall/$F_1$ often track operational risk more directly under heavy imbalance.)*
 
-Notice the neat systems trade-off hiding in that table: even though ResNet-18 backpropagates gradients through only a tiny linear head, every batch still executes a full $18$-layer forward pass at $224 \times 224$—explaining why CPU runtime jumped nearly $20\times$ (easily mitigated on GPU or by caching frozen backbone features offline).
+## Three Key CNN Regularizers Against Overfitting
 
-## The Plot Twist: Diagnosing a Silent Data Bug
-
-When the notebook actually ran on S3 data, *both* models bombed—`SimpleCNN` hit **$5.80\%$** test accuracy and `ResNet-18` hit **$5.00\%$**! Why? One stdout line cracked the case: `Detected 256 unique classes: [0, 1, 2, ..., 255]`. Assuming the class label sat in CSV column `0` while reading as `uint8` had silently grabbed a **pixel intensity column** instead of the $10$ CIFAR-10 labels!
-
-Three quantitative fingerprints gave the bug away immediately:
-1. **Epoch 1 Loss Scale:** Random guessing across $C$ classes gives cross-entropy loss $-\ln(1/C) = \ln(C)$. For $10$ classes, that's $\approx 2.30$; for $256$, it's **$\ln(256) \approx 5.55$**—matching the observed Epoch 1 losses ($5.5191$ and $5.8286$).
-2. **Inflated Head Sizes:** `NUM_CLASSES = 256` silently ballooned `SimpleCNN` from $815{,}018$ to $878{,}240$ params and `ResNet-18`'s head from $5{,}130$ to $131{,}328$.
-3. **Pure Noise Memorization:** `ResNet-18`'s training loss fell fast ($5.83 \to 3.98$) while test accuracy stayed stuck at $5.00\%$—its $131\text{k}$-parameter head just memorized spurious patterns across $\approx 12$ samples per fake class.
-
-> [!summary] Four Takeaways to Carry Into the Exam (and Real Projects)
-> 1. **Transfer learning dominates low-data vision:** With properly aligned $10$-class labels, frozen `ResNet-18` hits $\approx 80\%+$ while from-scratch `SimpleCNN` lags around $50\%$–$65\%$.
-> 2. **Fewer trainable weights curb overfitting:** $5{,}130$ vs. $815{,}018$ parameters focuses learning cleanly on separating classes.
-> 3. **Always match pretrained preprocessing:** Wrong resolution or normalization breaks frozen backbone filters.
-> 4. **Run sanity checks before burning compute:** Inspect `df.head()`, confirm `NUM_CLASSES`, and check that Epoch 1 cross-entropy loss is near $\ln(C)$ before walking away from a $19$-minute training run.
-
-*(Up next in Week 3: scaling depth with landmark architectures like AlexNet, VGG, and ResNet—plus swapping classification heads for YOLO object detection and U-Net segmentation.)*
+1. **Dropout (Breaking Co-Adaptation):** Without it, neurons form brittle "crutch teams" (**co-adaptation**). During training, Dropout randomly zeroes hidden neurons (classic $p = 0.5$ in dense heads, though engineers often start at $10\%$–$15\%$) using a coin-flip (**Bernoulli**) mask so every neuron stands on its own. At test time, **all** neurons stay on (PyTorch uses *inverted dropout*, dividing active training values by $1 - p$ so test math stays clean), acting like an ensemble of sub-networks.
+2. **Batch Normalization (BatchNorm):** As early weights update, inputs entering deeper layers constantly shift (**internal covariate shift**), wobbling gradients. BatchNorm stabilizes each mini-batch in **4 steps**:
+   *(1) Receive mini-batch $\to$ (2) compute batch mean $\mu_B$ & variance $\sigma_B^2$ $\to$ (3) normalize $\hat{x}_i = \frac{x_i - \mu_B}{\sqrt{\sigma_B^2 + \epsilon}}$ ($\epsilon \approx 10^{-5}$ avoids dividing by $0$) $\to$ (4) rescale/shift via **learnable** $y_i = \gamma \hat{x}_i + \beta$ so the layer keeps full expressiveness.*
+   At test time, it uses stored **running averages** (non-learnable moving averages). Bonus: allows **higher learning rates** and adds mild regularization!
+3. **Data Augmentation:** Creates on-the-fly variations during training: **Geometric** (crops, rotations, flips, scaling $\to$ viewpoint invariance) and **Photometric** (brightness, contrast, color jitter $\to$ lighting robustness).
+   > [!warning] Never Break Label Integrity!
+   > Flipping a street photo horizontally still shows a valid road—but flipping a handwritten **`6`** turns it into a **`9`**, poisoning your labels!
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# 2.4 PyTorch Lab: Scratch CNN vs. Pretrained ResNet-18 on CIFAR-10
 
-## Key Terms & Plain-English Meanings
+This lab (`Module_2_EL_.ipynb`, run on CPU with `SEED = 42` across `random`, NumPy, and PyTorch) simulates a **low-data regime** using a stratified $4{,}000$-image subset ($3{,}000$ train / $1{,}000$ test) of **CIFAR-10** ($60{,}000$ tiny $32 \times 32$ RGB photos across $10$ classes).
 
-| Term / Acronym | Plain-English Meaning |
+**Smart Data Engineering:** Stream pixels as `uint8` ($1\text{ byte}$ vs. $8\text{-byte}$ `float64` = **$8\times$ less RAM**), call `gc.collect()`, fit one global `LabelEncoder` *before* stratified splitting, store labels as `torch.long` (required by `nn.CrossEntropyLoss`), and reshape lazily inside `CSVDataset`. Because pre-trained models demand matching inputs, two separate transform pipelines run on the *same* split:
+- **`tf_small` (`SimpleCNN`):** Keeps native $32 \times 32$ + CIFAR-10 channel mean/std.
+- **`tf_resnet` (`ResNet-18`):** Resizes to **$224 \times 224$** ($49\times$ more pixels!) + ImageNet mean/std ($x' = \frac{x - \mu_c}{\sigma_c}$).
+
+**Shared Training Engine:** Both use `CrossEntropyLoss` (expects raw logits—no explicit Softmax!), `Adam` ($\eta = 10^{-3}$), $5$ epochs, sample-weighted epoch loss (so smaller trailing batches don't skew averages), and `model.eval()` + `@torch.no_grad()` + `.argmax(1)` on logits at test time. For ResNet-18, passing *only* unfrozen head weights (`params`) avoids wasting Adam memory on frozen layers.
+
+**The Two Contenders:**
+- **Model 1 — `SimpleCNN` (From Scratch):** Three VGG-style blocks (`Conv 3×3 p=1 -> BN -> ReLU` $\times 2$ + `MaxPool2d(2)`, widening channels $3 \to 32 \to 64 \to 128$ while shrinking $32\times 32 \to 4\times 4$) + `Flatten(2048)` + `Linear(2048->256)` + `ReLU` + `Dropout(0.5)` + `Linear(256->C)`.
+  - Parameter rules: `Conv2d` $= (f^2 C_{\text{in}} + 1)C_{\text{out}}$, `BatchNorm2d` $= 2 C_{\text{out}}$, `Linear` $= (d_{\text{in}} + 1)d_{\text{out}}$.
+  - For $C = 10$: **$815{,}018$ trainable params**—and `Linear(2048->256)` *alone* eats $524{,}544$ (**over $64\%$** of the entire model!).
+- **Model 2 — `ResNet-18` (Feature Extraction):** Freeze all $\sim 11.18\text{M}$ ImageNet backbone weights (`requires_grad = False`), replace `resnet.fc` (`512 -> C`). For $C = 10$: only **$5{,}130$ trainable params** (**$159\times$ fewer!**). *CPU catch:* Upscaling to $224 \times 224$ still runs an $18$-layer forward pass per batch, taking $1{,}155\text{ s}$ ($\sim 19\text{ min}$) on CPU vs. $63\text{ s}$ for `SimpleCNN`!
+
+> [!warning] Real-World Lab Catch: The Silent Label-Column Misalignment Bug!
+> During the actual S3 CSV execution, assuming labels sat in column `0` (`df.iloc[:, 0]`) cast as `uint8` accidentally grabbed a **pixel brightness column ($0$–$255$)** instead of the $10$ CIFAR-10 classes! **Three instant clues exposed it:**
+> 1. **Initial loss $\approx \ln(C)$:** Random guessing over $10$ classes starts near $\ln(10) \approx 2.30$; this run started at **$5.52$ / $5.83$**—matching $\ln(256) \approx \mathbf{5.55}$!
+> 2. **Inflated heads:** `NUM_CLASSES = 256` ballooned ResNet's head to $131{,}328$ params and `SimpleCNN` to $878{,}240$.
+> 3. **Memorizing pixel noise:** ResNet's train loss plunged ($5.83 \to 3.98$) while test accuracy stayed stuck at **$5.00\%$** (`SimpleCNN`: **$5.80\%$**).
+>
+> **Sanity-check habit:** Always print `df.head()`, assert `NUM_CLASSES == 10`, and check that Epoch 1 loss matches $\ln(C)$ before burning compute!
+
+**Clean 10-Class Benchmark & 4 Core Takeaways:** With properly aligned labels, from-scratch `SimpleCNN` ($815\text{k}$ params) hits roughly **$50\%$–$65\%$** accuracy, while frozen `ResNet-18` ($5{,}130$ params) jumps to **$\ge 80\%$**—proving **(1)** transfer learning dominates low-data regimes, **(2)** fewer trainable weights curb overfitting, **(3)** preprocessing must strictly match pretraining, and **(4)** early schema/loss sanity checks prevent silent failures.
+
+---
+
+# Quick Exam Cheat Sheet
+
+## Plain-English Word List
+
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Filter / Kernel** | Small learnable weight block (e.g., $3 \times 3 \times C_{\text{in}}$) that slides across an input to detect a local pattern |
-| **Weight Sharing** | Reusing the exact same filter weights at every spatial location, slashing parameter counts |
-| **Activation / Feature Map** | Transient 2D grid produced by sliding one filter across an input volume |
-| **Stride ($s$)** | Step size (in pixels) between consecutive filter placements |
-| **Valid vs. Same Padding** | Valid ($p = 0$) shrinks output; Same ($p = (f - 1)/2$ at $s = 1$) preserves input size |
-| **Receptive Field** | Region of raw input pixels that mathematically influences a neuron's activation |
-| **GAP** | Global Average Pooling — averages each $H \times W$ channel map into a single scalar (zero params) |
-| **Backbone vs. Head** | Convolutional feature extractor (backbone) paired with a task-specific output module (head) |
-| **Logits & Softmax** | Unbounded raw class scores (logits) converted into probabilities summing to $1.0$ by Softmax |
-| **Transfer Learning** | Reusing a pretrained source-domain backbone (e.g., ImageNet) for a new target task |
-| **Feature Extraction vs. Fine-Tuning** | Freezing the entire backbone (train head only) vs. unfreezing deeper/all layers with a very small LR |
-| **Precision / Recall / $F_1$** | Positive-prediction purity / real-positive catch rate / harmonic mean of both |
-| **Dropout** | Randomly zeros hidden units during training to break neuron co-adaptation |
-| **BatchNorm** | Normalizes mini-batch activations ($\mu_B, \sigma_B^2$) + learnable $\gamma, \beta$ to stabilize training |
-| **Internal Covariate Shift** | Constant shift in layer input distributions as earlier weights update during training |
+| **Pixel / Channel / Tensor** | Single brightness dot / one 2-D plane (RGB color or hidden feature map) / multi-D number block. |
+| **Convolutional Filter (Kernel)** | Small learnable weight window ($3\times 3$, $5\times 5$) that slides across an image spanning all input channels. |
+| **Weight Sharing** | Reusing the exact same filter weights at every spatial spot—slashes parameter count massively. |
+| **Activation (Feature) Map** | 2-D heatmap output showing where a filter found strong matches. |
+| **Stride / Valid vs. Same Padding** | Filter step size / no border (shrinks) vs. zero border keeping exact input size ($p=(f-1)/2$ at $s=1$). |
+| **Receptive Field** | Region of raw input pixels that mathematically influences one neuron (grows deeper via pooling). |
+| **Max / Avg / Global Avg Pooling** | Parameter-free downsampling taking local peak / local mean / entire-channel mean into 1 scalar. |
+| **Equivariance vs. Invariance** | Output shifts with input (conv alone) vs. output stays unchanged under small shifts (conv + pooling). |
+| **Backbone vs. Head** | Convolutional feature extractor vs. task-specific predictor (flatten/GAP + dense + Softmax). |
+| **Transfer Learning / Freezing** | Reusing ImageNet-pretrained weights on a new task / locking layers (`requires_grad=False`). |
+| **Accuracy Paradox** | High accuracy (e.g., $99\%$) hiding $0\%$ recall on rare classes like $1\%$ fraud. |
+| **Precision / Recall / $F_1$** | Positive purity (low $FP$) / detection completeness (low $FN$) / harmonic mean catching failure in either. |
+| **Dropout / Co-Adaptation** | Random training-time neuron shutoff breaking brittle neuron teamwork. |
+| **BatchNorm / Internal Covariate Shift** | Per-batch normalize + learnable $\gamma, \beta$ stabilizing shifting hidden-layer distributions. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **Why do CNNs outperform dense networks on images?**
-   Hit the three dense failures (flattening destroys 2D topology/proximity; $O(H \cdot W \cdot C \cdot d_{\text{hidden}})$ parameter explosion $\to$ overfitting/compute cost; no translation invariance) and pair each with the CNN fix (local receptive fields + weight sharing, spatial hierarchy of features, pooling for translation invariance). Mention the $256 \times 256 \to 65.5\text{M}$ first-layer weight example.
-2. **Compute output dimensions or parameter counts of a CNN layer.**
-   Quote $n_{\text{out}} = \lfloor (n + 2p - f)/s \rfloor + 1$ per spatial axis. Remember: filter depth *always* equals $C_{\text{in}}$ (so `Conv2d` params = $(f^2 C_{\text{in}} + 1) C_{\text{out}}$, `BatchNorm2d` = $2 C_{\text{out}}$, `Linear` = $(d_{\text{in}} + 1) d_{\text{out}}$), and pooling has **zero** weights and keeps $C$ unchanged.
-3. **When should you use feature extraction, fine-tuning, selective freezing, or training from scratch?**
-   Draw the $2 \times 2$ **Dataset Size $\times$ Task Similarity** matrix. Stress freezing with `requires_grad = False`, passing only trainable weights to the optimizer, and using a **very small learning rate** during fine-tuning.
-4. **Which metric fits an imbalanced medical/fraud problem—and why not accuracy?**
-   Explain the **1% fraud accuracy paradox** ($99\%$ accuracy, $0\%$ recall). Tie Precision to costly $FP$ (Type I), Recall to catastrophic $FN$ (Type II), and $F_1$ (harmonic mean) to balanced failure detection (mention $100\%$ P + $0\%$ R $\to F_1 = 0\%$ vs. $50\%$ simple mean).
-5. **Explain the three CNN regularisers and key PyTorch/lab pitfalls.**
-   Define Dropout (co-adaptation, inverted dropout at train vs. eval), BatchNorm (4-step pipeline, $\gamma/\beta$ + running stats, higher LR), and Augmentation (geometric vs. photometric + label integrity). Cite the lab: CIFAR-10 vs. ImageNet preprocessing mismatch, raw logits into `CrossEntropyLoss`, and catching label bugs via initial loss $\approx \ln(C)$.
-
-## Common Traps to Avoid
-
-- **Equivariance $\neq$ invariance:** Convolution alone is translation *equivariant*; pooling helps create practical translation *invariance*.
-- **Forgetting filter depth:** A $5 \times 5$ filter on an RGB image has $5 \times 5 \times 3 = 75$ weights, *not* $25$.
-- **Putting `nn.Softmax()` before `nn.CrossEntropyLoss()`:** PyTorch's `CrossEntropyLoss` fuses `LogSoftmax` + `NLLLoss` and expects **raw logits**.
-- **Blind augmentations & blind training runs:** Never flip digits that change meaning ($6 \leftrightarrow 9$), and always check `NUM_CLASSES` plus Epoch 1 loss ($\approx \ln(C)$) before running long training jobs.
+1. **"Why do dense MLPs fail on images, and how do CNNs solve each flaw?"** — Show a $256\times 256$ image ($65{,}536$ pixels; $65.5\text{M}$ Layer-1 weights): flattening destroys 2-D proximity, explodes parameters/overfitting, and breaks under object shifts. CNNs fix all three via **local receptive fields + weight sharing**, a **spatial hierarchy** (edges $\to$ parts $\to$ objects), and **convolution (equivariance) + pooling (invariance)**.
+2. **"Compute output size & filter weights, and compare Max, Average, and Global Average Pooling."** — State $n_{\text{out}} = \lfloor\frac{n + 2p - f}{s}\rfloor + 1$ and remember filters span **all** $C_{\text{in}}$ channels (e.g., $5\times 5$ on RGB $= 75$ weights; $32\times 32\times 3$ with six $5\times 5$ valid stride-1 filters $\to 28\times 28\times 6$). Contrast Max (sharp peaks, noise suppression), Average (smooth textures), and GAP (0-parameter spatial collapse replacing massive dense heads).
+3. **"Compare Feature Extraction vs. Fine-Tuning and decide using the 2×2 Transfer Learning Matrix."** — Explain freezing the ImageNet backbone (`requires_grad=False`) + new head (Feature Extraction: best for small + similar datasets) vs. unfreezing deeper/all layers with a **very small learning rate** (Fine-Tuning: large + similar, or selective freezing for small + dissimilar). Warn that high LR destroys pre-trained features!
+4. **"Why can 99% accuracy be terrible, and when do you pick Precision, Recall, or $F_1$?"** — Give the $1\%$ fraud paradox ($99\%$ accuracy, $0\%$ recall) and $100\%$ Precision / $0\%$ Recall example (arithmetic mean $50\%$ vs. harmonic **$F_1 = 0\%$**). Map **Precision** to costly false alarms (spam, legal flags), **Recall** to deadly misses (pneumonia X-rays, fraud), and **$F_1$** to imbalanced domains needing both.
+5. **"Explain Dropout, BatchNorm, Data Augmentation, and how to catch a silent label bug like in the CIFAR-10 lab."** — Detail Dropout (breaks co-adaptation, inverted scaling), BatchNorm (4-step normalize + $\gamma, \beta$ + running test stats), and Augmentation (geometric + photometric while preserving **label integrity**—no flipping `6` into `9`!). Cite the lab's $256$-class bug exposed by Epoch 1 loss $\approx \ln(256) \approx 5.55$ instead of $\ln(10) \approx 2.30$.

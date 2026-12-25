@@ -1,283 +1,230 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Clicking "Buy" on a brokerage app only starts the story—behind the scenes, capital markets run an intricate machinery of exchanges, depositories, custodians, and reconcilers to move ownership, manage risk across diverse instruments, and police millions of daily trades with AI under strict regulatory oversight.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/AI ML Applications In Finance/Week 3 - Capital Markets, Settlement, Custody, and Reconciliation.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** When you tap "Buy" on a stock app, what massive backstage machine actually moves shares and cash safely, what are the main financial instruments traded in **capital markets**, and how does AI spot mismatched trades and market cheating?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/AI ML Applications In Finance/Week 3 - Capital Markets, Settlement, Custody, and Reconciliation.md>)
+> *(Currency key: **₹** = Indian Rupees; 1 lakh = 100,000; 1 crore = 100 lakh = 10 million.)*
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: The Invisible Relay Behind One "Buy" Click
 
-Think about the last time someone bought a stock on a phone app. The screen flashes "Order Executed" in milliseconds, so it feels instant—like tapping a card at a coffee shop. In reality, that click only created a *promise*. Moving actual legal ownership of shares, transferring cash between banks, safekeeping those assets for years, handling dividends and shareholder votes, and double-checking that nobody's ledger drifted out of sync takes a small army of institutions.
+Clicking "Buy" on a stock trading app feels instant—like ordering food. In reality, you just kicked off a tightly choreographed institutional relay across exchanges, brokers, clearinghouses, banks, and share vaults inside **capital markets** (the financial arena where companies and governments raise long-term money and investors buy and sell tradable claims called **securities**, such as stocks and bonds).
 
-That hidden plumbing is **capital markets**, the financial vertical where governments and corporations raise long-term money and investors trade transferable claims called **securities** (like equities and bonds). Week 3 builds directly on Week 2's cloud, data-pipeline, and distributed-ledger foundation and walks you through the entire stack in four connected chapters.
+Week 3 breaks this world into four clear pieces: what happens *after* a trade matches—**settlement, custody, and reconciliation** (`3.1`) → how **primary vs. secondary markets** and core instruments (**stocks, bonds, hybrids, derivatives**) actually work (`3.2`) → how **AI/ML, multi-modal surveillance, RAG, and Agents** automate operations under strict governance (`3.3`) → and a **hands-on Python lab** scoring mismatched trades so human analysts fix the riskiest bugs first (`3.4`).
 
-First (**3.1**), we follow a trade *after* execution through **asset servicing**: settlement, custody, and reconciliation. Then (**3.2**), we step upstream to see *where* trades happen (primary vs. secondary markets, market makers, circuit breakers) and *what* gets traded (stocks, bonds, hybrids, derivatives, credit spreads). Next (**3.3**), we layer **AI and ML** across back-, middle-, and front-office operations—from catching reconciliation breaks and spoofing to running private RAG and multi-agent architectures under strict governance. Finally (**3.4**), we translate those ideas into a transparent, **rule-based Python reconciliation pipeline** that detects and ranks broken trades before you ever touch supervised ML.
+```mermaid
+flowchart LR
+    A["1. Trade Execution (Exchange Matches Buyer & Seller)"] --> B["2. Settlement (Cash & Shares Swap via CDSL/NSDL)"]
+    B --> C["3. Custody (Safekeeping, Dividends, Taxes, Voting)"]
+    C --> D["4. Reconciliation (Catching Ledger Mismatches / Breaks)"]
+```
 
 ---
 
 # 3.1 Settlement, Custody, and Reconciliation in Asset Servicing
 
-Once an exchange matches a buyer and seller, the job isn't done—it's barely begun. Everything that happens after the match falls under **asset servicing**: verifying balances, transferring legal title, moving cash, safekeeping holdings, managing ongoing payouts, and keeping independent ledgers aligned.
-
-```mermaid
-flowchart LR
-    A["Trade Execution (Exchange Match)"] --> B["Trade Settlement (T+1 / T+0 Transfer)"]
-    B --> C["Custody & Servicing (Safekeeping, Taxes, Voting)"]
-    C --> D["Reconciliation (Ledger Match & Break Queue)"]
-```
+Everything happening *after* a buy order meets a sell order is called **asset servicing** (the back-office engine that settles trades, safekeeps holdings, collects dividends/interest, handles taxes and voting, and matches ledgers).
 
 ## Trade Execution vs. Trade Settlement
 
-Confusing execution with finality hides **counterparty risk**—the chance that the **counterparty** (the entity on the other side of your trade, or a central clearinghouse standing in the middle) fails to deliver the promised shares or cash when it's time to pay up.
+- **Trade Execution:** Matching a buyer and seller on an exchange—this **creates** a binding legal promise to swap shares for cash.
+- **Trade Settlement:** Actually moving the shares from seller to buyer and the cash from buyer to seller—this **finishes (discharges)** the promise.
 
-- **Trade execution** *creates* the binding legal contract when a buy order and sell order match on a trading venue.
-- **Trade settlement** *discharges* that contract by actually moving shares from seller to buyer and cash from buyer to seller.
+Until settlement finishes, there is **counterparty risk** (the danger that the **counterparty**—the person/firm on the other side, or the clearinghouse guaranteeing the trade—fails to deliver cash or shares on time). Settlement speed is counted in **business days** after trade day $T$: under **$T+1$**, a Friday trade settles on Monday. Markets use three styles: **Spot** (standard short cycle like $T+1$/$T+2$ at today's price), **Forward** (lock price today, swap 30–90 days later—common in currency/commodities), and **Rolling** (each day's trades settle independently at fixed $T+1$/$T+2$ so debts don't pile up).
 
-Settlement timing is written relative to trade date $T$ in **business days** (skipping weekends and market holidays). Under **$T+1$**, a Friday trade settles on Monday. Markets generally use three conventions: **spot settlement** (standard short cycle like $T+1$ or $T+2$ at prevailing market price, typical for cash equities), **forward settlement** (price locked today, actual swap 30 or 90 days later, common in FX and commodities), and **rolling settlement** (each day's trades settle independently at a fixed offset so obligations don't pile up in a multi-day batch).
+## Indian Market Plumbing, Delivery vs. Intraday, and $T+0$
 
-## Indian Market Mechanics, Delivery vs. Intraday, and the Push to $T+0$
+In India, orders match on regulated exchanges (**NSE** and **BSE**) through licensed **brokers**, backed by **clearing systems** (which net trades and guarantee settlement). Paper share certificates were replaced by **dematerialization** (electronic share records held in a **Demat account**), guarded by two central **depositories**—**CDSL** and **NSDL**.
 
-In India, trades match on electronic **stock exchanges**—mainly **NSE** and **BSE**—through licensed **brokers** who check funds/shares and connect to **clearing systems** that net obligations and guarantee settlement. Paper certificates are history thanks to **dematerialization**: shares live as electronic entries inside a **Demat account**, maintained by two central **depositories**, **CDSL** and **NSDL**.
+**Share Conservation Rule:** Trading existing shares on an exchange *never* creates or destroys shares—total shares $N$ stay constant ($\sum \Delta = 0$) as ownership merely shifts among 7 participant types: **Promoters** (founders/controllers), **FIIs** (Foreign Institutional Investors), **DIIs** (Domestic Institutional Investors), **Mutual Funds** (pooled funds), **PMS** (Portfolio Management Services — custom managed accounts inside a client's Demat), **AIFs** (Alternative Investment Funds — private pools for wealthy/sophisticated investors like VC/PE), and **Retail Investors** (everyday individuals).
 
-Here's a neat invariant examiners love: **secondary trading never creates or destroys shares**. If a company has $N$ outstanding shares, trading only shuffles them among seven participant groups—**promoters/management**, **FIIs** (foreign institutional investors), **DIIs** (domestic institutional investors), **mutual funds**, **PMS** (customized portfolios managed inside a client's Demat account), **AIFs** (private pools for high-net-worth/sophisticated investors), and **retail investors**. Sum the net share changes across every Demat account at day's end and you always get zero.
+**Delivery vs. Intraday Trading** *(watch three finance words that differ from ML/CS meanings!)*:
+- **Delivery (Cash) Trading:** Pay $100\%$ cash upfront and receive legal shares in your Demat account.
+- **Intraday Trading:** Open and close a **position** (your net open holding, e.g., $+100$ shares bought or $-100$ sold) on the *same day* using broker **margin** (upfront cash/collateral posted to borrow the rest—NOT an SVM margin!) and **leverage**. Your full **notional exposure** (total stock value on which profit/loss is calculated) is magnified: e.g., ₹10,000 margin at $10\times$ leverage controls ₹1,00,000 of stock, so a $\pm 5\%$ stock move means a $\pm 50\%$ gain or loss on your cash! Because you lack cash to take delivery, you must **square off** (make an equal opposite trade before market close) or the broker automatically squares you off.
 
-Equity trades also split by intent, and this introduces three finance terms that mean something *very* different from their ML/CS namesakes:
-- **Margin:** Not an SVM geometric margin—it's upfront cash or collateral posted with a broker to borrow the rest of a trade. Posting ₹10,000 to control ₹1,00,000 of stock is a $10\%$ margin and $10\times$ **leverage**, magnifying gains *and* losses symmetrically ($\pm 5\%$ on the stock becomes $\pm 50\%$ on your margin).
-- **Position:** Your net open holding or commitment (e.g., $+100$ shares long, $-100$ short).
-- **Notional exposure:** The full face value of the asset driving profit and loss (the full ₹1,00,000, not just the ₹10,000 deposit).
+> [!example] Example: SBI Shares — Delivery Conservation vs. Intraday Leverage
+> SBI has $10{,}000{,}000$ shares at ₹1,000/share.
+> 1. **Delivery:** Investor A buys $100$ shares from Investor B for ₹1,00,000. Cash moves A $\to$ B; CDSL moves $100$ shares B $\to$ A. Total market shares change by $-100 + 100 = 0$ (strict conservation at $10{,}000{,}000$).
+> 2. **Intraday:** Investor C puts up ₹10,000 at $10\times$ margin $\to$ controls ₹1,00,000 (**notional exposure** = $100$ shares). Every ₹1 share move equals ₹100 profit/loss. Must be **squared off** before close so no unfunded delivery hits settlement!
 
-With **delivery (cash) trading**, you pay $100\%$ upfront and receive the shares in your Demat account. With **intraday trading**, you open and close the trade within the same session using broker-supplied leverage ($5\times$ or $10\times$). Since you don't have enough cash for delivery, you must **square off** (place an equal and opposite trade leaving only cash P&L to settle) before market close—otherwise the broker forces an automatic square-off so an unfunded obligation never enters settlement.
+**India's Speedup ($T+3 \to T+2 \to T+1 \to T+0$):** Under **SEBI** (Securities and Exchange Board of India — India's capital markets regulator), India moved fully to **$T+1$ in Jan 2023**, launched an optional same-day **$T+0$ beta in Mar 2024** (25 stocks), and expanded it from **2025 onward**. Instant $T+0$ requires three real-time locks *before* settlement:
+1. **Unencumbered Share Check:** Proving the seller owns free shares—stopping **short-delivery** (failing to deliver shares you sold without owning them; **short** = selling an asset you don't currently hold).
+2. **Real-Time Cash Lock:** Blocking buyer funds so they aren't withdrawn mid-day.
+3. **Pledge Integrity:** Blocking **pledged shares**—shares locked as **collateral** (an asset a lender can seize if the borrower **defaults** by failing to repay). Because share prices swing, lenders set a **Loan-to-Value (LTV)** limit and safety buffer called a **haircut**:
+   $$
+   \text{LTV} = \frac{\text{Loan Amount}}{\text{Market Value of Collateral}}, \qquad \text{Haircut} = 1 - \text{LTV}
+   $$
+   *Pledging Example:* On ₹20 lakh of shares, a ₹10 lakh loan = $50\%$ LTV ($50\%$ haircut, safer $\to$ $8\text{–}9\%$ interest), while a ₹15 lakh loan = $75\%$ LTV ($25\%$ haircut, riskier $\to$ $11\%$ interest). Without real-time depository locks, a borrower could sell pledged shares, pocket ₹20 lakh, and default!
 
-> [!note] Takeaway from the Worked Examples (SBI Delivery & Pledged Collateral)
-> The first example traces how a ₹1,00,000 cash buyer and a 100-share seller cancel out exactly ($-100 + 100 = 0$) at CDSL while a ₹10,000 intraday trader with $10\times$ margin carries ₹1,00,000 of notional risk (₹100 P&L per ₹1 move) requiring a same-day square-off. The second example shows why **real-time depository locks** matter: if a borrower pledges ₹20,00,000 of stock as collateral and the depository fails to lock it, they could sell the shares, pocket the cash, and default—leaving the lender with zero recovery.
+## Custody, Global Custody, and Three Asset-Servicing Risks
 
-Over time, India compressed settlement from $T+3$ to $T+2$, hit **full $T+1$ in January 2023**, launched an **optional $T+0$ beta in March 2024** under **SEBI** (India's capital markets regulator) for 25 stocks, and expanded further from **2025 onward**. Same-day $T+0$ leaves zero room for sloppy checks—systems must synchronize in real time to verify **unencumbered shares** (preventing **short-delivery**, where a seller fails to deliver promised shares), **lock buyer cash**, and protect **pledged shares** held as **collateral** against **default**.
+**Custody** is the professional safekeeping and administration of financial assets by a bank/custodian—**legally separate from ownership**. Under **legal asset segregation**, client holdings stay off the custodian's own balance sheet, so even if the custodian goes bankrupt, its creditors cannot touch client assets!
 
-Because stock collateral moves in price, lenders cap loan sizes using **Loan-to-Value (LTV)** and a safety cushion called a **haircut**:
+**Four administrative jobs of a custodian:**
+1. **Corporate Actions:** Handling company-wide share events—**stock splits** (e.g., $100$ shares @ ₹1,000 become $200$ shares @ ₹500; same total value), **M&A** (mergers/acquisitions swapping shares for cash/acquirer stock), and **rights issues** (letting existing owners buy new discounted shares to avoid dilution).
+2. **Income Collection:** Collecting equity **dividends** and bond **interest (coupons)**.
+3. **Tax Processing:** Handling statutory **tax withholding** and filing **tax reclaims** under international treaties.
+4. **Proxy Voting at AGMs:** At Annual General Meetings, notifying institutional owners, recording even *opposing* votes across funds (Pension Fund A votes "For" while Mutual Fund B votes "Against"), and submitting split ballots on time.
 
-$$
-\text{LTV} = \frac{\text{Loan Amount}}{\text{Market Value of Collateral}}, \qquad \text{Haircut} = 1 - \text{LTV}
-$$
+**Global Custody:** For overseas holdings, a **global custodian** works through **local sub-custodians** in each country—reconciling 4 cross-border headaches (**different settlement cycles**, **mismatched holidays/time zones** like a Mumbai bank holiday freezing INR cash while London trades, **different reporting laws**, and **local tax rules**) and charging fees including **FX (foreign exchange) conversion**.
 
-In plain English, **LTV** is the fraction of your collateral's value you can borrow, and the **haircut** is the safety buffer left over to absorb price drops. A higher LTV (smaller haircut) leaves less cushion, raising lender loss risk and pushing up the interest rate charged.
-
-## Custody, Proxy Voting, and Global Reach
-
-Once shares settle into your account, **custody** takes over: specialized banks or custodians safekeep assets and run ongoing administration. Crucially, *custody is not ownership*. Under **legal asset segregation**, client assets stay off the custodian's own balance sheet, so even if the custodian goes bankrupt, its creditors cannot touch client holdings.
-
-Beyond safekeeping, custodians handle four recurring jobs:
-1. **Corporate actions:** Issuer events like **stock splits** (splitting 100 shares at ₹1,000 into 200 at ₹500—same total value, finer granularity), **M&A**, and **rights issues** (discounted pro-rata share offers to prevent dilution).
-2. **Income collection:** Discretionary **dividends** on stocks and contractual **coupon (interest) payments** on bonds.
-3. **Tax processing and reporting:** Statutory **tax withholding**, treaty-based **tax reclaims** for over-withheld foreign taxes, and regulatory statements.
-4. **Proxy voting at scale:** At **AGMs** and special votes, custodians notify beneficial owners, collect *conflicting* instructions across different funds holding the same stock (say, Pension Fund A votes "For" while Mutual Fund B votes "Against"), and split/submit ballots accurately before statutory deadlines.
-
-When investments cross borders, **global custody** takes the stage. Instead of connecting directly to every foreign depository, a global custodian works through **local sub-custodians** in each market. Every extra handoff invites friction across four dimensions: **differing settlement cycles** ($T+1$ vs. $T+2$), **non-overlapping holidays and time zones** (a Mumbai holiday can freeze INR cash legs while London and New York stay open), **divergent regulations**, and **local tax/withholding rules**. Fees reflect this network complexity plus services like **FX conversion**.
-
-## Operational Risks, Regulation, and Reconciliation
-
-All those controls guard against three distinct hazards, overseen in India by **RBI** (banking, payments, monetary policy) and **SEBI** (exchanges, brokers, depositories, custodians). Violations bring heavy fines or market debarment.
-
-| Risk Category | What Goes Wrong | Typical Trigger | Primary Control |
+| Risk Category | What Goes Wrong | Common Trigger | Key Control |
 | :--- | :--- | :--- | :--- |
-| **Settlement Risk** | Cash or shares aren't delivered inside $T+1$/$T+2$. | Counterparty default, insufficient funds/shares, unlocked collateral. | Real-time balance/pledge locks, clearing guardrails, failure-prediction models. |
-| **Operational Risk** | Processing or record-keeping errors despite good faith. | Manual re-keying, partial-fill glitches, mismatched cutoffs. | Straight-through processing (STP), automated reconciliation, root-cause logs. |
-| **Custody Risk** | Loss, theft, or mishandling while safekept. | **Asset commingling** (mixing client and firm assets), missed corporate actions or votes. | Legal asset segregation, independent reconciliation, regulatory audits. |
+| **Settlement Risk** | Shares or cash aren't delivered on time | Counterparty default, short shares, unblocked pledged shares | Real-time balance/pledge locks, clearinghouse guarantees, failure prediction |
+| **Operational Risk** | Processing/record errors despite good intentions | Manual typos, unrecorded partial fills, mismatched cutoffs | Straight-Through Processing (STP), automated reconciliation |
+| **Custody Risk** | Loss, theft, or mishandling during safekeeping | **Asset commingling** (mixing client & custodian assets), missed voting/actions | **Legal asset segregation**, independent audits, custodian reconciliation |
 
-To catch errors before they snowball, firms run **reconciliation**: comparing their internal **book** (official trading ledger) against external counterparty and custodian statements across settlement, custody, and accounting. Any mismatch is a **reconciliation break**, and they come in three flavors:
+*(Regulator split in India: **RBI** oversees banking, payments, and monetary policy; **SEBI** oversees capital markets—exchanges, brokers, depositories, and custodians.)*
 
-| Break Type | What Mismatches | Typical Severity | Usual Cause |
+## Reconciliation, Break Types, and Straight-Through Processing (STP)
+
+**Reconciliation** compares two independent records of the same trade—typically the firm's internal **book** (trade ledger) vs. the custodian's statement. Any mismatch is a **Reconciliation Break**:
+
+| Break Type | What Happened | Severity | Root Cause |
 | :--- | :--- | :--- | :--- |
-| **Timing Break** | Same quantity and value, different dates. | **Low** (often self-resolving). | Different batch cutoff schedules (e.g., 17:00 vs. 18:00). |
-| **Quantity / Value Break** | Both systems see the trade, but share count or cash differs. | **Medium–High**. | Partial-fill booking bugs, mis-keyed numbers, fee/price mismatch. |
-| **Missing Trade Break** | Present in one ledger, completely absent in the other. | **Highest**. | Unrecorded, untransmitted, or unauthorized trade. |
+| **Timing Break** | Same quantity & value, but different dates | **Low** (often self-fixes) | Different end-of-day batch cutoffs (e.g., 17:00 vs. 18:00) |
+| **Quantity / Value Break** | Both sides have the trade, but share count or cash differs | **Medium–High** | Partial-fill booking bug, typo, fee/price mismatch |
+| **Missing Trade Break** | Trade exists in one ledger, totally absent in the other | **Highest** | Unconfirmed/untransmitted trade, settlement failure, or unauthorized trade |
 
-Once you reach millions of daily tickets, checking exceptions one by one collapses. **Anomaly detection** steps in to rank outliers for human analysts (never auto-editing ledgers), unlocking **Straight-Through Processing (STP)**—trades flowing cleanly from execution to settlement with zero manual touchpoints:
+Manual checking fails at millions of daily trades. Automated reconciliation + ML anomaly scoring power **Straight-Through Processing (STP)** (trades flowing end-to-end from execution to settlement with zero human touches):
 
 $$
 \text{STP Rate} = \frac{\text{Transactions Settled Without Manual Intervention}}{\text{Total Transactions}} \times 100\%
 $$
 
-In plain English, STP Rate is the percentage of trades that sail through automatically without a human having to fix them. Every flagged break then moves through a four-stage loop: **log and categorize $\to$ prioritize $\to$ investigate root cause $\to$ resolve and document** (so teams fix upstream bugs permanently instead of patching symptoms).
+Every flagged break runs a **4-step resolution loop:** `(1) Log & Categorize` → `(2) Prioritize` (by money at risk & anomaly score) → `(3) Investigate Root Cause` → `(4) Resolve & Document` (fix the upstream bug, not just today's symptom!).
 
 ---
 
 # 3.2 Capital Markets Structure and Financial Instruments
 
-Now that we know how trades settle and stay safe, step back upstream: *where* do those trades originate, how do markets stay fluid minute by minute, and *what* are people actually buying?
-
 ## Primary vs. Secondary Markets
 
-The clearest way to split capital markets is by asking one question: *is the issuing company actually in the room?*
-
-| Dimension | Primary Market | Secondary Market |
+| Feature | Primary Market (Brand-New Securities) | Secondary Market (Resale Market) |
 | :--- | :--- | :--- |
-| **Transaction** | First-time issuance of brand-new securities (e.g., **IPO**). | Trading already-issued securities. |
-| **Counterparties** | Issuer (firm/government) $\leftrightarrow$ Initial investors. | Investor $\leftrightarrow$ Investor (issuer isn't involved). |
-| **Capital Flow** | Fresh cash goes onto the issuer's **balance sheet**. | Cash swaps between investors; no new issuer capital. |
-| **Economic Role** | **Capital formation** (funding growth or debt payoff). | **Liquidity** and continuous **price discovery**. |
-| **Cadence & Data** | Episodic / infrequent. | Continuous (e.g., Mon–Fri, ~09:00–15:15/15:30 IST); powers most ML time-series data. |
+| **What Happens** | Company/government sells *new* stocks or bonds (e.g., **IPO**) | Investors trade *existing* securities on NSE, BSE, NASDAQ |
+| **Where Cash Goes** | Directly onto the issuer's **balance sheet** (growth/debt paydown) | Moves purely investor $\leftrightarrow$ investor (issuer gets ₹0) |
+| **Economic Job** | **Capital formation** (turning savings into productive business) | **Liquidity** (fast, cheap exit into cash) & **price discovery** (live fair price) |
+| **Frequency & ML Role** | Periodic / infrequent | Continuous daily trading — main source of ML market data! |
 
-Take an **IPO**: a private bank valued on its **loan books** and **receivables** offers shares within a declared **price band** (say, ₹480–₹500) to discover demand and raise growth capital. Those investors only feel confident writing that check because a liquid **secondary market** (NSE, BSE, NASDAQ) lets them exit later quickly near quoted value (**liquidity**) while continuously folding news and earnings into live prices (**price discovery**).
+*(IPO example: A private bank valued on its **loan books** [active loans owed to it] and **receivables** [contracted incoming payments] sells shares in a declared **price band** like ₹480–₹500 to gauge investor demand. Liquid secondary exit makes investors willing to buy primary IPOs!)*
 
-## Market Microstructure Safeguards: Market Makers and Circuit Breakers
+## Market Microstructure Safeguards: Market Makers & Circuit Breakers
 
-Continuous trading doesn't just happen by magic—two buyers and sellers rarely arrive at the exact same millisecond. That's where **market microstructure** steps in.
+- **Market Makers & Bid-Ask Spread:** A **market maker** continuously posts two prices: the **Bid** ($P_{\text{bid}}$, highest price it will *buy* at, e.g., ₹99.95) and the **Ask** ($P_{\text{ask}}$, slightly higher price it will *sell* at, e.g., ₹100.05). The gap—**Bid-Ask Spread** $= P_{\text{ask}} - P_{\text{bid}}$ (₹0.10)—is the cost of instant liquidity and pays the market maker for **inventory risk** (the stock crashing right after it buys shares onto its book). Mostly algorithmic today; Indian regulators require registered market makers to keep quoting even during stress!
+- **Circuit Breakers:** Automated exchange pause buttons halting a stock or whole **market index** (weighted benchmark like Nifty 50 or Sensex) if prices swing past tiered % limits—giving humans time to verify news and stopping runaway algorithmic flash crashes.
 
-A **market maker** continuously quotes two prices: a **bid** ($P_{\text{bid}}$, highest price it'll *buy* at) and a slightly higher **ask** ($P_{\text{ask}}$, lowest price it'll *sell* at). The gap between them is the **bid-ask spread** (distinct from statistical spread):
+## Five Capital Market Instruments Compared
 
-$$
-\text{Spread} = P_{\text{ask}} - P_{\text{bid}} > 0
-$$
-
-In plain English, the spread is the immediate cost of demanding instant liquidity—narrow in calm, busy stocks, wide when markets turn choppy. It compensates the market maker for **inventory risk** (buying stock right before bad news tanks its price). Today, market making is mostly **algorithmic**, and regulators (including in India) enforce quoting duties so registered market makers don't vanish during stress.
-
-When prices still swing wildly—from genuine news, software glitches, or runaway algos—**circuit breakers** automatically pause trading for cooling-off halts. Indian exchanges (NSE/BSE) run tiered percentage halts at both the **individual stock level** and the **market index level** (like Nifty 50 and Sensex) to stop self-reinforcing flash crashes.
-
-## Capital Market Instruments: Risk, Seniority, and Payoffs
-
-Think of securities as sitting along a spectrum of legal claim, cash-flow predictability, and payoff shape.
-
-| Instrument | Legal Nature | Claim Priority in Liquidation | Return & Payoff Profile | Standout Feature |
+| Instrument | Legal Nature | Priority if Firm Fails (**Liquidation**) | Return & Risk Profile | Key Feature |
 | :--- | :--- | :--- | :--- | :--- |
-| **Common Equity** | Fractional ownership (`Assets − Liabilities`). | Lowest (**residual / subordinate**). | Capital gains + discretionary dividends; **uncapped upside**, higher risk. | Carries corporate **voting rights**. |
-| **Debt (Bonds / Debentures)** | Contractual loan to issuer. | **Senior** (paid first). | Fixed **coupons** + **principal (face value)** at **maturity**; capped, lower risk. | *Debenture* = Indian term for long-term corporate debt. |
-| **Preference Shares** | Hybrid ownership (no fixed maturity). | Middle (behind debt, ahead of common). | Fixed dividend rate; bounded return, intermediate risk. | Treated closer to **equity** in accounting/regulation. |
-| **Convertible Bonds** | Hybrid debt with equity option. | Senior until converted to equity. | Fixed coupons + option to convert into shares; debt floor + equity upside. | Bridges pure debt and pure equity. |
-| **Derivatives** | Contract tied to an **underlying asset**. | Contractual / clearing obligation. | Magnified, often **non-linear** payoff (from leverage / option kinks). | Used for **hedging** risk or **speculation**. |
+| **Common Equity (Stocks)** | Fractional ownership ($\text{Assets} - \text{Liabilities}$) | **Last** (residual/subordinate—often ₹0) | Uncapped upside + optional **dividends**; higher risk | Shareholder voting rights |
+| **Debt (Bonds / Debentures)** | Loan to issuer | **First / Senior** (paid ahead of equity) | Capped contractual **coupons** + **principal (face value)** at **maturity**; lower risk | Illustrates the **risk-return trade-off** |
+| **Preference Shares** | Hybrid ownership (no maturity) | Middle (after debt, ahead of common) | Fixed dividend rate; intermediate risk | **Warning:** Treated closer to *equity* in accounting/regulation! |
+| **Convertible Bonds** | Hybrid debt + equity option | Senior as debt $\to$ equity if converted | Bond downside floor + stock upside if converted | Bridges debt & equity |
+| **Derivatives** *(Futures / Options)* | Contract tied to an **underlying asset** | Contractual / clearing obligation | Magnified, often **non-linear** payoff | **Hedging** (locking input costs) vs. **Speculation** (betting) |
 
-Two derivatives dominate the discussion: **futures** *obligate* both sides to transact at a fixed price on a future date, while **options** give the buyer the *right without obligation* to transact at a **strike price** in exchange for an upfront premium (capping buyer loss at the premium).
-
-> [!warning] Exam Nuance: Preference Shares Are Not Debt
-> Even though preference shares pay a fixed dividend, most jurisdictions classify them closer to **equity**—they lack a fixed maturity date, and skipping a dividend doesn't automatically trigger insolvency. Always judge instruments jointly by seniority, cash flows, maturity, and regulatory treatment.
+*(Derivatives quick check: **Futures** obligate BOTH sides to trade at a fixed future price; **Options** give the buyer the right WITHOUT obligation at a **strike price** for an upfront premium—e.g., a ₹1,000 call option wins big at ₹1,200, or expires at ₹800 capping loss at the premium.)*
 
 ## Credit Ratings and Credit Spreads
 
-For bonds, you don't chase massive upside—you evaluate default risk via the bond's **yield** (effective annualized return implied by price and scheduled payments). Independent agencies stamp borrowers with standardized **credit ratings** (AAA down to D), splitting debt into **investment grade** (low default risk, lower borrowing cost) and **below investment grade / high-yield / "junk"** (elevated default risk, higher cost).
-
-Bond markets price that risk relative to a near-risk-free **sovereign bond** of the same maturity using the **credit spread**:
+Bond investors care about default risk, graded by **Credit Ratings** (`AAA` down to `D`)—split into **Investment Grade** (low default risk, cheaper borrowing) vs. **Below Investment Grade / High-Yield / "Junk"** (higher default risk, costlier borrowing). The extra **yield** (annualized return) demanded over a safe government **sovereign bond** is the **Credit Spread**:
 
 $$
 \text{Credit Spread} = y_{\text{issuer}} - y_{\text{benchmark}}
 $$
 
-In plain English, it's the extra yield investors demand for trusting a riskier borrower instead of the government. A $2.5\%$ gap is quoted as **250 basis points (bps)**, where $1\text{ bps} = 0.01\%$—removing any confusion between percentage points and relative percentages. Retail and commercial **credit risk modeling** simply generalizes this exact default-probability question from corporate bonds to individual loan portfolios.
+*Example:* Corporate bond at $9.5\%$ minus government benchmark at $7.0\%$ = $2.5\%$ = **$250$ basis points (bps)** (where $1\text{ bps} = 0.01\%$, avoiding ambiguity between percentage points and relative %!). Estimating corporate bond default is the exact same core problem as retail **credit risk modeling**.
 
 ---
 
-# 3.3 AI and ML Disruption in Asset Servicing and Capital Markets Operations
+# 3.3 AI/ML Disruption, Surveillance, and Enterprise Banking AI
 
-Inside a capital markets firm, people sit in three tiers: the **front office** (revenue-generating traders, algo execution, sales), the **middle office** (risk, compliance, market surveillance), and the **back office** (post-trade settlement, custody, reconciliation). At millisecond speeds and millions of daily tickets, manual queues simply don't scale—which opens the door to AI/ML, though always inside tight regulatory guardrails.
+Capital markets firms split into three layers: **Front Office** (traders & sales making revenue), **Middle Office** (risk control, compliance & surveillance), and **Back Office** (post-trade settlement, custody & reconciliation).
 
-## AI/ML in the Back Office: Human Augmentation, Not Autopilot
+## Back-, Middle-, and Front-Office AI Applications
 
-Post-trade AI/ML tackles three practical headaches:
-1. **Anomaly detection for reconciliation breaks** (scoring incoming exceptions against historical timing, quantity, and value baselines).
-2. **Predictive settlement-failure modeling** (spotting at-risk trades *before* $T+1$/$T+2$ deadlines so teams fix missing confirmations, funding gaps, or unpledged shortfalls preemptively).
-3. **NLP for trade documentation** (extracting structured fields from messy confirmation emails and scanned PDFs).
+- **Back Office (Settlement & Reconciliation):** (1) **Anomaly detection** scoring breaks; (2) **Predictive settlement-failure models** catching missing confirmations or short shares *before* $T+1$/$T+2$; (3) **NLP** reading unstructured emails/PDFs into structured trade fields.
+  - *Partial-Fill Walkthrough Example:* Internal book says $10{,}000$ shares; custodian says $9{,}500$. System flags a $500$-share **quantity break** $\to$ anomaly model scores it **high priority** $\to$ human analyst discovers a **partial fill** (only $9{,}500$ executed, internal system failed to update) $\to$ analyst fixes book to $9{,}500$ and logs the internal sync bug.
+  - *Limits:* Always **human augmentation**—must balance **false positives** (alert fatigue) vs. **false negatives** (missed losses), retrain for **data drift** ($T+1 \to T+0$), and keep legal sign-off human.
+- **Front & Middle Office:** **Algorithmic trading** (slicing giant orders into small child orders), **real-time risk management** (live intraday loss limits), and automated **order-book** surveillance.
 
-Crucially, production reconciliation AI is **human augmentation**, not autonomous replacement. It slashes manual scanning and brings real-time monitoring, *but* it faces three stubborn limits: trading off **false positives** (alert fatigue from benign lags) against **false negatives** (missed monetary/regulatory hits), **data drift** as volumes shift and cycles compress ($T+1 \to T+0$), and **legal accountability** (humans still investigate root causes and approve ledger edits).
+> [!warning] Speed Amplifies Bugs Just as Fast as Profits
+> At millisecond speeds, one bad rule or feedback loop can cause huge losses or crash market prices before any human can hit stop—which is why circuit breakers and hard pre-trade risk caps are mandatory.
 
-> [!note] Takeaway from the Worked Example (10,000 vs. 9,500 Shares)
-> A 500-share mismatch triggers a high-priority **quantity break** because it's far outside normal timing noise. An analyst investigates and finds a **partial fill**: only 9,500 shares executed, and the internal engine failed to update from ordered to filled quantity. The analyst amends the internal book and logs the upstream bug so it gets fixed at the source.
+## Automated Market Surveillance & Multi-Modal SEBI Monitoring
 
-## Front- and Middle-Office AI & Market Surveillance
+Surveillance models watch **top of the book** quotes (highest bid / lowest ask) and activity around **MNPI** (Material Non-Public Information — secret earnings/mergers) to catch four illegal **market abuse** schemes:
 
-In the front and middle office, AI powers **algorithmic trading** (like slicing giant parent orders into smaller child orders to limit market impact), **real-time risk management** (continuous intraday exposure tracking instead of end-of-day snapshots), and **market surveillance** over live **order books** and trade tapes.
-
-> [!warning] Speed Amplifies Bugs as Fast as Value
-> At millisecond latencies, a flawed assumption, software bug, or feedback loop doesn't stay small—it can rack up huge losses or destabilize prices before a human blinks. That's why hard pre-trade risk limits and exchange circuit breakers are non-negotiable.
-
-Middle-office surveillance proves that one core idea—pattern-based anomaly detection—generalizes brilliantly once paired with domain features. Models watch **top of the book** moves (best active bid/ask) and trades around **material non-public information** to flag four illegal **market abuse** typologies:
-
-| Abuse Typology | What They're Doing | Statistical Signature Models Flag |
+| Abuse Type | How Cheaters Do It | Red-Flag Pattern Models Catch |
 | :--- | :--- | :--- |
-| **Spoofing** | Posting big fake orders to nudge price, then cancelling before execution. | Sky-high **order-to-cancellation ratios**; rapid add/cancel bursts near top of book. |
-| **Wash Trading** | Coordinated self-trading across linked accounts to fake volume. | Circular trade loops and offsetting fills with zero net ownership change. |
-| **Insider Trading** | Trading on material non-public info ahead of announcements. | Unusual volume/directional spikes right before news with no public catalyst. |
-| **Pump-and-Dump** | Buying early, hyping via media/tips, dumping into retail buyers. | Clustered buying paired with promo spikes, followed by concentrated selling. |
+| **Spoofing** | Place huge fake orders near top of book to push price, then cancel before fill | Sky-high **order-to-cancellation ratios** |
+| **Wash Trading** | Trade back and forth among linked accounts to fake high volume with zero real ownership change | Circular trade loops with zero net position change |
+| **Insider Trading** | Trade on secret MNPI right before public news breaks | Sudden volume/directional bets right before announcements |
+| **Pump-and-Dump** | Buy quietly, hype stock via tips/social media, then dump at peak onto retail buyers | Clustered buying + promo hype followed by sharp concentrated selling |
 
-In India, **SEBI** mandates automated surveillance at both exchanges and brokers across **three data modalities**: (1) **market microstructure signals** (volumes, open interest, algo flags, broker audit trails), (2) **metadata and geolocation** (latitude/longitude geotags spotting coordinated pockets—e.g., synchronized spikes from Gujarat and Delhi), and (3) **external unstructured/social signals** (NLP sentiment over X, Instagram, Telegram, SMS, and news wires to catch hype early before crashes spill into pledged collateral and credit). Models only raise alerts; compliance officers and regulators make legal determinations.
+**SEBI's 3-Modality Surveillance:** Combines (1) **Market microstructure** (orders, derivatives open interest, algo flags), (2) **Metadata & Geolocation** (lat/long geotags catching synchronized trading pockets across Gujarat & Delhi), and (3) **External Social/News NLP** (scanning **X, Instagram, Telegram**, SMS, and news early to protect retail investors and stop crashes spilling into pledged collateral). *(Final legal judgment always stays with human compliance officers & regulators!)*
 
-## Enterprise AI Architectures in Banking: Privacy, RAG, and Agents
+## Enterprise Banking AI (RAG, Agents, MCP) & Model Governance
 
-Banking secrecy changes how you deploy modern AI. Classical ML models (typically trained on 70–80% of warehouse history) sit behind internal **APIs**. Adding **LLMs**, **RAG**, and **Agentic AI** adds three strict rules:
-- **On-ecosystem hosting:** You cannot send **PII** or confidential ledgers to public LLM APIs—models must live inside private cloud or on-prem perimeters.
-- **RAG over internal data:** Since base LLMs can't see proprietary books, banks index internal records in **in-house vector databases**. Prompts are tokenized, embedded, matched via **cosine similarity**, and grounded in retrieved context.
-- **Multi-agent orchestration + legacy access:** Specialized agents (reconciliation, live monitoring, news scanning) collaborate end-to-end, connecting to legacy Java databases safely via **Model Context Protocol (MCP) servers** instead of risky rewrites.
+In production banking, classical ML models (trained on $70\text{–}80\%$ of warehouse records) sit behind internal APIs. Adding **LLMs, RAG, and Agentic AI** enforces three strict banking rules:
+1. **Private Perimeter Hosting:** Never send **PII** or bank ledgers to public LLMs—host models inside private cloud/on-premise walls (e.g., dedicated private Azure GPT-4).
+2. **RAG (Retrieval-Augmented Generation):** Index internal ledgers/policies in **in-house vector databases**; user prompts are tokenized, embedded, matched by **cosine similarity**, and grounded strictly in retrieved bank records.
+3. **Multi-Agent Orchestration + MCP:** Specialized agents (reconciliation, live monitoring, external news) talk safely to old mission-critical legacy Java databases via **MCP (Model Context Protocol) servers** without risky core rewrites.
 
-## Model Governance, Explainability, and the Recurring Course Pattern
-
-Under regulatory scrutiny, **model governance** assigns clear accountability, monitoring, change approvals, and escalation paths, while **explainability (interpretability)** means explaining *why* a model flagged or acted in plain terms auditors and regulators accept. SEBI even requires **algorithmic strategy registration** and auditable logs so malfunctions can be reconstructed forensically.
-
-Across the entire course, every vertical repeats one simple chain:
-
+**Model Governance & Explainability:** Institutions must assign named owners, archive training snapshots, monitor drift, register trading algorithms with **SEBI** (with forensic replay logs), and clearly explain *why* any model flagged or acted. Across the course, the same master chain repeats:
 $$
-\text{Domain \& Tech Context} \;\longrightarrow\; \text{Operational Disruption} \;\longrightarrow\; \text{Core AI/ML Technique}
+\text{Financial Domain \& Tech Context} \;\longrightarrow\; \text{Operational Disruption} \;\longrightarrow\; \text{Core AI/ML Technique}
 $$
-
-The same compact toolkit—**anomaly detection, predictive modeling, classification, and NLP**—recurs everywhere, always balanced against the trade-off between raw accuracy and explainability.
 
 ---
 
-# 3.4 Experiential Learning: Detecting and Prioritizing Reconciliation Breaks
+# 3.4 Hands-On Lab: Detecting and Prioritizing Reconciliation Breaks
 
-Section 3.4 puts everything into action via `Week3_ELC_Starter.ipynb`, where you play an **Operations Analyst (Asset Servicing)** reconciling two synthetic two-month CSV extracts (`internal_trades.csv` with 1,760 rows vs. `custodian_trades.csv` with 1,751 rows, assuming $T+2$ settlement and `value = quantity × price`). Because formal supervised ML waits until Module 6, the lab deliberately builds a **deterministic, rule-based matching and scoring pipeline**—nailing domain logic, data hygiene, and explainability first.
+In `Week3_ELC_Starter.ipynb`, you are an **Operations Analyst (Asset Servicing)** reconciling two months of synthetic CSVs—`internal_trades.csv` ($1{,}760$ rows) vs. `custodian_trades.csv` ($1{,}751$ rows)—under $T+2$ settlement ($\text{value} = \text{quantity} \times \text{price}$). Before formal ML (Module 6), you build a transparent, rule-based priority scorer.
 
-```mermaid
-flowchart LR
-    A["1. Deduplicate Independently"] --> B["2. Full Outer Join (on trade_id)"]
-    B --> C["3. Classify Breaks (4 Categories)"]
-    C --> D["4. Composite Priority Score (Top 15)"]
-    D --> E["5. Limitations & Backtest Plan"]
-```
-
-## The Five-Step Pipeline (Conceptual Takeaways)
-
-1. **Clean each file independently first.** Both CSVs contain exact duplicate rows (upstream export/replay artifacts, *not* true cross-ledger breaks). Always check that duplicate `trade_id`s don't hold conflicting values, then drop duplicates separately—merging *before* deduplicating creates a Cartesian explosion that wrecks counts and STP metrics.
-2. **Match with a full outer join.** Use an **outer join** on `trade_id` with a merge indicator. An inner join silently drops `left_only` and `right_only` rows—erasing your *highest-severity* missing-trade breaks! *(Reality check: exact `trade_id` joins break in production when custodians use their own IDs, formatting differs, or one internal **block trade** splits into multiple partial fills. Real systems add composite/fuzzy matching on security, counterparty, date, quantity, and price.)*
-3. **Classify deterministically.** Tag each row into one of four buckets: **Missing Trade** (absent from custodian or internal), **Quantity/Value Break** (using a small floating-point tolerance like `atol=1e-2` so rounding cents don't cause fake breaks), **Timing Break**, or **Clean Match**. Checking `value_counts()` acts as a quick STP sanity check—clean matches should dominate.
-4. **Rank breaks with an explainable composite score.** Combine three dimensions—**monetary value at risk** ($V_{\text{risk}}$, log-scaled and min-max normalized to $\widetilde{V}_{\text{risk}} \in [0, 1]$ so mega-trades don't crush mid-sized exceptions), **relative discrepancy magnitude** ($\delta_{\text{rel}} \in [0, 1]$, equal to $1.0$ for missing trades, proportional diff for qty/value, or normalized date lag $|\Delta t|$ for timing), and **break-type severity weight** ($w_{\text{type}}$, e.g., $1.0$ missing, $0.85$ qty/value, $0.25$ timing):
-
-$$
-\text{PriorityScore} = w_{\text{type}} \times \left(\alpha \cdot \widetilde{V}_{\text{risk}} + (1 - \alpha) \cdot \delta_{\text{rel}}\right), \qquad \alpha \in (0, 1)
-$$
-
-In plain English, the score takes a weighted blend of *how big the rupee risk is* and *how large the mismatch is relative to the ticket*, then multiplies by how nasty that break type is. Sliding $\alpha$ toward $1$ favors absolute rupees; sliding toward $0$ favors proportional errors. Sort descending to surface the **top 15 exceptions**, each with a concise justification.
-5. **Write an honest limitations note (100–150 words).** Every rule-based ranker has blind spots:
-   - **False negatives:** Heavy rupee weighting buries frequent tiny mismatches—like systemic fee bugs or **"salami-slicing" fraud** (skimming tiny sums like ₹50 per trade across hundreds of tickets). Skipping `security_id` or `counterparty` checks also misses metadata mismatches, and mismatched `trade_id`s split one trade into two fake missing trades.
-   - **False positives:** Huge institutional tickets with harmless 1-day cutoff lags, corporate actions, partial settlements, or holiday gaps still bubble to the top and burn analyst time.
-   - **Before production:** **Backtest** on historical resolved breaks, run $\alpha$/weight sensitivity checks, log analyst feedback, and monitor drift.
-
-**Lab deliverables:** Completed notebook, the **top 15 prioritized exceptions** with one-line justifications, and the **100–150 word limitations note**. *(Next up in Week 4: combining individual securities into portfolios for investment management, and pooling risk in insurance.)*
+**Five-Step Pipeline & Classic Exam Traps:**
+1. **Clean Each File Independently FIRST:**
+   > [!warning] Never Merge Before Deduplicating!
+   > Both files contain independent exact duplicate rows (an upstream export glitch, NOT a cross-ledger break!). Merging first causes a **Cartesian explosion** of fake duplicate matches/breaks that destroys your STP rate! Also verify no duplicate `trade_id` carries conflicting values.
+2. **Full Outer Join (`how="outer"`, `indicator=True`):** Never use an inner join—it silently deletes `left_only` and `right_only` rows, erasing your **highest-severity Missing Trade breaks**! *(Real-world caveat: exact `trade_id` joins fail when custodians use different IDs, formatting differs, or one internal **block trade** settles as multiple partial fills—production uses composite/fuzzy keys like `security_id + counterparty + trade_date + quantity + price`.)*
+3. **Classify Deterministically:** Tag absent side for missing trades, compare dates/quantities, and use `np.isclose(..., atol=1e-2)` so tiny 2-decimal floating-point rounding noise never triggers fake value breaks. Verify `Clean Match` dominates (`value_counts()`).
+4. **Multi-Factor Composite Priority Score (Top-15 Ranking):** Combine three risk pieces:
+   - **Monetary risk ($V_{\text{risk}}$):** Full value for missing/timing; $|V_{\text{int}} - V_{\text{cust}}|$ for qty/value breaks—compressed via **log min-max scaling** ($\log(1 + V_{\text{risk}}) \to \widetilde{V}_{\text{risk}} \in [0, 1]$) so one mega-trade doesn't crush medium breaks to zero!
+   - **Relative discrepancy ($\delta_{\text{rel}} \in [0,1]$):** $1.0$ for missing trade; $|V_{\text{int}} - V_{\text{cust}}| / \max(V_{\text{int}}, V_{\text{cust}})$ for qty/value; normalized $|\Delta t|$ for timing.
+   - **Break-type severity weight ($w_{\text{type}}$):** e.g., Missing $= 1.0$, Qty/Val $= 0.85$, Timing $= 0.25$.
+   $$
+   \text{PriorityScore} = w_{\text{type}} \times \left(\alpha \cdot \widetilde{V}_{\text{risk}} + (1 - \alpha) \cdot \delta_{\text{rel}}\right), \qquad \alpha \in (0, 1)
+   $$
+   Sort descending for the **top 15 breaks**, each with a 1-line justification!
+5. **Honest Limitations Note (100–150 words):**
+   - *False Negatives:* Heavy value weighting misses tiny high-frequency errors like **"salami-slicing" fraud** (stealing ₹50 across hundreds of trades) or systemic fee bugs; ignoring `security_id`/`counterparty` misses metadata swaps; mismatched `trade_id`s split one trade into two fake missing trades.
+   - *False Positives:* Huge institutional tickets with harmless 1-day cutoff/holiday timing lags still score high and waste analyst time.
+   - *Pre-Production Checks:* **Backtest** on past resolved breaks, test sensitivity to $\alpha$/weights, log analyst feedback, and monitor score drift.
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# Quick Exam Cheat Sheet
 
-## Key Terms & Plain-English Meanings
+## Plain-English Word List
 
-| Term | Plain-English Exam Definition |
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Execution vs. Settlement** | Execution creates the binding contract on the exchange; settlement discharges it by transferring shares and cash ($T+1$/$T+0$). |
-| **Demat / CDSL / NSDL** | Electronic share accounts (dematerialization) maintained by India's central depositories to preserve share conservation. |
-| **Margin / Leverage / Notional** | Upfront collateral posted with a broker, the multiplier it unlocks, and the full asset face value driving P&L. |
-| **LTV & Haircut** | Loan-to-Value (loan $\div$ collateral value) and the protective discount buffer ($1 - \text{LTV}$). |
-| **Legal Asset Segregation** | Keeping client securities off the custodian's balance sheet so creditors can't seize them in insolvency (opposite of **commingling**). |
-| **STP Rate** | Percentage of trades completing execution-to-settlement automatically with zero manual fixes. |
-| **Bid-Ask Spread** | $P_{\text{ask}} - P_{\text{bid}}$; immediate liquidity cost compensating market makers for inventory risk. |
-| **Credit Spread & bps** | Yield gap above a matching sovereign benchmark; $1\text{ bps} = 0.01\%$. |
-| **Spoofing / Wash / Insider / Pump-and-Dump** | Fake cancelable orders / self-trading for fake volume / trading on non-public material info / hype-then-dump manipulation. |
-| **RAG / Cosine Similarity / MCP** | Grounding private LLMs in vector-DB records via embedding similarity; MCP safely exposes legacy DBs to agents. |
-| **Salami-Slicing Fraud** | High-frequency, tiny-value siphoning across many trades that dollar-weighted rankings miss. |
+| **Execution vs. Settlement** | Matching buy/sell contract on exchange vs. actually transferring cash & shares ($T+1$, $T+0$). |
+| **Demat / CDSL & NSDL** | Electronic share account / India's two central depositories keeping authoritative share records. |
+| **Delivery vs. Intraday / Square Off** | Paying 100% cash to hold shares vs. using **margin/leverage** and closing same day (**square off**). |
+| **LTV / Haircut / Pledged Shares** | $\text{Loan} / \text{Collateral}$ / protective buffer ($1 - \text{LTV}$) / shares locked as loan security. |
+| **Custody / Legal Asset Segregation** | Safekeeping & servicing without owning / keeping client shares off custodian's balance sheet (stops **commingling**). |
+| **Reconciliation Break / STP Rate** | Mismatch between internal & custodian ledgers (Timing, Qty/Value, Missing) / % trades settling with zero manual touches. |
+| **Primary vs. Secondary Market** | New issuance (IPO $\to$ capital formation) vs. investor resale (NSE/BSE $\to$ liquidity & price discovery). |
+| **Market Maker / Bid-Ask Spread / Circuit Breaker** | Always-on two-sided quoter / $P_{\text{ask}} - P_{\text{bid}}$ (pays for inventory risk) / automatic trading pause stopping crashes. |
+| **Equity / Debt / Hybrids / Derivatives** | Residual ownership / senior loan / preference shares & convertibles / contracts derived from underlying asset (futures/options). |
+| **Credit Spread / Basis Points (bps)** | Extra bond yield above risk-free government bond ($y_{\text{issuer}} - y_{\text{benchmark}}$) / $1\text{ bps} = 0.01\%$. |
+| **Front / Middle / Back Office** | Trading & sales / risk, compliance & surveillance / post-trade settlement, custody & reconciliation. |
+| **Spoofing / Wash / Insider / Pump-and-Dump** | Fake cancelled orders / circular self-trades / trading on secret MNPI / hyping & dumping on retail buyers. |
+| **RAG / MCP Server** | Grounding private LLMs via vector search (cosine similarity) / safe bridge letting AI agents query legacy databases. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **Trace a trade end-to-end and explain India's move to $T+0$:** Contrast execution vs. settlement, walk through Demat/CDSL/NSDL share conservation, distinguish delivery vs. intraday square-off, list the $T+3 \to T+1$ (Jan 2023) $\to T+0$ beta (Mar 2024) milestones, and tie in real-time unencumbered-share checks, cash locks, pledge locks, and LTV/haircut risk.
-2. **Compare capital market instruments and market tiers:** Contrast primary (IPO, capital formation) vs. secondary (liquidity, price discovery, market makers, circuit breakers). Compare equity, debt, preference shares (noting the equity-like regulatory nuance!), convertible bonds, and derivatives (futures vs. options; hedging vs. speculation). Add credit ratings and spreads in bps.
-3. **Explain custody, risks, and reconciliation breaks:** Separate ownership from custody via legal asset segregation; name the four servicing functions (corporate actions, income, tax withholding/reclaims, proxy voting at scale); list global custody's four cross-border frictions; build the risk table (settlement/operational/custody) and break table (timing/qty-value/missing) linked to STP and anomaly detection.
-4. **Discuss AI/ML disruption, surveillance, and governance:** Split front/middle/back office roles; cite back-office tasks (anomaly detection, settlement-failure prediction, NLP) with human-augmentation limits; detail all four abuse typologies and SEBI's three surveillance modalities (microstructure, geotags, social media NLP); mention private hosting (PII), RAG, MCP, model governance, explainability, and algo registration.
-5. **Walk through the Week 3 reconciliation Python pipeline:** Justify deterministic rules before ML; cover independent deduplication (avoiding Cartesian blowup), **full outer join** (preserving missing trades), `atol=1e-2` classification, composite `PriorityScore` ($\log$-scaled $V_{\text{risk}}$, $\delta_{\text{rel}}$, $w_{\text{type}}$, $\alpha$), plus false negatives (salami-slicing), false positives, and backtesting.
-
-## Common Traps to Avoid
-
-- **Inner-joining reconciliation files:** Never use an inner join—it silently deletes missing-trade breaks, the *highest-severity* exception class. Always use a **full outer join** after **independent deduplication**.
-- **Calling preference shares "debt":** Despite fixed dividends, preference shares have no fixed maturity and missed dividends don't trigger insolvency—most regulators classify them closer to **equity**.
-- **Mixing up ML vs. finance jargon:** In finance, **margin** is collateral posted for leverage (not an SVM hyperplane margin), **spread** is a gap between two prices/yields (not variance), and **short** means selling an asset you don't own.
-- **Treating AI as an autonomous judge:** Neither reconciliation anomaly detectors nor market surveillance models edit ledgers or declare guilt on their own—they prioritize queues for accountable human analysts, compliance officers, and regulators.
+1. **"Contrast trade execution vs. settlement, and explain what real-time controls India needs to move from $T+1$ to $T+0$."** — Execution creates the legal contract; settlement discharges it via cash & CDSL/NSDL Demat transfer (reducing counterparty risk). Trace India's shift ($T+3 \to T+1$ Jan 2023 $\to$ optional $T+0$ Mar 2024 under SEBI). Name the 3 real-time invariants: unencumbered share checks (preventing short-delivery), real-time cash locking, and **pledged-share locks** (illustrating with the ₹20L LTV/haircut example where unlocked pledged shares let a borrower sell and default).
+2. **"Explain custody, global custody complexity, and the three asset-servicing risks."** — Clarify custody $\neq$ ownership (**legal asset segregation** prevents **commingling** loss in bankruptcy), and list 4 services (corporate actions, dividends/coupons, tax withholding/reclaims, AGM proxy voting). Explain global sub-custodian friction (cycles, holidays/time zones, reporting, taxes, FX). Compare **Settlement, Operational, and Custody risks** plus RBI vs. SEBI jurisdictions.
+3. **"Compare common equity, debt, hybrids, and derivatives—and explain credit spreads."** — Contrast equity (ownership, last claim, uncapped upside, voting) vs. debt (senior loan, fixed coupons/maturity, capped return). Highlight the **preference share** trap (fixed dividend yet classified closer to equity!) and **convertible bonds** (bond floor + stock upside). Distinguish **futures** (obligation) vs. **options** (right at strike price) and **hedging vs. speculation**. Define **credit ratings** (Investment Grade vs. High-Yield) and **credit spread** in **bps** ($9.5\% - 7.0\% = 250\text{ bps}$).
+4. **"How does AI/ML disrupt post-trade reconciliation and market surveillance—and why is human oversight non-negotiable?"** — Cover back-office anomaly detection (walk through the $10{,}000$ vs. $9{,}500$ partial-fill break), settlement-failure prediction, and NLP; plus middle-office surveillance (spoofing, wash trading, insider trading, pump-and-dump) and **SEBI's 3-modality setup** (microstructure, geotags, social NLP) alongside private RAG + MCP agents. Emphasize **false positives vs. false negatives**, millisecond speed risk, data drift, SEBI algo registration, **model governance/explainability**, and human legal sign-off.
+5. **"In the Week 3 reconciliation lab, justify your join, cleaning, priority formula, and key blind spots."** — Deduplicate each CSV *independently* before joining (prevents Cartesian explosion & corrupted STP); use a **full outer join** (inner join deletes Missing Trade breaks!) and `np.isclose` rounding tolerance. Present the composite priority score combining log-scaled monetary risk ($\widetilde{V}_{\text{risk}}$), relative discrepancy ($\delta_{\text{rel}}$), and severity weights ($w_{\text{type}}$). Flag blind spots: **salami-slicing fraud** / small recurring bugs (false negatives), big tickets with harmless 1-day timing lags (false positives), non-matching `trade_id`s / block-trade partial fills, and need for **backtesting** before deployment.

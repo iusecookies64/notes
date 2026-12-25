@@ -1,267 +1,203 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Retail lending runs on massive volume, so banks replace slow one-off corporate underwriting with **homogeneous pooling, statistical scorecards, shared credit bureaus, and reject inference**—while balancing tiny per-loan biases that explode at scale.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Financial Risk Analytics/Week 8 - Credit Risk Modelling - Retail Credit Scorecards.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** When a bank lends to millions of everyday consumers (cards, personal loans, mortgages), how does it pool them under **Basel** rules, convert raw borrower traits into a transparent **point scorecard**, use **credit bureaus** and human **overrides** wisely, and handle the hidden blind spot of **rejected applicants**?
+> **Read Time:** ~10 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Financial Risk Analytics/Week 8 - Credit Risk Modelling - Retail Credit Scorecards.md>)
+> *(Currency key: **₹** = Indian Rupees; 1 lakh = 100,000; 1 crore = 100 lakh = 10 million.)*
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: Lending at Mass Scale Without Losing Control
 
-Imagine you run a bank that receives **100,000 personal loan and credit card applications** a month. You can't send an analyst to audit every borrower's life like you would for a corporate borrower seeking a multimillion-dollar facility with bespoke covenants. That approach would bankrupt your operations before you earned a single rupee of interest.
+In **wholesale (corporate)** lending, teams of analysts examine financial statements and write custom legal **covenants** for each multi-crore loan. In **retail (consumer)** lending—millions of small credit cards, auto loans, personal loans, and home mortgages—manual case-by-case review is far too slow and expensive. Instead, banks **pool** similar borrowers together and score them statistically!
 
-So retail credit flips the script: instead of judging each loan in isolation, you **pool** thousands of similar small-ticket borrowers, score them statistically, share repayment memories with rival banks through **credit bureaus**, and lean on the Law of Large Numbers to make portfolio losses predictable.
-
-That single operational reality drives the entire story arc of Week 8:
-1. **The Rules & Capital Math (Section 8.1):** What counts as a "retail" pool under Basel, why retail gets simpler capital rules and lower correlations than corporates, and why small estimation errors multiply catastrophically across millions of accounts.
-2. **The Scoring Engine (Section 8.2):** How banks build, calibrate, scale, and monitor **credit scorecards** using Weight of Evidence ($\text{WoE}$), logistic regression, and integer points—translating messy borrower data into auditable yes/no/review decisions.
-3. **The External Memory & Human Escape Hatch (Section 8.3):** How **credit bureaus** cure cross-bank blindness via reciprocity, how a two-filter lending pipeline saves time and money, and how **governed policy overrides** rescue edge cases without breaking discipline.
-4. **The Blind Spot (Section 8.4):** Since you reject ~38% of applicants, you never observe whether they would have defaulted. **Reject inference** tries to fix that missing-data bias—though doing it carelessly can be worse than doing nothing.
+**Week 8** builds the complete retail credit machine in four stages: **Basel pooling and capital rules** (`8.1`) $\to$ **building, calibrating, and scaling retail credit scorecards** using $\text{WoE}$, $\text{IV}$, and $\text{PDO}$ (`8.2`) $\to$ **credit bureaus (CIBIL/CIR), two-filter triage, and governed human overrides** (`8.3`) $\to$ **reject inference** to fix the bias of never seeing how declined applicants would have performed (`8.4`).
 
 ---
 
-# 8.1 Retail Credit Portfolios and the Basel Framework
+# 8.1 Retail Credit Portfolios & the Basel Framework
 
-Calling a loan "retail" just because a human signed it isn't enough for regulators. Under Basel, a **regulatory retail portfolio** has to earn its lower capital treatment by proving real diversification across four structural criteria: **standardisation** (uniform products aimed at individuals/small businesses), **homogeneity** (similar risk behavior amenable to pooled scoring), **granularity** (lots of independent borrowers so no single loan matters), and **low individual exposure size**.
+## What Qualifies as "Regulatory Retail" (and Simplified Retail IRB)
 
-Think of scale like weather insurance: 100,000 mortgages spread across a country easily absorb a cyclone in one state, whereas 200 credit cards issued solely to employees of one contractor are really just a disguised corporate bet on that employer. Basel also explicitly **excludes** four exposures even when held by individuals: **investments** (stocks/bonds), **residential mortgages** (given their own sub-category), **staff advances** (employer + credit concentration), and **capital market / venture capital** exposures.
+Lending to an individual does *not* automatically earn lower retail capital charges. Under **Basel**, a **regulatory retail portfolio** must meet **four criteria**: **(1) standardisation** (uniform products for individuals/small businesses), **(2) homogeneity** (similar risk behavior), **(3) granularity** (huge number of small independent borrowers), and **(4) low individual exposure size**.
+- *Why scale & granularity matter:* $100{,}000$ nationwide home loans easily absorb a local cyclone, whereas $200$ credit cards given only to employees of *one* company are secretly a concentrated corporate loan!
+- *Four explicit exclusions* (even if the borrower is an individual): **investments** (stocks/bonds), **residential mortgages** (get their own dedicated retail bucket), **staff advances** (loans to the bank's own workers), and **capital market / venture capital** loans.
 
-## Two Simplifications Under Retail IRB
+Under **Basel IRB** (Internal Ratings-Based capital rules), retail portfolios get **two major simplifications** compared to corporate loans:
+1. **No F-IRB vs. A-IRB split:** Because retail generates huge standardized histories, **every retail IRB bank must internally estimate its own pooled $PD$, $EAD$, and $LGD$**.
+2. **No Maturity Adjustment ($MA = 1$):** Retail IRB drops the corporate multi-year migration multiplier ($MA > 1$).
 
-In corporate lending, Basel splits Internal Ratings-Based (IRB) modelling into Foundation IRB (bank estimates $PD$; regulator supplies $LGD$/$EAD$) and Advanced IRB (bank estimates all three). For retail, Basel makes **two big simplifications**:
-- **Merged IRB Approach:** Because retail books generate huge standardized histories, there is no F-IRB vs. A-IRB split—*every* retail IRB bank must supply internal pooled estimates of $PD$, $EAD$, and $LGD$.
-- **No Maturity Adjustment ($MA = 1$):** Corporate multi-year loans face an explicit Maturity Adjustment ($MA > 1$) for **credit migration** (pre-default mark-to-market loss from rating downgrades). Retail IRB drops it entirely, reflecting standardized amortizing structures and operational scale.
+## Basel's Three Retail Sub-Categories & Asset Correlation ($\rho$)
 
-## Basel's Three Retail Sub-Categories and Asset Correlation
+**Asset correlation ($\rho$)** measures how tightly borrowers default *together* during a recession (shared **systematic** macro risk). Corporate correlations sit high ($12\%\text{–}30\%$), while retail defaults mostly stem from **idiosyncratic** (personal) shocks like local job loss or medical bills—keeping retail $\rho$ **$3\text{–}5\times$ lower**:
 
-Why do different retail products carry very different capital charges even with identical $PD$, $LGD$, and exposure? Because of **asset correlation ($\rho$)**—how tightly borrowers default *together* during a recession (a shared **systematic** macro factor) rather than from **idiosyncratic** life shocks (a local job loss or medical emergency).
+1. **Residential Mortgages** (home-backed): fixed **$\rho = 0.15$**.
+2. **Qualifying Revolving Exposures (QRE)** (unsecured credit cards): fixed **$\rho = 0.04$**.
+3. **All Other Retail** (personal & auto loans): dynamic curve shrinking as $PD$ rises:
+   $$
+   \rho_{\text{other retail}} = 0.03 + 0.13 \times e^{-35 \times PD}
+   $$
+   *(At ultra-safe $PD = 0.1\%$, $\rho \approx 0.156$—prime borrowers usually fail only in big recessions! At risky $PD = 10\%$, $\rho \approx 0.034$—subprime borrowers default from personal shocks in any economy!)*
 
-Corporate correlations hover around $12\%\text{–}30\%$ (often benchmarked near $20\%$). Retail correlations are roughly **3 to 5 times lower**, and Basel splits retail into three sub-categories:
-
-| Retail Sub-Category | Risk Character & $PD$ Drivers | $EAD$ Behavior | Typical $LGD$ | Asset Correlation ($\rho$) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Residential Mortgages** | Collateral-driven (LTV, income, repayment) | Predictable; shrinks via **scheduled amortization** | Low ($15\%\text{–}30\%$); real-estate liquidity | Fixed $0.15$ |
-| **QRE (Credit Cards)** | Behavior-driven (utilization, full pay vs. MPD, delinquency) | Dynamic; **expands under distress** before charge-off (needs LEQ/$EAD$ model) | High ($40\%\text{–}80\%$, often $65\%\text{–}80\%$); unsecured | Fixed $0.04$ |
-| **All Other Retail (Personal / Auto)** | Income-driven (DTI, existing debt, tenure) | Predictable; shrinks via scheduled amortization | Personal: $40\%\text{–}65\%$; Auto: lower (but depreciating asset) | Dynamic exponential curve |
-
-For **All Other Retail**, Basel uses a decaying curve:
-
+Using the **Vasicek single-factor model** at a **$99.9\%$ confidence level** ($N^{-1}(0.999) \approx 3.090$), Basel computes **Worst-Case Default Rate ($WCDR$)**, **Risk-Weighted Assets ($RWA$)**, and **$8\%$ minimum capital** (covering **Unexpected Loss [$UL$]**, while pricing/provisions cover **Expected Loss [$EL$]**):
 $$
-\rho_{\text{other retail}} = 0.03 + 0.13 \times e^{-35 \times PD}
+WCDR = N\!\left(\frac{N^{-1}(PD) + \sqrt{\rho}\cdot 3.090}{\sqrt{1 - \rho}}\right), \qquad RWA = 12.5 \times EAD \times LGD \times (WCDR - PD), \qquad \text{Capital} = 0.08 \times RWA
 $$
+*(Along the "all other retail" curve, as $PD$ jumps $20\times$ from $0.1\% \to 2.0\%$, $WCDR$ rises less than $6\times$ from $2.1\% \to 12.3\%$ because falling $\rho$ dampens clustering!)*
 
-In plain English, this just says **safe borrowers fail with the economy, while risky borrowers fail for their own reasons**. At a tiny $PD = 0.1\%$, $\rho$ sits near its ceiling ($\approx 0.156$)—prime customers only break during severe recessions. By $PD = 10\%$, $\rho$ collapses near its floor ($\approx 0.034$)—subprime defaults happen from personal shocks regardless of GDP.
+**Two Quick Capital Benchmarks:**
+- *Residential Mortgage Book (USD 50M, $PD = 0.5\%$, $LGD = 20\%$, $\rho = 0.15$):* $WCDR = N(-1.496) \approx \mathbf{6.7\%} \implies RWA = 12.5 \times 50 \times 0.20 \times (0.067 - 0.005) = \mathbf{\text{USD }7.75\text{M}}$ $\implies$ **Capital = USD 0.62M**—over **$3\times$ lower** than Basel I ($50\%$ flat weight $\to$ USD 2.0M) and less than half of Basel II Standardised ($35\%$ weight $\to$ USD 1.4M)!
+- *Holding $EAD = \text{USD }100\text{M}$, $PD = 1\%$, $LGD = 25\%$ fixed across all 3 segments:* $\rho_{\text{other}} = 12.2\%$. Rankings: **Mortgages ($\rho = 15\%$)** $WCDR = 11.0\%, RWA = \mathbf{\text{USD }31.25\text{M}}$ $>$ **Other Retail ($\rho = 12.2\%$)** $WCDR = 9.1\%, RWA = \mathbf{\text{USD }25.31\text{M}}$ $>$ **QRE ($\rho = 4\%$)** $WCDR = 4.1\%, RWA = \mathbf{\text{USD }9.69\text{M}}$ (higher $\rho$ more than triples $RWA$!).
 
-## Expected Loss, Worst-Case Default Rate, and Capital
+> [!warning] Don't Fall for the "Credit Cards Are Safer" Myth!
+> QRE only looked cheaper above because we artificially forced $LGD = 25\%$! In real life, homes back mortgages ($LGD \approx 15\%\text{–}30\%$) while unsecured credit cards lose **$40\%\text{–}80\%$** (often $65\%\text{–}80\%$). At realistic $LGD$ ($20\%$ mortgage vs. $65\%$ card) on USD 100M at $1\%$ $PD$, credit cards produce **higher $RWA$ (USD 25.19M vs. 25.00M)** and **$3.25\times$ higher $EL$ (USD 0.65M vs. 0.20M)**!
 
-Banks price and provision for **Expected Loss** ($EL = PD \times LGD \times EAD$) as a normal cost of doing business, and hold equity **regulatory capital** for **Unexpected Loss** ($UL$)—crisis spikes above the mean.
+## Segment Risk Drivers, Huge Scale & Four Misconceptions
 
-Using the single-factor Gaussian (Vasicek) model at a **$99.9\%$ one-year confidence level**, Basel calculates the **Worst-Case Default Rate ($WCDR$)** and turns unexpected crisis defaults into **Risk-Weighted Assets ($RWA$)**:
+Although low correlation lets the **Law of Large Numbers** make aggregate retail losses steady, massive scale turns tiny errors into disasters: on $1{,}000{,}000$ loans averaging ₹5 lakh (₹50,000 cr) at $2\%$ $PD$, underestimating $LGD$ by just **$0.01$** creates a **₹10 crore** annual $EL$ hole (and **₹50 crore** capital shortfall at $10\%$ $WCDR - PD$)!
 
-$$
-RWA = 12.5 \times EAD \times LGD \times (WCDR - PD)
-$$
+| Retail Segment | Core Character | Key $PD$ Drivers | $EAD$ Behavior | Typical $LGD$ | Asset $\rho$ |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Residential Mortgages** | Collateral-driven | **LTV** (Loan/Value), income, history | Shrinks predictably (**amortization**) | Low ($15\%\text{–}30\%$) | Fixed $0.15$ |
+| **QRE (Credit Cards)** | Behavior-driven | **Utilization**, full pay vs. **MPD** (Min Payment Due $\sim 5\%$), delinquency | **Expands under distress** before **charge-off** (needs $LEQ$) | High ($40\%\text{–}80\%$, unsecured) | Fixed $0.04$ |
+| **Other Retail (Personal/Auto)** | Income-driven | **DTI** (monthly EMIs / income), tenure, score | Shrinks via amortization | Personal $40\%\text{–}65\%$; Auto lower (depreciating car) | $0.03 + 0.13e^{-35\cdot PD}$ |
 
-In plain English, this just multiplies your dollar loss during a 1-in-1,000-year downturn—specifically the *surprise* portion above average default $(WCDR - PD)$—by $12.5$ ($= 1/0.08$) so that holding $8\%$ capital against $RWA$ covers the exact unexpected dollar loss.
+*(Quick comparisons: At identical $0.5\%$ $PD$ on USD 100, a $65\%$ $LGD$ card has $3.25\times$ the $EL$ of a $20\%$ $LGD$ mortgage [USD 0.325 vs. USD 0.10]. Under distress, a USD 50k term loan shrinks toward USD 48k, while a USD 50k card with USD 15k drawn spikes toward USD 45k–50k!)*
 
-- **Mortgage example takeaway:** On a \$50M mortgage pool ($PD = 0.5\%$, $LGD = 20\%$, $\rho = 0.15$), $WCDR \approx 6.7\%$ gives $RWA \approx \$7.8\text{M}$ (capital \$0.62M)—over **3× lower** than Basel I's flat 50% weight (\$25M RWA) and less than half of Basel II Standardised's 35% weight (\$17.5M RWA).
-- **Equal-$LGD$ comparison takeaway:** Holding $EAD = \$100\text{M}$, $PD = 1\%$, and $LGD = 25\%$ constant, mortgages ($\rho = 0.15$) need \$31.25M RWA, all other retail ($\rho \approx 0.122$) needs \$25.31M, and QRE ($\rho = 0.04$) needs just \$9.69M—raising $\rho$ from 4% to 15% more than triples $RWA$.
-
-> [!warning] Don't Fall for the "Credit Cards Are Safer" Trap
-> QRE looks cheap only when you artificially freeze $LGD$ at $25\%$. In reality, unsecured credit cards carry brutal loss severity ($65\%$ vs. $20\%$ for mortgages). At $EAD = \$100\text{M}$ and $PD = 1\%$, cards at $65\%$ $LGD$ require **\$25.19M RWA** ($EL = \$0.65\text{M}$)—*more* than mortgages at $20\%$ $LGD$ (**\$25.00M RWA**, $EL = \$0.20\text{M}$).
-
-## Why Scale Turns Tiny Biases Into Disasters (and 4 Misconceptions)
-
-Because low correlations let the **Law of Large Numbers** kick in, aggregate retail loss rates are remarkably predictable. The flip side is ruthless: on 1,000,000 loans averaging ₹5 lakh (₹50,000 crore) at $PD = 2\%$, underestimating $LGD$ by a seemingly trivial $0.01$ loses just ₹100 per loan—yet blows a **₹10 crore expected-loss hole** (and a ₹50 crore capital shortfall if $WCDR - PD = 10\%$).
-
-Also remember the four classic misconceptions:
-1. Retail risk is **not** simpler than wholesale (scale magnifies tiny biases).
-2. Equal $PD$ does **not** mean equal risk (unsecured $LGD$ and revolving $EAD$ can more than triple $EL$: e.g., at $PD = 0.5\%$ on \$100, a card at $65\%$ $LGD$ loses \$0.325 vs. \$0.10 for a mortgage at $20\%$ $LGD$).
-3. Credit **utilization** isn't just a $PD$ signal—distressed cardholders draw down unused limits toward default, simultaneously inflating **$EAD$** (unlike a fully disbursed term loan, which amortizes downward).
-4. ML models are **not** "set and forget"—macro, channel, and behavioral drift erode them continuously.
-
-Modern retail stacks layer AI/ML across three stages (segment $\to$ quantify $PD$/$EAD$/$LGD$/$\rho$ $\to$ embed in scorecards) using unsupervised clustering, automated origination pricing, streaming utilization monitors, **Automated Valuation Models (AVMs)** for property LTV, and explainability tools that generate plain-English **reason codes** for adverse credit decisions.
+**Four Industry Myths to Avoid:** `(1)` Retail isn't simpler than corporate (scale magnifies tiny bias); `(2)` Same $PD \neq$ same risk ($LGD$ and $EAD$ differ wildly); `(3)` Credit card utilization drives **both** $PD$ and $EAD$; `(4)` ML models aren't "set and forget" (drift degrades them!). Modern banks pair clustering, streaming monitors, **AVMs** (Automated Valuation Models for live home prices), and **reason codes** for **adverse credit decisions**.
 
 ---
 
-# 8.2 Retail Credit Scorecards: Architecture, Feature Selection, and Calibration
+# 8.2 Retail Credit Scorecards: Architecture, $\text{WoE}/\text{IV}$ & Point Scaling
 
-Once you know how Basel pools retail risk, the practical question hits: *how do you actually assign a default probability to each applicant?*
+## Evolution, Cost Asymmetry & Application vs. Behavioural Scorecards
 
-Credit scoring evolved through three waves: **pre-1960s judgemental lending** (inconsistent branch-manager gut feel), **early-1960s statistical scoring** (fast, consistent, but strictly **ordinal** rankings like 300–850 with no true probability meaning), and **mid-1980s $PD$-calibrated scoring**—pushed by **Risk-Adjusted Return on Capital (RAROC)**, which forced scores to map onto real empirical default rates so they could feed $EL$, provisions, capital, and risk-based pricing.
+Retail scoring evolved through **three eras**: **(1) Pre-1960s judgemental** (inconsistent branch managers) $\to$ **(2) Early 1960s statistical ordinal scores** (fast $300\text{–}850$ rankings, but no exact $PD\%$) $\to$ **(3) Mid-1980s $PD$-calibrated scorecards**—driven by **RAROC** (Risk-Adjusted Return on Capital = net profit after $EL$ divided by economic capital), linking scores directly into pricing, provisions, and Basel capital.
 
-Why aren't scorecard cut-offs set at a naive $0.50$ probability? Because of **asymmetric loss**: approving one defaulter loses principal ($LGD \times EAD$), whereas rejecting a good borrower only loses the **net interest margin (NIM)** (lending yield minus funding cost—*not* trading collateral "margin"). At $4\%$ NIM and $60\%$ $LGD$ on a ₹1 lakh loan, **one default (₹60,000 loss) wipes out the annual net interest from 15 performing loans (₹4,000 each)**. Management therefore picks cut-offs around a target cohort default rate within Board-approved risk appetite.
-
-## Application vs. Behavioural Scorecards
-
-Origination data goes stale fast, so banks maintain two workhorse scorecards (plus a post-delinquency **collections scorecard**):
+**Why Cut-Offs Are Never $50\%$ (Cost Asymmetry):** Approving one defaulter loses huge principal ($LGD \times EAD$), while rejecting a good applicant only loses thin **net interest margin (NIM)** (lending rate minus funding cost). On a ₹1 lakh loan with $4\%$ NIM and $60\%$ $LGD$, **one ₹60,000 default wipes out the annual profit of $15$ good loans (₹4,000 each)**! So management picks cut-offs using **target portfolio default rates** and Board **risk appetite**.
 
 | Dimension | Application Scorecard | Behavioural Scorecard |
 | :--- | :--- | :--- |
-| **Who & When** | New applicants at origination | Existing customers (monthly or streaming) |
-| **Data** | Static declarations (income, job) + external bureau | Internal repayment timeliness, utilization, spending velocity |
-| **Predictive Power** | Moderate | High (consistently higher **Gini** $= 2 \times \text{AUC} - 1$) |
-| **Decisions** | Accept/decline, starting limit, initial price | Limit hikes/cuts, early warnings, repricing, cross-sell, collections |
+| **Who & When** | New applicants at **loan origination** | Existing borrowers (monthly or real-time) |
+| **Inputs** | Static declarations (income, job) + external bureau | Live repayment habits (full pay vs. **MPD**, **curing**, **transaction velocity**), utilization trends |
+| **Accuracy & Uses** | Moderate Gini; accept/decline, starter limit, pricing | **High Gini**; limit hikes, early warnings, **repricing**, **cross-selling**, collections *(plus dedicated **collections scorecard**)* |
 
-Both scorecards strictly separate an **observation window** (past data to build features) from a **performance window** (typically 12 months forward to label `"bad" = 1`, e.g., $90+$ DPD, vs. `"good" = 0`). Banks **blend** the two over tenure: Month 0 uses 100% application score; early cycles shift ~20% weight to behavioural; by Month 12, the behavioural score carries **80%–90%** of the weight.
+- **Strict Time Windows:** Always separate the historical **observation window** (inputs) from the future **performance window** (typically 12 months forward to tag `"bad" = 1` at $90+$ DPD).
+- **Lifecycle Blending & India's Account Aggregator (AA):** Banks blend scores as accounts age: **Month 0** = $100\%$ Application $\to$ early cycles $\sim 20\%$ Behavioural $\to$ **Month 12** = $80\%\text{–}90\%$ Behavioural. For **new-to-bank (NTB)** applicants, India's RBI-regulated **Account Aggregator (AA)**—a consent-based encrypted pipe (unlike **CKYC** identity registry or delayed monthly **CIBIL**; AA cannot read or store data!)—streams live bank statements so lenders detect salary inflows, **month-end balance depletion**, and EMIs for a **day-one behavioural score**!
+- **Score-Band Calibration:** Map raw score bands to empirical $PD_{\text{band}} = \text{Defaults}/\text{Total}$ (e.g., score $720$ in band $650\text{–}749 \to \mathbf{1.2\%}$ $PD$). *Two caveats:* $1.2\%$ is non-zero (~12 per 1,000 still default), and past bands shift upward in recessions!
 
-> [!note] Closing the Day-One Gap: India's Account Aggregator (AA)
-> For **new-to-bank (NTB)** applicants with no internal history, the RBI-regulated **Account Aggregator (AA)** acts as a consent-based encrypted pipe (like CKYC's spirit for identity, but prohibited from reading, storing, or scoring data). It streams machine-readable bank statements straight from the applicant's existing bank, letting lenders score salary inflows, month-end balance depletion, and recurring EMIs on **Day One** instead of waiting for lagging monthly bureau summaries.
+## Feature Selection ($\text{WoE}$ & $\text{IV}$) and Logistic Scorecards
 
-## Calibration, Logistic Regression, and Feature Selection
+Because consumers lack traded stocks/bonds/CDS, retail scorecards belong strictly to the **empirical model family**—using **Logistic Regression** over **Discriminant Analysis (Altman Z-Score)** because it outputs direct $(0,1)$ probabilities without normality assumptions. *(Note: Modeling default uses bad-to-good odds $\frac{PD}{1-PD}$; point scorecards flip to **good-to-bad odds** $\frac{1-PD}{PD}$ so higher points = safer!)*
 
-Raw scores alone only rank borrowers—you **calibrate** them by slicing development accounts into score bands and assigning the historical band default rate ($PD_{\text{band}} = \text{Defaults in Band} / \text{Accounts in Band}$). Just remember two exam caveats: a low calibrated $PD$ like $1.2\%$ is **never zero** (~12 defaults per 1,000 borrowers), and historical calibration is **backward-looking**—recessions lift realized defaults across every band at once.
-
-Because households don't issue traded equity or bonds/CDS, retail can't use structural or reduced-form market models. It relies strictly on **empirical** default models—shifting from **discriminant analysis** (like Altman's Z-score, which outputs unconstrained separation scores and needs normality assumptions) to **logistic regression** (which naturally outputs bounded $(0, 1)$ probabilities via linear log-odds; probit swaps in a normal CDF).
-
-Before fitting logistic regression on 60+ noisy, correlated candidate features, banks avoid overfitting and widening the **generalisation gap** by binning every variable—**fine classing** (granular buckets) followed by **coarse classing** (merging adjacent bins for smooth **monotonic** risk trends, isolating `"Missing"` as its own bin, and shielding slopes from outliers)—and measuring separation with **Weight of Evidence ($\text{WoE}$)** and **Information Value ($\text{IV}$)**:
-
+To stop **multicollinearity** and **overfitting** (the **generalisation gap**) across 60–hundreds of raw fields, banks discretize variables via **fine classing** (many tiny buckets) $\to$ **coarse classing** (merging into smooth **monotonic** risk bins, isolating `"Missing"` as its own bin, blocking extreme outliers) and compute **Weight of Evidence ($\text{WoE}$)** and **Information Value ($\text{IV}$)**:
 $$
-\text{WoE}_i = \ln\left(\frac{\%\text{Good}_i}{\%\text{Bad}_i}\right), \qquad \text{IV} = \sum_{i=1}^{m} \left(\%\text{Good}_i - \%\text{Bad}_i\right) \times \text{WoE}_i
+\text{WoE}_i = \ln\!\left(\frac{\%\text{Good}_i}{\%\text{Bad}_i}\right), \qquad \text{IV} = \sum_{i=1}^{m} \left(\%\text{Good}_i - \%\text{Bad}_i\right) \times \text{WoE}_i
 $$
+- **Watch the shares!** $\%\text{Good}_i = N_{\text{Good}, i} / N_{\text{Good, total}}$ and $\%\text{Bad}_i = N_{\text{Bad}, i} / N_{\text{Bad, total}}$ are **column shares** summing to $100\%$ down each class (NOT row default rates!). Positive $\text{WoE}_i$ = safer than average; negative = riskier. Algebraically, $\text{IV} \ge 0$ is **symmetric KL divergence**! *(Quick check: 900 goods, 100 bads; Bin 1 has 540 goods [60%] & 40 bads [40%] $\implies \text{WoE}_1 = \ln(1.5) = +0.4055$; Bin 2 has 360 goods & 60 bads $\implies$ total $\text{IV} = 0.081 + 0.081 = \mathbf{0.162}$.)*
+- **$\text{IV}$ Screening Benchmarks:** **`< 0.02`** useless (drop); **`0.02–0.10`** weak; **`0.10–0.30`** medium; **`0.30–0.50`** strong; **`> 0.50`** **suspicious—audit for target leakage or over-binning!**
+- **3-Stage Selection Pipeline ($60 \to 12$ features):** `Stage 1` Drop pairwise duplicates with $|\text{corr}| > 0.95$ ($60 \to 52$) $\to$ `Stage 2` Drop $\text{IV} < 0.02$ ($52 \to 37$) $\to$ `Stage 3` **Recursive Feature Elimination (RFE)** checking AUC/Gini, **out-of-time stability** (testing on a *later* calendar period, not just random split!), and committee interpretability ($37 \to \mathbf{12}$).
 
-In plain English, **$\text{WoE}_i$** measures how heavily non-defaulters outnumber defaulters inside bin $i$ compared to the overall pool (positive = safer, negative = riskier, zero = average). **$\text{IV}$** rolls all bins into one symmetric KL-divergence score telling you how strong the whole feature is at separating goods from bads. *(Careful: $\%\text{Good}_i$ and $\%\text{Bad}_i$ are conditional **column shares** summing to 1 across bins, NOT row default rates!)*
+## Translating Logistic Log-Odds Into Points ($\text{PDO}$, Factor & Offset)
 
-- **IV Screening Rules:** $<0.02$ negligible (drop), $0.02\text{–}0.10$ weak, $0.10\text{–}0.30$ medium, $0.30\text{–}0.50$ strong, and **$>0.50$ suspicious** (audit immediately for **target leakage**, bias, or over-binning).
-- **Three-Stage Pipeline Example ($60 \to 12$ features):**
-  1. Drop redundant correlated duplicates (e.g., $|\text{corr}| > 0.95$: $60 \to 52$).
-  2. Filter weak univariate predictors ($\text{IV} < 0.02$: $52 \to 37$).
-  3. Run **Recursive Feature Elimination (RFE)** checking Gini, **out-of-time stability** (later cohort, not a random split!), and credit-committee interpretability ($37 \to 12$).
-
-## Scaling Into Points (PDO, Factor, Offset) and Decision Zones
-
-Business teams prefer auditable integer points (higher = safer) over log-odds. Using **good-to-bad odds** ($\frac{1-PD}{PD}$), management picks three anchors—**Base Score** (e.g., 600), **Base Odds** (e.g., 50:1), and **Points to Double the Odds ($\text{PDO}$)** (commonly 20):
-
+Pick three business anchors: **Base Score** (e.g., $600$), **Base Good-to-Bad Odds** (e.g., $50:1$, i.e., $PD = 1/51 \approx 1.96\%$), and **Points to Double the Odds ($\text{PDO}$)** (usually $20$):
 $$
-\text{Score} = \text{Offset} + \text{Factor} \times \ln(\text{Odds}), \qquad \text{Factor} = \frac{\text{PDO}}{\ln(2)}, \quad \text{Offset} = \text{Base Score} - \text{Factor} \times \ln(\text{Base Odds})
+\text{Score} = \text{Offset} + \text{Factor} \times \ln(\text{Odds}), \qquad \text{Factor} = \frac{\text{PDO}}{\ln(2)}, \qquad \text{Offset} = \text{Base Score} - \text{Factor} \times \ln(\text{Base Odds})
 $$
-
-In plain English, every time a borrower's odds of being good **double** (say from 50:1 to 100:1), their score rises by exactly $\text{PDO}$ points. For Base 600, Odds 50:1, and $\text{PDO} = 20$, $\text{Factor} \approx 28.85$ and $\text{Offset} \approx 487.12$—so 100:1 odds scores exactly **620**. Because this is a positive linear transformation of log-odds, it **never changes AUC, Gini, or KS**, and each $\text{WoE}$ feature decomposes cleanly into additive table points.
-
-In production, banks split scores into **three decision bands** (e.g., on a 0–100 scale): **Auto-Approve** ($>75$), **Manual Review / Grey Zone** ($50\text{–}75$, handled by humans), and **Auto-Decline** ($<50$).
-
-## Drift Monitoring & Modern AI Trade-Offs
-
-Once live, scorecards are watched on two axes:
-1. **Discriminatory Power:** Tracks **AUC**, **Gini**, and the **Kolmogorov–Smirnov (KS) statistic** (max vertical gap between cumulative good and bad curves).
-2. **Population Drift ($\text{PSI}$):** The **Population Stability Index** uses the same symmetric KL math as $\text{IV}$ to compare today's incoming feature/score mix against the training baseline *every month*—without waiting 12 months for defaults to materialize. Crossing **$\text{PSI} \ge 0.25$** (or persistent Gini/AUC decay) signals major drift: if rank-ordering holds and only default *levels* moved, **recalibrate**; if drift or discrimination fails, **redevelop** the scorecard.
-
-Meanwhile, modern AI adds **thin-file scoring** (alternative utility/telecom/rent data for financial inclusion), **streaming behavioural engines** (instant flags for consecutive cash advances), tree ensembles for **non-linear feature discovery** managed in **feature stores**—all bounded by the regulatory **black-box trade-off**, where consumer-protection rules demand clear adverse-action explanations.
+- **Additive Scorecard Magic:** Substituting $\ln(\text{Odds}) = -\beta_0 - \sum \beta_j \text{WoE}_j$ breaks total score into a base number plus **additive integer bin points** $(-\text{Factor}\cdot\beta_j\cdot\text{WoE}_j)$! Because $\text{Factor} > 0$, this linear rescaling leaves **AUC, Gini, and KS 100% unchanged**.
+- **Worked Example ($\text{Base} = 600$ at $50:1$, $\text{PDO} = 20$):**
+  - $\text{Factor} = 20 / 0.6931 \approx \mathbf{28.85}$; $\text{Offset} = 600 - 28.8539 \times 3.9120 \approx \mathbf{487.12}$.
+  - Check doubling odds to $100:1$: $\text{Score}(100) = 600 + 28.8539 \times \ln(2) = \mathbf{620}$ (exact $+20$ jump!).
+- **Production Three-Zone Bands** (e.g., on a $0\text{–}100$ scale): **Auto-Approve ($> 75$)**, **Grey Zone / Manual Review ($50\text{–}75$)**, **Auto-Decline ($< 50$)**.
+- **Ongoing Governance & AI Trade-Offs:** Monitor **(1) Discrimination** (**AUC**, **Gini**, and **KS statistic** = max gap between cumulative good and cumulative bad curves; alert if Gini $< 0.40$) and **(2) Monthly Input/Score Drift** via **PSI** (same symmetric KL formula as $\text{IV}$!). If rank order holds and only average default rate shifted $\to$ **recalibrate**; if **$\text{PSI} \ge 0.25$** or Gini collapses $\to$ full **redevelopment**. Modern teams use alternative data (telecom/utility) for **thin-file financial inclusion**, real-time streaming alerts (consecutive **cash advances**), tree ensembles to discover interactions + centralized **feature stores**—while keeping transparent $\text{WoE}$ scorecards or explainability overlays to satisfy adverse-action laws.
 
 ---
 
-# 8.3 Credit Bureaus, Bureau Reports, and Policy Overrides
+# 8.3 Credit Bureaus, Bureau Reports & Policy Overrides
 
-Even the slickest scorecard goes blind if a bank only sees its own ledger. Without shared inter-bank memory, **information asymmetry** triggers duplicated verification, inconsistent decisions, and wide $PD$ uncertainty that overprices and scares away prime borrowers.
+Without shared industry memory, **information asymmetry** causes slow manual checks, inconsistent decisions, and cautious overpricing that scares away good borrowers. **Credit bureaus**—legally **Credit Information Companies (CICs)** in India—fix this via a **hub-and-spoke** monthly database where banks, **NBFCs** (Non-Banking Financial Companies — regulated lenders that don't take checking deposits), housing financiers, and card issuers upload consumer/commercial loans, **wilful defaulters** (able but refusing to pay), and recovery suits. **Entity resolution** (ID/DOB rules + **NLP** fuzzy name/address matching) links records cleanly—avoiding **unmerged duplicates** (hiding debt) or **false merges** (ruining an innocent person's file).
 
-**Credit bureaus**—legally called **Credit Information Companies (CICs)** in India—fix this with a **hub-and-spoke** monthly database. Commercial banks, **NBFCs**, housing finance firms, and card issuers upload consumer and commercial records, wilful defaulters, and recovery suits. **Entity resolution** stitches records onto one primary identity key using deterministic ID/DOB rules plus **NLP** fuzzy matching—avoiding both **unmerged duplicates** (which hide debt) and **false merges** (which ruin innocent borrowers' histories).
+- **India's Regulatory Milestones:** `1994` RBI Defaulter Disclosure Scheme $\to$ `2000` **CIBIL** launched $\to$ `2005` (rules Dec 2006) **CIC (Regulation) Act** (licensing, privacy, consumer dispute rights) $\to$ multi-bureau competition: **CIBIL, Experian, Equifax, High Mark**.
+- **The Reciprocity Principle (Give Data to Get Data!):** Only lenders who regularly upload their complete loan files may pull reports—stopping **free-riders** automatically! *(If Bank B stops uploading for 6 months, its query access gets blocked, blinding it to hidden debts; meanwhile, a clean borrower from Banks D & E carries a **portable reputation** into Bank C for faster, cheaper approval!)*
+- **Three Structural Limits:** **(1) 1–2 month reporting lag**, **(2) coverage gaps** (informal/non-member loans missing), and **(3) thin-file borrowers** (zero history).
 
-India's milestone timeline: **1994** (RBI Defaulter Disclosure Scheme) $\to$ **2000** (**CIBIL** founded) $\to$ **2005** (**CIC Regulation Act**, rules notified Dec 2006, establishing licensing, privacy, and borrower dispute rights). Today, four RBI-licensed CICs (**CIBIL, Experian, Equifax, High Mark**) provide competition and redundancy.
+## Two Bureau Products & The 4-Step Two-Filter Lending Pipeline
 
-## Reciprocity and Structural Limitations
-
-What stops a bank from peeking at everyone else's data without uploading its own? The **reciprocity principle**: *only members who regularly upload complete files may query reports*. It solves the **free-rider problem** automatically—if Bank B skips reporting for 6 months, it gets locked out and flies blind into adverse selection while compliant Bank A keeps full visibility and borrowers enjoy a **portable reputation**.
-
-Still, bureaus have **three built-in blind spots**: a **1–2 month reporting lag** from monthly batch uploads, **coverage gaps** (non-members and informal lending), and the **thin-file problem** (new-to-credit borrowers with no history).
-
-## Two Bureau Products & the Four-Step Lending Workflow
-
-Don't confuse a generic **bureau score** (calculated solely from shared bureau data) with a bank's proprietary **internal application scorecard**. CIBIL delivers two complementary tools:
-1. **Numeric Bureau Score (CIBIL TransUnion Score, 300–900):** Fast and **backward-looking** (historical repayment discipline), tiered into **300–500** (high risk), **500–700** (moderate), and **700–900** (low risk)—with **700** as the classic triage cutoff.
-2. **Credit Information Report (CIR):** Detailed, **present & forward-looking** (current debt-servicing capacity) across **4 sections**: (1) ID & summary metrics, (2) **account history ledger** of every **tradeline** with monthly **Days Past Due (DPD)** strings (`000` on time, `030` late, `090+` default), (3) **enquiry log** separating **hard enquiries** (loan applications; clusters signal credit hunger) from **soft enquiries** (self-checks/routine reviews; no penalty), and (4) **disputes, delinquencies, and write-offs**.
-
-> [!note] Know the CIR Distress Distinction: Write-Off vs. Waiver vs. Settlement
-> - **Write-off:** Bank removes bad debt from active balance-sheet assets, **but the legal debt still exists**.
-> - **Waiver:** Bank voluntarily **extinguishes** the legal claim.
-> - **Settlement:** Partial lump-sum closure below the full balance. Both write-offs and settlements remain severe red flags on a CIR.
-
-These two products drive a sequential **two-filter, four-step lending workflow**:
+*(Remember: a generic **bureau score** uses only shared bureau data; a bank's **internal application scorecard** adds salary, job, and internal history!)*
+1. **Numeric Bureau Score (CIBIL $300\text{–}900$; higher = safer):** Tiers: $300\text{–}500$ high risk, $500\text{–}700$ moderate, $700\text{–}900$ low risk (**$700$** = standard triage bar). Fast & **backward-looking** (past repayment discipline).
+2. **Credit Information Report (CIR):** Detailed **present & forward-looking** capacity check across **4 sections**: **(a) Identity & summary**, **(b) Account ledger** (every active/closed **tradeline** + monthly **DPD** strings: `000` on time, `090+` default), **(c) Enquiry log** (**hard enquiries** from loan applications—bursts signal credit hunger—vs. **soft enquiries** like self-checks that don't hurt scores), and **(d) Disputes & adverse statuses**:
+   - **Write-off:** Removed from active bank books on paper, *legal debt still exists* (huge red flag!).
+   - **Settlement:** Closed for a partial lump sum below full balance (severe red flag!).
+   - **Waiver:** Bank voluntarily cancels the legal claim.
 
 ```mermaid
 flowchart LR
-    A["Step 1: Score Triage (Filter 1: Speed Gate)"] --> B["Step 2: CIR Check (Filter 2: Capacity Gate)"]
-    B --> C["Step 3: Document Verification"]
-    C --> D["Step 4: Final Policy Sanction"]
-    B -. "Verified off-model facts" .-> E["Governed Policy Override"]
-    E -. "Audit & outcome tracking" .-> D
-    E -. "Closed-loop retraining" .-> A
+    A["Step 1: Score Triage\n(Speed Gate: CIBIL > 700)\ne.g., 620/1,000 pass"] --> B["Step 2: CIR Check\n(Capacity Gate)\nEMIs, DPD, Enquiries"]
+    B --> C["Step 3: Document\nVerification\nPay slips, Tax, Collateral"]
+    C --> D["Step 4: Policy Sanction\n(or Governed Override)"]
 ```
 
-In the triage example (1,000 monthly applications), filtering at **$>700$** immediately routes 380 weak files ($\le 700$) away before paying CIR query fees or analyst time—forwarding only **620 files ($62\%$)** to Step 2.
+*(Why two sequential filters? In the 1,000-applicant example, Step 1 auto-filters the 380 applicants $\le 700$ immediately—saving CIR fees and analyst hours on 38% of intake—while Step 2 catches over-indebted high scorers before Step 3 verification and Step 4 sanction!)*
 
-## Policy Overrides and AI Fraud Defense
+## Governed Policy Overrides & Bureau AI
 
-Rigid scores can't see real-time context (a sudden layoff or a ring-fenced contract), so under a **Board-authorised Loan Policy**, trained officers can issue a **policy override**—either **low-side** (approving/upgrading a flagged file; tightly capped with higher sign-off) or **high-side** (declining/downgrading an auto-approved file). Remember *why* banks care: loans are **assets** on the balance sheet, so officers constantly balance loan-book growth against **asset quality**.
+Operating under a **Board-authorised Loan Policy** balancing **loan-book growth** against **asset quality** (remember: loans are *assets* on a bank's balance sheet!), a **policy override** occurs when an authorized officer departs from the automated decision using verified off-model facts:
+- **Low-side override:** Approving a flagged/declined file *(strictly capped, needs higher sign-off!)*.
+- **High-side override:** Declining an auto-approved file (e.g., verified recent layoff).
+- **Applicant Raj Case Study:** Passes Step 1 with **CIBIL $740$** ($> 700$), but Step 2 CIR spots a brand-new ₹10 lakh loan at another bank—triggering an automated capacity decline. Step 3 documents prove the ₹10 lakh loan funds a **short-term, self-liquidating business deal backed by confirmed receivables** (contracted customer invoices that will automatically pay off the ₹10 lakh debt without touching personal salary!). The officer executes a **low-side override** within Board limits, logging full written justification and proof for audit and tracking.
 
-- **Raj Override Example:** Raj clears Step 1 with a **740 CIBIL score**, but Step 2's CIR reveals a brand-new ₹10 lakh loan that crushes his residual debt ratio. Step 3 documents prove it funds a short-term, **self-liquidating business expansion backed by confirmed receivables** (invoiced customer payments automatically retiring the loan). An officer approves a documented **low-side override** logged for audit and post-disbursement tracking.
-
-Modern AI augments this layer with **dual-layer risk engines**, **NLP parsing of CIRs**, **fraud detection** (catching **loan-stacking attacks** exploiting the 1–2 month bureau lag and **synthetic identity fraud** combining real IDs with fake personas), and **closed-loop override analytics** that feed validated override outcomes back into policy updates and model retraining.
+*Modern Bureau AI:* **Dual-layer** bureau + proprietary ML scoring, **NLP CIR parsing** in seconds, fraud engines catching **loan-stacking** (applying at 5 banks at once to exploit the 1–2 month reporting lag!) and **synthetic identity fraud** (real ID + fake persona), and **closed-loop override analytics** feeding proven override patterns back into model retraining.
 
 ---
 
-# 8.4 Applied Lab: Reject Inference and Building a Quality Retail Portfolio
+# 8.4 Applied Lab: Reject Inference (Handling Unseen Declines)
 
-Remember that ~38% of applicants who got cut at Step 1 and Step 2? Twelve months later, you only know whether the **approved 62%** defaulted—the **"known good/bad" (KGB)** population. You have *zero* default labels for the rejected 38%, even though you eventually want your scorecard to rank the full **"through-the-door" (TTD)** applicant stream accurately.
+## Macro Lockstep & The KGB vs. TTD Selection Bias
 
-In the applied lab (`Lab_RejectInference_RetailPortfolio.ipynb`), 12 years of simulated industry data (`credit_bureau_market_trends.csv`) first confirm macro cyclicality: **average bureau scores** and **aggregate $90+$ DPD delinquency rates** move in strict **inverse lockstep** across economic cycles (alongside **new-to-credit share**), showing visually why static calibrations drift in downturns.
+Twelve years of simulated bureau trends (`credit_bureau_market_trends.csv`) show average bureau scores and **$90+$ DPD delinquency rates** move in strict **inverse lockstep** across economic cycles (alongside **new-to-credit share**), proving static score bands drift in recessions.
 
-Then, using 10,000 applicants (`underwriting_applicants_with_rejects.csv`: ~62% approved, ~38% rejected) and five features (`age`, `monthly_income`, `credit_utilization`, `delinquencies_24m`, `employment_years`), the lab tackles **sample selection bias**—missing outcomes that are **MAR** (missing depends only on observed features) or **MNAR** (unobserved soft factors influenced the decline).
+Inside a bank (`underwriting_applicants_with_rejects.csv`: $10{,}000$ applicants), roughly **$62\%$ are approved** (**KGB = "known good/bad"** with observed outcomes) and **$38\%$ are rejected** (missing outcomes!), creating **sample selection bias** between KGB and the full **"through-the-door" (TTD)** applicant pool. Missingness is **MAR** (Missing at Random) if declines used only recorded features $\mathbf{x}_i$, or **MNAR** (Missing Not at Random) if unrecorded officer impressions/rules drove declines. Training purely on KGB biases coefficients whenever cut-offs are later relaxed!
 
-## The Four-Step Parceling Workflow
+## Four-Step Parceling Workflow & Why Reject Inference Is Debated
 
-1. **Fit baseline (`approved_only_model`):** Train logistic regression strictly on the labelled ~62% approved cohort.
-2. **Apply probabilistic parceling:** Score rejected applicants to get $\hat{p}_i = \hat{P}(\text{Default} \mid \mathbf{x}_i)$, then draw random binary labels proportional to predicted risk rather than applying a crude $0.50$ hard cutoff (which would absurdly label a risky $\hat{p}_i = 0.35$ reject as `"good"`):
+**Reject inference** estimates missing default labels for rejected applicants and refits the scorecard (lab uses 5 features: `age`, `monthly_income`, `credit_utilization`, `delinquencies_24m`, `employment_years`):
+1. **Fit `approved_only_model`:** Logistic regression on the $62\%$ approved rows.
+2. **Probabilistic Parceling:** Score the $38\%$ rejected rows to get $\hat{p}_i$, then draw **random binary labels** proportional to risk rather than a naive $0.50$ cutoff (which would wrongly tag risky $\hat{p}_i = 0.35$ rejects as `0`!):
    $$
    y_i^{\text{inferred}} \sim \text{Bernoulli}(\hat{p}_i)
    $$
-   In plain English, if the model thinks a rejected applicant has a 35% chance of defaulting, parceling flips a weighted coin that lands on `"bad"` 35% of the time. Diagnostics verify rejected applicants have higher mean $\hat{p}_i$ than approved ones and that drawn `1`s match that mean.
-3. **Refit (`augmented_model`):** Stack approved rows (observed outcomes) with rejected rows (inferred outcomes) into all 10,000 rows, refit logistic regression, and compare coefficients side by side (watching weights like `credit_utilization` shift).
-4. **Ground-truth backtest (simulation only):** Using the withheld synthetic column `true_default_flag_backtest_only`, compare ROC-AUC on the rejected cohort and verify the rejects' true bad rate sits above the approved cohort's.
+   *(Verify rejects show higher average $\hat{p}_i$ than approves and simulated `1`s match mean $\hat{p}_i$.)*
+3. **Refit `augmented_model`:** Stack all $10{,}000$ rows (observed approves + inferred rejects), refit logistic regression, and inspect how weights (like `credit_utilization`) shift.
+4. **Simulation-Only Ground-Truth Backtest:** Using the withheld `true_default_flag_backtest_only` column (impossible in real life!), compare `approved_only_model` vs. `augmented_model` ROC-AUC on rejected applicants and verify true bad-rate separation.
 
-## Why Reject Inference Remains Controversial
+> [!warning] Why Reject Inference Remains Controversial (and Two Worse Extremes)
+> 1. **Extrapolation / Self-Training Bias:** Parceling gets $\hat{p}_i$ from `approved_only_model` itself—under MNAR hidden factors or out-of-range rejects, it reinforces existing bias while adding random Bernoulli noise without true new data!
+> 2. **Unverifiable Ground Truth:** Real banks never see declined defaults unless they run costly **random-accept experiments** or track rejected applicants' future loans at other banks via **credit bureaus**.
+> 3. **Still Better Than Naive Extremes:** Labeling **"All-Rejects-Bad" (`1`)** is too pessimistic (over-tightens cut-offs, loses good clients); labeling **"All-Rejects-Good" (`0`)** is **far more dangerous**—it understates $PD$, lowers capital, triggers severe **adverse selection**, and wrecks profits under asymmetric lending losses!
 
-Even with clean math, regulators and risk teams debate reject inference for three sharp reasons:
-- **Extrapolation & self-training risk:** Parceling gets $\hat{p}_i$ from the *approved-only model itself*. Under MNAR confounders or out-of-support feature regions, it adds Bernoulli noise and can **reinforce existing bias** without bringing in any new real-world information.
-- **Unverifiable ground truth:** Live banks don't have a `true_default_flag_backtest_only` column. To actually validate reject inference, they must run costly controlled experiments (approving a small random slice of rejects) or track rejected applicants' future tradelines via external credit bureaus.
-- **Why naive deterministic shortcuts fail badly:**
-
-| Shortcut Approach | Core Assumption | Portfolio Consequence |
-| :--- | :--- | :--- |
-| **All-Rejects-Bad** (all $= 1$) | Every declined applicant would default | Overly pessimistic; pushes cut-offs too high and loses good customers to rivals |
-| **All-Rejects-Good** (all $= 0$) | Every declined applicant would repay | **Far more dangerous:** understates risk, triggers severe **adverse selection** (attracting rejects turned away elsewhere), and violates asymmetric lending loss |
-
-> [!summary] Bridge to Week 9
-> Week 8 is the high-volume retail machine: Basel pooling & $WCDR/RWA$, $\text{WoE}/\text{IV}$ and $\text{PDO}$ scorecards, bureau reciprocity & governed overrides, and KGB-vs.-TTD reject inference. **Week 9 (Corporate Credit Rating Models)** swings back to wholesale lending—low default counts, no standardized bureau scores, and higher asset correlations ($12\%\text{–}30\%$) demanding financial-ratio models blended with structured qualitative judgment.
+*(Bridge to Week 9: Retail pooling ends here—Week 9 returns to wholesale **corporate credit rating models**, where tiny default counts, no CIBIL scores, and high $12\%\text{–}30\%$ asset correlations demand financial ratios plus structured qualitative judgment!)*
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# Quick Exam Cheat Sheet
 
-## Key Terms & Plain-English Meanings
+## Plain-English Word List
 
-| Term / Acronym | Plain-English Meaning |
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Asset Correlation ($\rho$)** | How tightly borrowers default *together* in a recession (macro factor vs. personal shocks). |
-| **QRE** | Qualifying Revolving Exposures—unsecured consumer lines like credit cards ($\rho = 0.04$). |
-| **$WCDR$ / $RWA$** | 99.9% 1-year Worst-Case Default Rate; Risk-Weighted Assets ($12.5 \times$ unexpected dollar loss). |
-| **LTV / DTI / MPD** | Loan-to-Value (mortgage collateral); Debt-to-Income (term-loan affordability); Minimum Payment Due (~5% card stress signal). |
-| **RAROC / NIM** | Risk-Adjusted Return on Capital (why $PD$ calibration began); Net Interest Margin (lending yield minus funding cost). |
-| **$\text{WoE}$ / $\text{IV}$** | Bin-level log good/bad share ratio; variable-level symmetric KL score separating goods from bads. |
-| **$\text{PDO}$ / Factor / Offset** | Points to Double the Odds; linear scaling parameters turning log-odds into integer scorecard points. |
-| **Gini / KS / $\text{PSI}$** | Rank-ordering power ($2\text{AUC}-1$); max good-vs.-bad CDF gap; monthly population drift index ($\ge 0.25$ = major shift). |
-| **CIC / CIR / DPD** | Credit Information Company (bureau); 4-section Credit Information Report; Days Past Due (`000`, `030`, `090+`). |
-| **Reciprocity Principle** | "Give data to get data"—solves the free-rider problem among bureau members. |
-| **Account Aggregator (AA)** | RBI-regulated consent-based encrypted pipe sharing bank cash-flow data for Day-One NTB scoring. |
-| **Policy Override** | Governed human departure from automated decision (low-side = approve flagged file; high-side = reject approved file). |
-| **KGB vs. TTD / Parceling** | Known Good/Bad (approved) vs. Through-the-Door (all applicants); Bernoulli sampling to infer missing reject outcomes. |
+| **Regulatory Retail / $\rho$** | Standardised, homogeneous, granular, small-ticket pool; low **asset correlation** ($\rho = 0.15$ mortgage, $0.04$ QRE, dynamic other retail). |
+| **$WCDR$ / $MA = 1$** | $99.9\%$ crisis default rate (Vasicek) feeding $RWA = 12.5\cdot EAD\cdot LGD\cdot(WCDR - PD)$; retail IRB skips Maturity Adjustment. |
+| **Application vs. Behavioural** | Day-1 static origination scorecard vs. dynamic existing-customer repayment scorecard (higher Gini; blended over Months 0–12). |
+| **Account Aggregator (AA)** | RBI consent-based encrypted bank-statement pipe enabling day-1 cash-flow behavioural scoring for NTB borrowers. |
+| **$\text{WoE}$ / $\text{IV}$** | Bin log-odds strength $\ln(\%\text{Good}/\%\text{Bad})$ / total feature separation (`<0.02` drop, `>0.50` check target leakage!). |
+| **$\text{PDO}$ / Factor / Offset** | Points to Double Good-to-Bad Odds (e.g., 20) converting log-odds into transparent additive integer scorecard points. |
+| **KS Statistic / PSI** | Max separation between good & bad cumulative curves / monthly drift score (`>= 0.25` triggers redevelopment). |
+| **CIC / Reciprocity / Entity Resolution** | Licensed credit bureau (CIBIL/Experian/Equifax/High Mark) / give data to query data / linking fragmented records cleanly. |
+| **CIBIL Score vs. CIR** | Backward-looking $300\text{–}900$ triage score (Filter 1, $>700$) vs. present/forward-looking EMI & tradeline report (Filter 2). |
+| **Write-off / Settlement / Waiver** | Accounting removal (debt still owed!) / partial discounted payoff (red flag) / voluntary legal forgiveness. |
+| **Policy Override (Low vs. High)** | Documented human exception: approving a flagged file (**low-side**, strictly capped) vs. declining an auto-approve (**high-side**). |
+| **Reject Inference / Parceling (KGB vs. TTD)** | Inferring unobserved default labels ($y \sim \text{Bernoulli}(\hat{p}_i)$) on rejected applicants to bridge approved (KGB) and total (TTD) pools. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-1. **"How does Basel treat retail portfolios differently from corporate ones, and why?"** Hit the 4 regulatory retail criteria (plus 4 exclusions), the 2 IRB simplifications (merged F-IRB/A-IRB, $MA = 1$), 3–5× lower $\rho$ (idiosyncratic vs. macro), the 3 sub-categories (fixed $0.15$, fixed $0.04$, decaying $0.03 + 0.13 e^{-35 \cdot PD}$), and the realistic-$LGD$ caveat for credit cards.
-2. **"Compare Application vs. Behavioural Scorecards and explain how scorecards are built and scaled."** Contrast static origination vs. dynamic internal data (plus lifecycle blending 0→12 months and AA for Day-One NTB). Walk through observation/performance windows, logistic regression over discriminant analysis, fine/coarse classing + $\text{WoE}$/$\text{IV}$, 3-stage selection (correlation $\to$ IV $\to$ RFE with out-of-time validation), and $\text{PDO}$/Factor/Offset affine scaling.
-3. **"How do banks monitor deployed scorecards and decide between recalibration vs. redevelopment?"** Pair discriminatory power (AUC/Gini/KS) with early-warning monthly drift ($\text{PSI} \ge 0.25$, symmetric KL form). Rank-ordering intact + level shift $\to$ **recalibrate**; population shift $\ge 0.25$ or decaying Gini/KS $\to$ **redevelop**. Mention cost asymmetry (NIM vs. $LGD$) and the AI black-box explainability trade-off.
-4. **"Explain the role of credit bureaus, the four-step lending workflow, and governed policy overrides."** Information asymmetry $\to$ hub-and-spoke CICs (1994/2000/2005 Act, 4 CICs), entity resolution, reciprocity, 3 limitations (1–2 month lag, coverage gaps, thin files). Contrast backward-looking score (300–900, 700 triage) vs. forward-looking 4-section CIR (tradelines, DPD, hard/soft enquiries, write-off vs. waiver vs. settlement). Add the Raj self-liquidating-receivables low-side override and closed-loop analytics.
-5. **"What is reject inference, how does parceling work, and why is it controversial?"** Define KGB vs. TTD bias (MAR/MNAR), outline the 4-step lab workflow (approved-only $\to$ Bernoulli parceling $\to$ augmented refit $\to$ simulated backtest), explain extrapolation/self-training/unverifiable ground truth (plus real-world alternatives: random accept tests & bureau tracking), and contrast "All-Rejects-Bad" vs. the far deadlier "All-Rejects-Good" (adverse selection).
-
-## Common Traps to Avoid
-
-- **Trap 1 — "Lower QRE RWA means credit cards are safer than mortgages."** False! Cards only look cheaper when $LGD$ is held equal; realistic unsecured $LGD$ ($65\%$ vs. $20\%$) makes cards carry *higher* $EL$ and slightly *higher* $RWA$.
-- **Trap 2 — Treating $\%\text{Good}_i$ and $\%\text{Bad}_i$ in $\text{WoE}$/$\text{IV}$ as row default rates.** They are conditional *column shares* summing to 1 across bins. Also never forget that $\text{IV} > 0.50$ is a **leakage warning**, not a trophy!
-- **Trap 3 — Calling a bureau "write-off" debt forgiveness, or confusing hard/soft enquiries.** Write-off is accounting only (legal claim remains); **waiver** extinguishes debt; **settlement** closes partially. Soft enquiries never penalize scores.
-- **Trap 4 — Using a hard $0.50$ threshold in reject inference (or assuming all rejects are good).** A hard threshold turns risky $\hat{p}_i = 0.35$ rejects into `"good"`; probabilistic Bernoulli parceling avoids that, while "All-Rejects-Good" invites catastrophic adverse selection.
+1. **"How does Basel classify retail portfolios, simplify retail IRB, and set asset correlation ($\rho$) across sub-categories?"** — List the 4 qualification rules (standardisation, homogeneity, granularity, low ticket size), 4 exclusions (investments, mortgages, staff, VC/capital markets), and 2 IRB simplifications (merged F/A-IRB = internal $PD/EAD/LGD$; $MA = 1$). Give the 3 $\rho$ formulas ($0.15$ mortgage, $0.04$ QRE, $0.03 + 0.13e^{-35\cdot PD}$ other retail) and debunk the **"credit cards are safer" myth** (unsecured $65\%$ $LGD$ makes card $RWA$ and $EL$ exceed mortgages!).
+2. **"Contrast Application vs. Behavioural Scorecards, and explain how $\text{WoE}$, $\text{IV}$, and $\text{PDO}$ build a transparent retail scorecard."** — Contrast static origination vs. dynamic repayment/utilization/MPD behavior (Month 0 $\to$ 12 blending + **Account Aggregator** closing the NTB gap). Explain fine/coarse monotonic classing, column-share $\text{WoE}/\text{IV}$ (`<0.02` drop, `>0.50` leakage check), 3-stage pipeline ($60 \to 52 \to 37 \to 12$ via corr/IV/RFE + out-of-time stability), and $\text{PDO}$ scaling ($\text{Base }600$ at $50:1$, $\text{PDO }20 \implies \text{Factor }28.85, \text{Offset }487.12$; leaves AUC/Gini unchanged!).
+3. **"Why don't banks use a $0.50$ scorecard cut-off, and how do they monitor deployed scorecards?"** — Explain **cost asymmetry**: at $4\%$ NIM and $60\%$ $LGD$, 1 default wipes out **15** good loans! Thus cut-offs follow target default rates and 3-zone bands (Auto-Approve / Grey Zone / Auto-Decline). Monitor **discrimination** (AUC, Gini, KS) vs. monthly **drift (PSI)**: recalibrate if rank holds, redevelop if $\text{PSI} \ge 0.25$ or discrimination breaks.
+4. **"Explain how Credit Bureaus (CICs), Reciprocity, Two-Filter Triage, and Governed Policy Overrides work together."** — Explain information asymmetry, India's CIC Act (2005) & 4 bureaus, **reciprocity** (Bank A vs. Bank B), entity resolution, and bureau limits (1–2 mo lag $\to$ **loan-stacking**, informal gaps, thin-file). Contrast backward-looking **CIBIL score** (Filter 1: $>700$ cuts 38% cheaply) vs. forward-looking **CIR** (Filter 2: tradelines, DPD, hard vs. soft enquiries, write-off vs. settlement vs. waiver). Illustrate **Applicant Raj** ($740$ score, ₹10L new loan, verified self-liquidating receivables $\to$ documented low-side override!).
+5. **"What is Reject Inference, how does Parceling work, and why is it controversial?"** — Define **KGB (62% approved)** vs. **TTD (100% applicants)** sample selection bias (MAR vs. MNAR). Walk through the 4-step **parceling** workflow (`approved_only_model` $\to$ stochastic $y_i \sim \text{Bernoulli}(\hat{p}_i)$ avoiding $0.50$ cutoff $\to$ `augmented_model` $\to$ simulation-only backtest). Critique its self-training/extrapolation limits and unverifiable ground truth in real life (random-accept tests / bureau tracking), while proving why **"All-Rejects-Good"** is far more dangerous than **"All-Rejects-Bad"** (adverse selection + asymmetric losses).

@@ -1,220 +1,190 @@
-> [!info] Lean Exam Briefing
-> **The Big Picture:** Diffusion models trade one-shot generation for a gradual, reversible journey between clean data and pure noise—combining the training stability and full coverage of VAEs with sharper sample quality than GANs, then accelerating and steering the whole process inside compact latent spaces.
-> **Read Time:** ~7 min | **Full Deep-Dive:** [Open Original Note](<../../Trimester 4/Deep Learning/Week 10 - Diffusion Models.md>)
+> [!info] Beginner-Friendly Lean Notes
+> **What This Week Answers:** How do modern image generators like Stable Diffusion and DALL-E beat GANs in both sharpness and stability—and how do we make them fast and controllable enough for consumer GPUs?
+> **Read Time:** ~9 min | **Full Detailed Notes:** [Open Original Note](<../../Trimester 4/Deep Learning/Week 10 - Diffusion Models.md>)
 
-# The Big Picture: What This Week Is Really About
+# The Big Picture: Destroy Slowly with Static, Then Learn to Un-Blur Step by Step
 
-Think about the generative models you met over the last two weeks. **VAEs** (Week 8) were the dependable, well-behaved engineers: stable to train via the ELBO, giving you smooth latent spaces—but their images came out soft and blurry from pixel averaging. **GANs** (Week 9) were the daredevils: razor-sharp images in a single forward pass, yet notorious for fragile minimax training games and **mode collapse**, where the model gets stuck pumping out variations of only a handful of examples.
-
-**Diffusion Models** step in to break that deadlock. Instead of asking a neural network to hallucinate a finished masterpiece from static in one giant leap, diffusion models take inspiration from **non-equilibrium statistical physics** (thermodynamic entropy increase): they slowly destroy a real image over $T$ tiny steps until nothing remains except pure isotropic Gaussian noise, and then train a network to undo that damage one tiny step at a time. Because each micro-step is small and predictable, training collapses into straightforward MSE regression against injected noise—giving you rock-solid stability, tractable density bounds, full distribution coverage, and state-of-the-art visual fidelity.
-
-Notice how Week 10 is also a capstone mash-up of the whole course so far. It borrows Week 3's **U-Net**, Week 5's **sinusoidal positional embeddings** and **cross-attention**, and Week 8's **reparameterization trick** and **autoencoder compression**. We start by formalizing the fixed forward noising chain (`10.1`), learn how **DDPMs** reverse it (`10.2`), tame high-resolution compute and add text/spatial steering via **Latent Diffusion**, **Classifier-Free Guidance**, and **ControlNet** (`10.3`), step back to compare the full VAE–GAN–Diffusion triad plus scientific breakthroughs (`10.4`), and finish with a compact PyTorch DDPM lab on MNIST (`10.5`).
-
----
-
-# 10.1 Forward Diffusion: Destroy Slowly in One Jump
-
-## Destroy Slowly, Learn to Rebuild
-
-Imagine dropping a single speck of ink into a glass of water, frame by frame, until the whole glass turns uniformly cloudy. That is the **forward process**: starting from a clean sample $x_0$, we sprinkle in tiny amounts of Gaussian noise across $T$ discrete timesteps ($x_1, x_2, \dots, x_T$) until $x_T \approx \mathcal{N}(0, I)$—pure **isotropic Gaussian noise** (mean zero, independent coordinates, unit variance). Crucially, this phase has **no learnable parameters**; it is a fixed **Markov chain**, meaning each state $x_t$ depends only on the state immediately before it ($x_{t-1}$).
-
-The **reverse process** plays that movie backward. A neural network $\epsilon_\theta(x_t, t)$—classically a **U-Net**—looks at a noisy sample $x_t$ and its corruption level $t$, predicts the noise hiding inside, and peels off a scaled fraction of it. Repeat that $T$ times and you push pure static back onto the **data manifold** (the thin, structured surface inside pixel space where real images live), guided by **learned score functions** $\nabla_{x_t} \log p(x_t)$ that point toward higher-density regions of real data.
-
-> [!warning] Don't Mix Up Overloaded Terms
-> - **Timestep $t$:** Unlike sequential time in RNNs (Week 4) or RL (Week 11), $t \in \{0, 1, \dots, T\}$ here indexes **corruption level**, from clean data ($t = 0$) to pure noise ($t = T$).
-> - **U-Net:** Same symmetric encoder–decoder with skip connections from Week 3, now repurposed from segmentation masks to outputting a pixel-aligned noise tensor of the same shape as $x_t$.
-
-## Why Diffusion Models Overtook GANs
-
-On complex, high-resolution, multimodal datasets, diffusion pushed ahead of GANs for four structural reasons:
-
-- **Training Stability:** One network doing smooth regression beats a twitchy two-player minimax game—no adversarial divergence and no **mode collapse**.
-- **Explicit Likelihood:** Unlike implicit, likelihood-free GANs, diffusion admits tractable density bounds along the forward/reverse chain.
-- **Quality and Diversity Together:** Higher perceptual fidelity while covering all modes of the data distribution instead of dropping rare ones.
-- **Dead-Simple Objective:** Replace adversarial losses with plain MSE regression on Gaussian noise.
-
-That said, GANs are not obsolete everywhere: on simpler domains where **single-pass inference latency** matters most, GANs stay very competitive.
-
-## Variance Schedules and the $O(1)$ Reparameterization Shortcut
-
-At each forward step, we shrink the previous image slightly by $\sqrt{1 - \beta_t}$ and add Gaussian noise with variance $\beta_t$, where the **variance schedule** $\{\beta_t\}_{t=1}^{T}$ keeps $0 < \beta_t < 1$. Why shrink the signal? To preserve **unit variance**—since $(1 - \beta_t) + \beta_t = 1$, activations neither explode nor vanish on the way to $t = T$. In a standard **linear schedule** over $T = 1000$ steps, $\beta_t$ ramps from $\beta_1 = 10^{-4}$ to $\beta_{1000} = 0.02$; **cosine schedules** offer an alternative decay profile.
-
-Here is the first headache: if you want to train at timestep $t = 500$, simulating $x_0 \to x_1 \to \dots \to x_{500}$ step by step computes and throws away **$499$ intermediate tensors** for every single training image. At scale, that kills throughput. Fortunately, combining Gaussians always yields another Gaussian, so defining per-step retention $\alpha_t = 1 - \beta_t$ and cumulative retention $\bar{\alpha}_t = \prod_{s=1}^{t} \alpha_s$ collapses the entire chain into **one $O(1)$ jump** (using Week 8's reparameterization trick):
-
-$$
-x_t = \sqrt{\bar{\alpha}_t}\, x_0 + \sqrt{1 - \bar{\alpha}_t}\, \epsilon, \quad \epsilon \sim \mathcal{N}(0, I)
-$$
-
-In plain English, this just says: *to jump straight to corruption level $t$, take a blend of the clean image $x_0$ and fresh Gaussian static $\epsilon$, weighted so their squared shares always add up to $1$.* Under the standard $T = 1000$ linear schedule, that blend smoothly shifts from almost-clean early on ($t = 1$: signal weight $\approx 0.99995$, noise weight $= 0.01$), to mostly fuzzy static midway ($t = 500$: signal $\approx 0.28$, noise $\approx 0.96$), to virtually pure noise at the end ($t = 1000$: signal $\approx 0.006$, noise $\approx 1$). Even better, every jump hands us a free supervised training pair $(x_t, \epsilon)$ for Section 10.2.
-
----
-
-# 10.2 Reverse Diffusion & DDPMs: Learning to Rebuild
-
-## Why Small Steps Make the Reverse Problem Solvable
-
-If you try to invert the forward chain exactly using Bayes' rule, $q(x_{t-1} \mid x_t)$ forces you to integrate over the entire unknown data distribution $q(x_0)$—completely intractable. The rescue comes from keeping each forward noise step $\beta_t$ small: when the corruption per step is tiny, the true reverse step $q(x_{t-1} \mid x_t)$ is closely approximated by a **Gaussian distribution** whose mean we can learn with a neural network $p_\theta(x_{t-1} \mid x_t)$. Instead of guessing one impossible leap from static to photo, the model strings together $T$ gentle Gaussian nudges.
-
-## Predict the Noise, Not the Clean Image
-
-Once you decide to learn reverse steps, a natural instinct is: *why not ask the network to predict the clean image $x_0$ directly?* At high noise levels, that backfires—just like VAE reconstruction losses, the network hedges across plausible images, producing **mode averaging and blur**.
-
-**Denoising Diffusion Probabilistic Models (DDPMs)** (Ho et al., 2020) show that reparameterizing the variational lower bound (ELBO) so the network $\epsilon_\theta(x_t, t)$ instead predicts the **exact noise $\epsilon$ that was added** strips the training loss down to something breathtakingly simple:
-
-$$
-\mathcal{L}_{\text{simple}}(\theta) = \mathbb{E}_{t, x_0, \epsilon}\!\left[\left\|\epsilon - \epsilon_\theta(x_t, t)\right\|^2\right]
-$$
-
-In plain English, this just says: *grab a random clean image, pick a random noise level $t$, mix in random static $\epsilon$ in one jump, and penalize the network for how far its noise guess $\epsilon_\theta(x_t, t)$ is from the true static $\epsilon$.* Sampling $t$ uniformly lets a **single shared set of weights $\theta$** learn coarse layout recovery near $t = T$ and razor-fine texture cleanup near $t = 1$.
-
-## The Time-Conditioned U-Net & Two Modes of Operation
-
-The classic DDPM noise predictor is a **time-conditioned U-Net**: its downsampling path reads global context (is this a face or a car?), its upsampling path rebuilds pixel resolution, and **skip connections** hand fine-grained spatial details across matching scales. Because removing noise at $t = 900$ is a totally different task than removing it at $t = 10$, we feed scalar $t$ through **sinusoidal positional embeddings** (borrowed from Week 5 Transformers) and inject that continuous frequency vector throughout the U-Net layers.
-
-Once trained, DDPM runs in two completely different rhythms:
-
-| Phase | How It Runs | Compute Profile |
-| :--- | :--- | :--- |
-| **Training** | Pick random $x_0$, random $t$, random $\epsilon$; jump to $x_t$ in $O(1)$; predict $\epsilon_\theta(x_t, t)$; step on MSE. | Fast per iteration (no sequential loop over $t$). |
-| **Inference (Sampling)** | Start from pure noise $x_T \sim \mathcal{N}(0, I)$; loop backward $t = T \to 1$, subtracting scaled predicted noise and adding fresh noise $\sigma_t z$ (except $z = 0$ at $t = 1$). | Slow (must execute all $T$ sequential U-Net passes). |
-
-Notice that little $+\sigma_t z$ term injected during sampling (turned off at $t = 1$ so the final image is clean). It mirrors **Langevin dynamics**: the predicted noise acts like a deterministic **drift** pulling the iterate toward high-density real data, while the fresh noise $\sigma_t z$ prevents the trajectory from collapsing into over-smoothed averages and keeps samples diverse. This exact DDPM blueprint underpins **Stable Diffusion**, **DALL-E**, and **Imagen**.
-
----
-
-# 10.3 Latent Diffusion, Guidance & ControlNet: Making It Fast and Steerable
-
-Pixel-space DDPMs work brilliantly in theory, yet run into two brick walls in practice: **brutal compute cost** and **no built-in steering wheel** for text prompts or exact layouts. Section 10.3 solves both.
-
-## The Pixel-Space Bottleneck & Two-Stage Latent Diffusion
-
-Imagine running a pixel-space DDPM on $1000 \times 1000$ RGB images. Every single image carries **$3{,}000{,}000$ ($3\text{M}$) scalar values**, and generating one picture forces $100$ to $1000$ sequential U-Net passes over those $3\text{M}$-dimensional tensors—burning most of your GPU budget perfecting imperceptible high-frequency pixel wiggle. At training scale, a high-resolution pixel-space run can demand up to **$1000$ GPU days**.
-
-**Latent Diffusion Models (LDMs)** fix this by splitting the job into two stages:
-
-1. **Stage 1 — Perceptual Compression (Frozen Autoencoder):** Train an autoencoder once to map image $x$ into a compact **latent representation** $z = \mathcal{E}(x)$ and back via $\hat{x} = \mathcal{D}(z)$, throwing away invisible high-frequency redundancy. Crucially, unlike Week 8's standard VAEs (which flatten images into 1D vectors), an LDM latent $z$ is a **spatially structured 3D feature tensor**—a downsampled 2D grid with channels—so convolutions and patch-based Transformers still understand where objects sit. Stage 1 typically uses either a continuous **VAE** (smooth interpolation, standard for continuous latent diffusion) or a discrete-token **VQGAN** (nearest-neighbor codebook quantization, used in masked variants). Once trained, **both $\mathcal{E}$ and $\mathcal{D}$ are frozen**.
-2. **Stage 2 — Latent-Space Denoising & Conditioning:** The entire forward noising and reverse denoising chain happens inside the tiny latent tensor $z$. Classic LDMs run a latent **U-Net**, while modern systems increasingly swap in **Diffusion Transformers (DiTs)** using Week 5 Transformer blocks for stronger scaling. Text conditioning—such as **CLIP text embeddings**—enters at every resolution via **cross-attention**: spatial patches of the noisy latent supply **Queries ($Q$)**, while prompt token embeddings supply **Keys ($K$)** and **Values ($V$)**, letting regions of the image literally ask the prompt what belongs there. At the very end, the frozen decoder $\mathcal{D}$ runs **once** to expand the finished latent back to full pixels.
+Look at the generative journey so far: **VAEs** (Week 8) train smoothly but produce blurry images; **GANs** (Week 9) produce sharp images in one pass but are unstable and prone to mode collapse. **Diffusion Models** get the best of both worlds—inspired by **non-equilibrium statistical physics** (how ink spreads smoothly through water until mixed):
 
 ```mermaid
 flowchart LR
-    X["Input Image (x)"] --> E["Frozen Encoder (E)"]
-    E --> Z0["3D Latent (z_0)"]
-    Z0 --> DM["Latent Denoiser: U-Net or DiT"]
-    P["CLIP Prompt Tokens (K, V)"] --> DM
-    CN["Spatial Map via ControlNet"] --> DM
-    DM --> Zhat["Denoised Latent (z_0)"]
-    Zhat --> D["Frozen Decoder (D)"]
-    D --> Xhat["Generated Image (x_hat)"]
+    X0["Clean Image x_0"] -->|"Forward: Fixed tiny Gaussian noise (T steps)"| XT["Pure Static x_T ~ N(0, I)"]
+    XT -->|"Reverse: Learned U-Net peels off noise step by step"| X0Hat["Fresh Sharp Image"]
 ```
 
-That compression leap lets systems like **Stable Diffusion** and **FLUX** crank out **$50{,}000$ samples in minutes** and run smoothly on consumer GPUs.
-
-## Guided Diffusion: Steering Prompts Without Retraining
-
-Once you can generate images fast, you want them to *obey* a target class $y$ or open-ended text prompt $c$—without retraining the whole model every time.
-
-**Classifier Guidance** was the first attempt. Taking the log and gradient of Bayes' rule splits the conditional score cleanly into two parts:
-
-$$
-\nabla_{x_t} \log p(x_t \mid y) = \nabla_{x_t} \log p(x_t) + \nabla_{x_t} \log p(y \mid x_t)
-$$
-
-In plain English, this just says: *to push a noisy image toward class $y$, follow the unconditional diffusion score toward "real-looking image," plus a nudge from a classifier pointing toward "looks like class $y$."* Neat idea, two painful catches: standard classifiers fail on noisy $x_t$, so you must train a separate **noise-aware classifier** across all $t$, and you are stuck with a **fixed closed set of discrete class labels** rather than open-vocabulary text.
-
-**Classifier-Free Guidance (CFG)** throws away the external classifier completely. During training, you randomly swap the prompt $c$ for a **null token** $\varnothing$ so a *single* network learns to act both conditionally and unconditionally. At inference, you extrapolate away from the unconditioned guess using scalar **guidance scale** $w$:
-
-$$
-\tilde{\epsilon}_\theta(x_t, t, c) = (1 + w)\,\epsilon_\theta(x_t, t, c) - w\,\epsilon_\theta(x_t, t, \varnothing)
-$$
-
-In plain English, this just says: *start at the unconditional prediction, measure the direction the prompt pulls it ($\epsilon_{\text{cond}} - \epsilon_{\text{uncond}}$), and crank up that prompt-specific push by $(1 + w)$.* (Many codebases rename $s = 1 + w$, so $s = 1$ matches $w = 0$.) Setting $w = 0$ gives plain conditional output; cranking $w > 0$ sharpens prompt faithfulness at the cost of lower sample diversity. You unlock **open-vocabulary text prompts** with no extra classifier, though you pay **$2\times$ per-step inference compute** because each step runs the network twice (once with $c$, once with $\varnothing$).
-
-## ControlNet: Pinning Down Exact Geometry
-
-Even strong CFG text prompts struggle to say *"put a person in this exact pose skeleton"* or *"follow this exact edge map."* **ControlNet** bolts precise spatial control onto a pre-trained diffusion model without wrecking what it already knows, using three pieces:
-
-1. **Locked Base Model:** Freeze every pre-trained diffusion weight.
-2. **Trainable Encoder Copy:** Clone the encoder into a parallel branch that reads the spatial control map (edges, depth, pose skeletons).
-3. **Zero-Convolution Connections:** Wire that branch back into the locked model using **$1 \times 1$ zero convolutions** (weights and biases initialized to exact $0$).
-
-> [!note] Why Initialize Convolutions to Exact Zero?
-> At training step $0$, multiplying by zero guarantees the ControlNet branch adds **identically zero** output—so the base model starts undamaged with zero noise shock. Meanwhile, because the incoming features from the encoder copy are nonzero, backpropagation still computes nonzero gradients right away, smoothly dialing in spatial control as fine-tuning progresses.
+Week 10 breaks this down into five crisp steps: the **fixed forward noising chain and its $O(1)$ math shortcut** (`10.1`) → **reverse denoising and DDPMs** (`10.2`) → **fixing speed and adding text/pose control via Latent Diffusion, CFG, and ControlNet** (`10.3`) → **comparing VAEs vs. GANs vs. Diffusion plus drug/protein science** (`10.4`) → **building a PyTorch DDPM on MNIST** (`10.5`).
 
 ---
 
-# 10.4 The Generative Triad & Real-World Applications
+# 10.1 The Forward Process: Controlled Corruption & the $O(1)$ Shortcut
 
-Put Weeks 8, 9, and 10 side by side and a crystal-clear engineering trade-off appears: you rarely get speed, stability, smoothness, quality, and diversity all for free.
+Every diffusion model splits generation into two opposing halves (**the core duality**):
+1. **Forward Process (Fixed, Zero Learned Weights):** Takes a clean image $x_0$ and sprinkles tiny doses of random Gaussian static over $T$ discrete **timesteps** ($x_1, x_2, \dots, x_T$) until only pure **isotropic Gaussian noise** $\mathcal{N}(0, I)$ (uncorrelated static with mean $0$ and variance $1$) remains.
+2. **Reverse Process (Learned Neural Weights $\theta$):** Trains a network—classically a **U-Net** $\epsilon_\theta(x_t, t)$—to spot the noise hidden inside $x_t$ and peel it away step by step, guiding pure static back onto the **data manifold** (the slim surface of realistic images inside pixel space) via **learned score functions** $\nabla_{x_t} \log p(x_t)$ (arrows pointing uphill toward higher real-image density).
 
-| Dimension | VAEs (Week 8) | GANs (Week 9) | Diffusion / LDMs (Week 10) |
+> [!note] Two Reused Terms to Keep Straight
+> - **Timestep $t$:** Unlike clock time in RNNs (Week 4) or RL (Week 11), $t \in \{0, \dots, T\}$ here simply indexes **how noisy the image is** ($t=0$ = crystal clean, $t=T$ = pure TV static).
+> - **U-Net:** Repurposed from Week 3 semantic segmentation to predict a pixel-aligned **noise map** of the exact same shape as $x_t$.
+
+## Why Diffusion Overtook GANs
+
+1. **Rock-Solid Training Stability:** One neural network doing plain regression—no fragile two-player game and **zero mode collapse**!
+2. **Explicit Density Estimation:** Gives tractable likelihood bounds along the chain (unlike likelihood-free GANs).
+3. **Top Quality & Full Diversity:** Beats GANs on **FID** (Fréchet Inception Distance — standard image realism/variety benchmark) on complex, multi-mode datasets.
+4. **Simple MSE Loss:** Just ordinary squared error against known Gaussian noise!
+
+*(When do GANs still compete? On simpler domains where **single-pass real-time speed** matters most!)*
+
+## Forward Markov Chain & the $O(1)$ Reparameterization Shortcut
+
+The forward chain obeys the **Markov property** (each state $x_t$ depends only on $x_{t-1}$, ignoring earlier history):
+$$
+q(x_t \mid x_{t-1}) = \mathcal{N}\!\left(x_t;\; \sqrt{1 - \beta_t}\, x_{t-1},\; \beta_t I\right)
+$$
+Here $\beta_t \in (0, 1)$ is the **variance schedule** (typically **linear** from $\beta_1 = 10^{-4}$ to $\beta_{1000} = 0.02$ over $T = 1000$ steps, or a smoother **cosine** schedule). *Why shrink $x_{t-1}$ by $\sqrt{1 - \beta_t}$?* To keep total variance pinned at $1$ (`(1 - \beta_t) + \beta_t = 1`) so pixel magnitudes never explode as $t \to T$!
+
+**The training bottleneck & closed-form shortcut:** If training picks random $t = 500$, running $500$ sequential steps just to make one noisy image would be painfully slow! Because sums of Gaussians stay Gaussian, define per-step signal kept $\alpha_t = 1 - \beta_t$ and cumulative signal kept $\bar{\alpha}_t = \prod_{s=1}^t \alpha_s$ (precomputed once). Using Week 8's **reparameterization trick**, we jump straight from $x_0$ to any $x_t$ in **$O(1)$ (one single formula!)**:
+$$
+x_t = \sqrt{\bar{\alpha}_t}\, x_0 + \sqrt{1 - \bar{\alpha}_t}\, \epsilon, \qquad \epsilon \sim \mathcal{N}(0, I)
+$$
+Watch how signal fades and static takes over across $T = 1000$ (linear schedule):
+- **Early ($t = 1$):** Signal $\sqrt{\bar{\alpha}_1} \approx 0.99995$, noise $\sqrt{1-\bar{\alpha}_1} = 0.01$ (almost untouched).
+- **Midway ($t = 500$):** Signal $\approx 0.28$, noise $\approx 0.96$ (heavy static, coarse shape left).
+- **End ($t = 1000$):** Signal $\approx 0.006 \approx 0$, noise $\approx 1$ (pure $\mathcal{N}(0, I)$ static!).
+
+Every single draw gives a clean supervised pair: input $x_t$ and exact answer key $\epsilon$!
+
+---
+
+# 10.2 Reverse Diffusion & DDPMs (Learning to Undo the Static)
+
+Reversing the chain exactly via Bayes' rule $q(x_{t-1} \mid x_t)$ is impossible because we don't know the full real-world image distribution $q(x_0)$. **Key mathematical rescue:** When forward steps $\beta_t$ are tiny, each reverse step is safely approximated by a **Gaussian** $p_\theta(x_{t-1} \mid x_t) = \mathcal{N}(\mu_\theta(x_t, t), \sigma_t^2 I)$! Chaining $T$ tiny Gaussian steps lets a simple network sculpt pure static into complex, crisp images.
+
+## Why Predict the Noise $\epsilon$ Instead of the Clean Image $x_0$?
+
+Asking a network to guess $x_0$ directly from heavy static makes it average possibilities and produce VAE-style blur. **DDPMs** (Denoising Diffusion Probabilistic Models — Ho et al., 2020) showed that maximizing the variational bound (**ELBO**) boils down to plain **MSE** on predicting the injected noise $\epsilon$:
+$$
+\mathcal{L}_{\text{simple}}(\theta) = \mathbb{E}_{t, x_0, \epsilon}\!\left[\left\|\epsilon - \epsilon_\theta\!\left(\sqrt{\bar{\alpha}_t}\, x_0 + \sqrt{1 - \bar{\alpha}_t}\, \epsilon,\; t\right)\right\|^2\right]
+$$
+
+**The Time-Conditioned U-Net Backbone:** One shared U-Net handles *every* noise level $t \in \{1, \dots, T\}$. Its encoder–decoder + **skip connections** combine global layout with crisp fine edges, while **sinusoidal positional timestep embeddings** (borrowed from Week 5 Transformers!) tell every layer the exact corruption level $t$.
+
+## Training vs. Sampling (and Langevin Dynamics)
+
+**Training Loop (fast & parallel!):** Pick clean $x_0$ → pick random $t$ → draw noise $\epsilon \sim \mathcal{N}(0, I)$ → build $x_t$ in $O(1)$ → predict $\epsilon_\theta(x_t, t)$ → update $\theta$ on $\|\epsilon - \epsilon_\theta\|^2$.
+
+**Inference Sampling (slow & sequential):** Start from pure static $x_T \sim \mathcal{N}(0, I)$, then loop backward $t = T, T-1, \dots, 1$:
+$$
+x_{t-1} = \frac{1}{\sqrt{\alpha_t}}\!\left(x_t - \frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}_t}}\,\epsilon_\theta(x_t, t)\right) + \sigma_t z
+$$
+where $z \sim \mathcal{N}(0, I)$ for $t > 1$, and **$z = 0$ on the very last step ($t = 1$)** so the final image is crisp!
+- **Plain-English breakdown:** Subtract this step's predicted noise chunk → divide by $\sqrt{\alpha_t}$ to undo the forward shrinkage → add a tiny pinch of fresh noise $+\sigma_t z$.
+- **Connection to Langevin dynamics:** Pulling along $-\epsilon_\theta$ (**deterministic drift**) steers samples toward realistic images, while adding $+\sigma_t z$ (**calibrated randomness**) prevents collapse into averaged mush and preserves sample variety. This exact DDPM recipe powers **Stable Diffusion**, **DALL-E**, and **Imagen**!
+
+---
+
+# 10.3 Fixing Speed & Adding Control: Latent Diffusion, CFG & ControlNet
+
+Standard pixel-space DDPMs have two big headaches: **massive compute** and **weak control**.
+
+## 1. The Pixel-Space Bottleneck $\to$ Latent Diffusion Models (LDMs)
+
+A $1000 \times 1000$ RGB image has **$3{,}000{,}000$ raw numbers**! Pushing $3\text{M}$ numbers through a U-Net $100\text{--}1000$ times wastes huge compute modeling invisible pixel dust—taking up to **$1{,}000$ GPU days** to train!
+
+**Latent Diffusion Models (LDMs)** split the job into two smart stages:
+1. **Stage 1 — Frozen Perceptual Compression:** A pre-trained autoencoder encoder $\mathcal{E}$ shrinks image $x$ into a compact **latent representation** $z = \mathcal{E}(x)$ that keeps meaning while tossing invisible pixel clutter.
+   - *Choice of compressor:* Continuous **VAE** (smooth latent space — standard for continuous LDMs) or discrete-codebook **VQGAN**.
+   - *Important distinction:* Unlike Week 8 VAEs (flat 1D vectors), an LDM latent $z$ is a **spatially structured 3D feature tensor** (smaller height/width grid with channels) so conv U-Nets still see 2D layout! Both $\mathcal{E}$ and decoder $\mathcal{D}$ are **frozen** during Stage 2; at inference, $\mathcal{D}$ runs just **once** at the very end!
+2. **Stage 2 — Diffusion & Cross-Attention in Latent Space:** The entire noising/denoising loop runs inside tiny $z$, slashing compute so **Stable Diffusion** and **FLUX** run on consumer GPUs (generating $50{,}000$ samples in minutes!).
+   - *Backbone shift:* Classic LDMs use a latent **U-Net**; newer models increasingly swap in **DiTs** (Diffusion Transformers — Week 5 Transformer blocks scaling even better).
+   - *Text conditioning:* **CLIP text embeddings** enter every resolution via **cross-attention** (Week 5): noisy image patches act as **Queries ($Q$)**, while prompt words supply **Keys ($K$)** and **Values ($V$)**!
+
+## 2. Guided Diffusion: Classifier Guidance vs. Classifier-Free Guidance (CFG)
+
+How do we make the model follow a class label $y$ or text prompt $c$ *strictly* without retraining from scratch?
+
+- **Classifier Guidance:** Uses Bayes' rule to split the score:
+  $$
+  \nabla_{x_t}\log p(x_t \mid y) = \nabla_{x_t}\log p(x_t) + \nabla_{x_t}\log p(y \mid x_t)
+  $$
+  An external classifier nudges denoising toward class $y$. *Two major flaws:* (1) standard classifiers fail on noisy $x_t$, forcing you to train a separate **noise-aware classifier**, and (2) it only handles **fixed discrete class lists**, not open text prompts!
+- **Classifier-Free Guidance (CFG — the modern standard!):** Train **one single model** jointly as both conditional and unconditional by randomly dropping prompt $c$ to a **null token $\varnothing$** during training. At inference, blend and exaggerate the prompt's push using **guidance scale $w$** (or $s = 1 + w$ in codebases):
+  $$
+  \tilde{\epsilon}_\theta(x_t, t, c) = (1 + w)\,\epsilon_\theta(x_t, t, c) - w\,\epsilon_\theta(x_t, t, \varnothing)
+  $$
+  *(Equivalently: $\epsilon_{\text{uncond}} + (1 + w)(\epsilon_{\text{cond}} - \epsilon_{\text{uncond}})$.)*
+  Setting $w = 0$ gives normal conditional output; raising $w > 0$ forces tighter prompt obedience at the cost of lower diversity.
+  - **Pros:** Zero external classifier; native **open-vocabulary text prompts**.
+  - **Trade-off:** Needs **two forward passes per step** (with $c$ and with $\varnothing$), doubling per-step inference compute!
+
+## 3. ControlNet: Locking Down Exact Spatial Geometry
+
+Even strong CFG text prompts cannot reliably enforce exact edge outlines, depth maps, or human stick-figure poses. **ControlNet** bolts exact spatial control onto a pre-trained model without ruining its learned skills using three parts:
+1. **Locked Base Model:** Pre-trained weights stay completely frozen.
+2. **Trainable Encoder Copy:** Clones the encoder to read the spatial map (pose, edges, depth).
+3. **$1 \times 1$ Zero Convolutions:** Connects the copy to the locked base through $1 \times 1$ conv layers whose **weights and biases start at exact $0$**.
+
+> [!note] Why Zero Convolutions Are Genius
+> At training step $0$, multiplying by $0$ sends **zero noise shock** into the locked base model—preserving exact pre-trained quality! Yet because incoming copy features are nonzero, backpropagation produces nonzero gradients right away, smoothly fading spatial control in during fine-tuning.
+
+---
+
+# 10.4 Comparing VAEs, GANs & Diffusion + Real-World Science
+
+| Dimension | VAEs (Week 8) | GANs (Week 9) | Diffusion Models (DDPM / LDM) |
 | :--- | :--- | :--- | :--- |
-| **Core Paradigm** | Encoder–decoder | Adversarial (Generator vs. Discriminator) | Iterative noise reversal (Markov chain) |
-| **Objective** | Maximize ELBO (reconstruction + KL) | Two-player zero-sum minimax game | Simplified MSE noise prediction (score-based) |
-| **Density Estimation** | Explicit lower bound (ELBO) | Likelihood-free (implicit) | Explicit / tractable density estimation |
-| **Training Stability** | High (stable) | Low (hard to balance) | High (smooth single-network regression) |
-| **Output Sharpness** | Moderate (often blurry) | High (sharp photorealism) | State-of-the-art (beats GANs on FID) |
-| **Sample Diversity** | Broad (averages modes) | Prone to mode collapse | Full distribution coverage; no mode collapse |
-| **Latent / Conditioning Control** | Smooth latent space (great interpolation) | Less structured latent geometry | Strong text & spatial control (CFG, cross-attention, ControlNet) |
-| **Inference Speed** | Fast (single decoder pass) | Lightning-fast (single Generator pass) | Slow (iterative multi-step, e.g., $\sim 1000$ steps; sped up in LDMs) |
-| **Best Fit** | Representation learning, interpolation, LDM Stage 1 compression | Simpler domains needing real-time single-pass speed | Complex, diverse domains demanding top quality, diversity & control |
+| **Core Idea** | Encoder–decoder latent map | Forger vs. Detective minimax game | Iterative noise-reversal Markov chain |
+| **Objective** | ELBO (reconstruction + KL) | Adversarial zero-sum loss | Simple noise-prediction MSE |
+| **Density Estimation** | Explicit lower bound (ELBO) | Likelihood-free (implicit) | Explicit / tractable density bounds |
+| **Training Stability** | High (calm & stable) | Low (volatile, hard to balance) | High (smooth single-network regression) |
+| **Sharpness / FID** | Moderate (tends to blur) | High (sharp photorealism) | **State-of-the-art** (beats GANs on FID) |
+| **Variety / Diversity** | Broad (averages modes) | Prone to **mode collapse** | **Full coverage**; zero mode collapse |
+| **Control** | Smooth latent interpolation | Less structured latent space | Rich text & spatial control (CFG, cross-attention, ControlNet) |
+| **Inference Speed** | **Fast** (1 decoder pass) | **Lightning-fast** (1 $G$ pass) | **Slow** ($\sim 1000$ steps; sped up via LDM) |
+| **Best Fit** | Representation learning, LDM Stage 1 compressor | Simpler domains needing instant 1-pass speed | Complex, diverse datasets needing peak quality & control |
 
-Notice the neat synergy: diffusion models did not bury VAEs—**LDMs literally recruit VAEs** as Stage 1 compressors to keep their smooth latent geometry while fixing their blur with Stage 2 denoising.
-
-Outside synthetic art, the same iterative denoising mindset has spilled across science:
-
-- **Visual & Creative Imagery:** Style transfer, super-resolution scaling, semantic inpainting (filling masked regions coherently), and flagship text-to-image engines (**Stable Diffusion**, **DALL-E**, **Imagen**, **FLUX**).
-- **Molecular Drug Design:** Generating **novel small-molecule ligands** optimized for target **binding affinity** in ligand-based drug discovery.
-- **Protein Structure Engineering:** Moving structural biology from mere prediction to ***de novo* biological generation**—with **RFDiffusion** synthesizing novel protein backbones from scratch and **AlphaFold 3** embedding diffusion into biomolecular structure prediction.
+**Cross-Domain Applications Beyond Art:**
+1. **Visual & Creative Media:** Style transfer, super-resolution upscaling, semantic **inpainting** (filling masked holes consistently), and text-to-image engines (**Stable Diffusion**, **DALL-E**, **Imagen**, **FLUX**).
+2. **Molecular Drug Design:** Generating novel small-molecule **ligands** (drug molecules binding to target proteins) optimized for high **binding affinity**.
+3. **Protein Structure Engineering:** Shifting biology to ***de novo* generation** (designing brand-new proteins from scratch)—powered by **RFDiffusion** (novel protein backbones) and **AlphaFold 3** (biomolecular structure prediction).
 
 ---
 
-# 10.5 Lab Walkthrough: Building a Tiny DDPM on MNIST
+# 10.5 PyTorch Lab Snapshot: DDPM on MNIST
 
-The classroom PyTorch lab turns all of Section 10.1 and 10.2 into three crisp building blocks trained on $28 \times 28$ grayscale **MNIST** digits:
+The classroom PyTorch DDPM on $28 \times 28$ grayscale MNIST uses three compact blocks:
+1. **DDPM Noise Scheduler:** Precomputes linear $\beta_t$ (`torch.linspace`) over $T = 300$, $\alpha_t = 1 - \beta_t$, and $\bar{\alpha}_t$ (`torch.cumprod`). Samples random $t$ of shape `(B,)`, reshapes $\bar{\alpha}_t$ to `(B, 1, 1, 1)` for PyTorch **broadcasting** over `(B, C, H, W)`, draws $\epsilon$ via `torch.randn_like(x_0)`, and returns $(x_t, \epsilon)$ in $O(1)$.
+2. **Sinusoidal Positional Embeddings:** Converts scalar $t$ into sine/cosine frequency vectors fed into the U-Net.
+3. **`SimpleUNet`:** Small conv encoder–decoder (`down1`, `down2`, `up1`) taking $x_t$ and timestep embeddings to emit $\epsilon_\theta(x_t, t)$ of shape `(B, C, H, W)`.
 
-1. **DDPM Noise Scheduler:** Precomputes a linear $\beta_t$ schedule (`torch.linspace`) over $T = 300$ steps, computes $\alpha_t = 1 - \beta_t$ and cumulative $\bar{\alpha}_t$ (`torch.cumprod`), samples random batch timesteps $t$ of shape `(B,)`, reshapes gathered $\bar{\alpha}_t$ to `(B, 1, 1, 1)` so PyTorch **broadcasts** over `(B, C, H, W)` image tensors, draws noise via `torch.randn_like(x_0)`, and returns exact $(x_t, \epsilon)$ training pairs in one jump.
-2. **Sinusoidal Positional Embeddings:** Converts each scalar timestep $t$ into a sine/cosine frequency tensor fed into the denoiser so it knows how noisy the input is.
-3. **`SimpleUNet` Denoiser:** A lightweight encoder–decoder tailored to $28 \times 28$ MNIST (`down1`, `down2`, `up1`) that predicts a noise tensor of identical shape `(B, C, H, W)`.
+> [!warning] Reading the 2-Epoch MNIST Lab Result Correctly
+> Trained with **Adam** + **MSE**, denoising loss drops cleanly from **$0.21$ (Epoch 1) $\to$ $0.12$ (Epoch 2)**—confirming scheduler, embeddings, and backprop work! Yet the $10$ reverse-sampled digits (`for t in reversed(range(T))`, no grad) still look **clumsy and noisy** because 2 epochs is heavily under-trained; crisp digits require many more epochs and tuning.
 
-Training hooks MNIST up via `DataLoader`, optimizes `SimpleUNet` with **Adam** against **MSE** loss on the injected noise $\epsilon$, and samples $10$ new digits by starting from pure noise and running `for t in reversed(range(T))` with gradient tracking disabled.
-
-> [!warning] Diagnostic Reality Check: Falling Loss $\neq$ Crisp Digits Yet
-> In the **2-epoch** demo run, MSE denoising loss drops nicely from **$0.21$** (Epoch 1) to **$0.12$** (Epoch 2)—yet the $10$ generated digits still look **clumsy and noisy**. Do not panic on an exam or in the lab: a steady loss drop confirms the scheduler, embeddings, broadcasting, and backpropagation are all wired properly, while crisp digit generation simply demands far more epochs and tuning.
-
-And notice the grand arc as this week closes: through Week 10, every model—classifiers, VAEs, GANs, and Diffusion—learned from a **static dataset** handed to it in advance. **Week 11 (Reinforcement Learning)** throws away the static dataset and promotes the Markov chain into a **Markov Decision Process (MDP)**, where an agent acts inside a changing environment to earn delayed rewards—setting the stage for aligning LLMs with **RLHF**.
+*Bridge to Week 11:* Through Week 10, every model learned from a **fixed static dataset**. **Week 11 (Reinforcement Learning)** removes static datasets altogether, upgrading Markov chains into **Markov Decision Processes (MDPs)** where an agent acts in a live world!
 
 ---
 
-# Exam Cheat Sheet: Key Points to Write
+# Quick Exam Cheat Sheet
 
-## Key Terms & Plain-English Meanings
+## Plain-English Word List
 
-| Term | Plain-English Meaning |
+| Term | Simple Meaning |
 | :--- | :--- |
-| **Forward / Reverse Process** | Fixed parameter-free Markov chain that adds Gaussian noise ($x_0 \to x_T$) vs. learned neural network that iteratively peels it away ($x_T \to x_0$). |
-| **Variance Schedule ($\beta_t$)** | Predefined per-step noise variance (linear: $10^{-4} \to 0.02$ over $T = 1000$, or cosine) that keeps degradation gradual and variance bounded. |
-| **$\alpha_t$ and $\bar{\alpha}_t$** | Per-step signal retention ($1 - \beta_t$) and cumulative retention ($\prod_{s=1}^t \alpha_s$) enabling $O(1)$ jumps from $x_0$ to $x_t$. |
-| **Data Manifold & Score Function** | Low-dimensional surface of real data inside pixel space; $\nabla_{x_t} \log p(x_t)$ points toward denser, more realistic regions. |
-| **DDPM** | Denoising Diffusion Probabilistic Model (Ho et al., 2020): trains a time-conditioned U-Net via MSE noise prediction $\epsilon_\theta(x_t, t)$. |
-| **Langevin Dynamics** | Reverse-step intuition pairing deterministic score drift ($-\epsilon_\theta$) with calibrated noise ($+\sigma_t z$, set to $0$ at $t = 1$) to preserve diversity. |
-| **LDM (Latent Diffusion Model)** | Two-stage architecture: frozen VAE/VQGAN compresses to a 3D latent tensor; U-Net or **DiT** denoises in latent space; decoder runs once at the end. |
-| **VQGAN** | Alternative Stage 1 compressor producing discrete-token latent spaces via nearest-neighbor codebook quantization. |
-| **CLIP Cross-Attention** | Injects text semantics into denoising: noisy latent patches act as Queries ($Q$), prompt token embeddings act as Keys ($K$) and Values ($V$). |
-| **CFG (Classifier-Free Guidance)** | Trains one model with null-token ($\varnothing$) dropout; extrapolates between conditional and unconditional noise at $2\times$ per-step compute. |
-| **ControlNet** | Locks base diffusion weights, clones a trainable encoder for spatial maps, and connects via zero-initialized $1 \times 1$ convolutions. |
-| **RFDiffusion / AlphaFold 3** | Scientific diffusion landmarks for *de novo* protein backbone generation and biomolecular structure prediction. |
+| **Forward / Reverse Diffusion** | Fixed Markov chain adding Gaussian static to $x_0$ / Learned U-Net peeling off noise step by step from $x_T$. |
+| **Variance Schedule ($\beta_t$) & $\bar{\alpha}_t$** | Per-step noise size (linear or cosine) / cumulative signal kept ($\prod (1-\beta_s)$) enabling $O(1)$ jump to any $x_t$. |
+| **Data Manifold & Score Function** | Slim surface of real images inside pixel space / gradient arrows $\nabla_{x_t}\log p(x_t)$ pointing back toward real data. |
+| **DDPM Simplified Loss ($\mathcal{L}_{\text{simple}}$)** | Plain MSE predicting the injected noise $\epsilon$ instead of clean $x_0$ (avoids blur, simplifies ELBO). |
+| **Langevin Dynamics** | Reverse step pairing deterministic pull ($-\epsilon_\theta$) with tiny fresh noise ($+\sigma_t z$, $z=0$ at $t=1$) to keep variety. |
+| **Latent Diffusion Model (LDM)** | Stage 1 frozen VAE/VQGAN compresses to a **3D spatial latent** $z$; Stage 2 runs U-Net/DiT diffusion inside $z$. |
+| **Cross-Attention (CLIP)** | Noisy latent patches ($Q$) attend to text prompt tokens ($K, V$) to align image regions with words. |
+| **Classifier-Free Guidance (CFG)** | Randomly drops prompt to $\varnothing$ in training; extrapolates $(1+w)\epsilon_{\text{cond}} - w\epsilon_{\text{uncond}}$ at $2\times$ step cost. |
+| **ControlNet & Zero Convolutions** | Frozen base + trainable encoder copy linked via zero-initialized $1\times1$ convs (zero step-0 shock, instant gradients!). |
+| **RFDiffusion / AlphaFold 3** | Flagship scientific diffusion systems for *de novo* protein backbone generation and biomolecular structure prediction. |
 
-## If Asked in the Exam
+## How to Answer Typical Subjective Exam Questions
 
-- **"Why did diffusion models overtake GANs, and when would you still pick a GAN?"** Hit the 4 pillars (regression stability / no mode collapse, explicit tractable density bounds, superior FID quality + full mode coverage, simple MSE objective). Add the caveat: GANs still win on simpler domains requiring real-time single-pass inference.
-- **"How do DDPMs avoid slow sequential simulation during training—and why must inference still loop?"** Quote $\alpha_t$, $\bar{\alpha}_t$, and the closed-form $O(1)$ reparameterization jump (saving $499$ discarded steps at $t = 500$); contrast with inference, where unknown $x_0$ forces $T$ sequential reverse steps with sinusoidal timestep conditioning and Langevin-style $+\sigma_t z$.
-- **"How do Latent Diffusion Models solve pixel-space bottlenecks?"** Mention $1000 \times 1000$ RGB $= 3\text{M}$ scalars (up to $1000$ GPU days), Stage 1 frozen VAE/VQGAN producing a **3D spatial latent tensor** (unlike flat 1D VAE vectors), Stage 2 U-Net/DiT + CLIP cross-attention ($Q$ = latent patches, $K, V$ = prompt tokens), and one final decoder pass ($50{,}000$ samples in minutes).
-- **"Compare Classifier Guidance vs. Classifier-Free Guidance vs. ControlNet."** Classifier Guidance: Bayes' rule score split, needs external noise-aware classifier, closed class labels only. CFG: null-token $\varnothing$ dropout, single model, open-vocabulary text, $w$ controls alignment vs. diversity, $2\times$ per-step passes. ControlNet: exact spatial geometry (edges/depth/pose), frozen base + trainable encoder clone + zero convolutions.
-- **"Compare VAEs, GANs, and Diffusion Models (plus applications)."** Walk through objective, stability, density estimation, sharpness (FID), mode coverage, latent control, and inference speed; link to text-to-image engines, ligand binding-affinity drug design, RFDiffusion, and AlphaFold 3.
-
-## Common Traps to Avoid
-
-- **Treating $t$ as chronological sequence time:** In diffusion, $t$ measures **noise/corruption level** ($t = 0$ clean, $t = T$ pure noise), not video frames or RNN/RL steps.
-- **Saying LDM latents are flat 1D vectors like classic VAEs:** LDM Stage 1 outputs a **3D spatially structured feature tensor** so U-Nets and DiTs preserve spatial locality.
-- **Forgetting CFG's compute cost or $s = 1 + w$ convention:** CFG doubles per-step inference passes (conditional + unconditional), and $w = 0$ equals $s = 1$ (plain conditional prediction, not unconditional).
-- **Assuming zero-initialized convolutions block gradients:** Zero weights/biases mean **zero output shock at step $0$**, *not* dead gradients—nonzero incoming encoder-copy features let backpropagation flow immediately.
+1. **"Explain the forward diffusion process and why the $O(1)$ closed-form shortcut is essential."** — Write the Markov transition $q(x_t \mid x_{t-1}) = \mathcal{N}(\sqrt{1-\beta_t}\, x_{t-1}, \beta_t I)$ and show how $\sqrt{1-\beta_t}$ preserves unit variance. Define $\alpha_t = 1-\beta_t$ and $\bar{\alpha}_t = \prod_{s=1}^t \alpha_s$, giving $x_t = \sqrt{\bar{\alpha}_t}\, x_0 + \sqrt{1-\bar{\alpha}_t}\, \epsilon$. Use the $t=500$ example: collapses $500$ slow sequential loops into one vectorized step, creating exact $(x_t, \epsilon)$ training pairs!
+2. **"How do DDPMs train and sample, and why predict noise $\epsilon$ instead of $x_0$?"** — Small $\beta_t$ keeps reverse transitions Gaussian. Predicting $x_0$ directly causes mode averaging/blur; predicting $\epsilon$ via $\mathcal{L}_{\text{simple}} = \mathbb{E}[\|\epsilon - \epsilon_\theta(x_t, t)\|^2]$ with a sinusoidal time-conditioned U-Net gives stable training. Write the reverse update formula, explain each factor + $z=0$ at $t=1$, and connect to Langevin dynamics (drift + noise).
+3. **"Why is pixel-space diffusion impractical at high resolution, and how do LDMs fix it?"** — Cite the $1000\times1000\times3 = 3\text{M}$-dimension example (100–1000 U-Net steps, up to 1000 GPU days). Explain Stage 1 (frozen VAE/VQGAN compressing into a **3D spatial tensor**, not a flat 1D vector; decoded once at end) and Stage 2 (latent U-Net/DiT + CLIP cross-attention where patches=$Q$, text=$K, V$), enabling consumer-GPU engines like Stable Diffusion and FLUX.
+4. **"Compare Classifier Guidance, Classifier-Free Guidance (CFG), and ControlNet."** — Classifier Guidance uses Bayes' rule with a separate **noise-aware classifier** (extra overhead, fixed classes only). **CFG** trains one model with null-token $\varnothing$ dropout and extrapolates $(1+w)\epsilon_c - w\epsilon_\varnothing$ (open text prompts, $2\times$ per-step cost). **ControlNet** handles exact spatial geometry (poses/edges/depth) via a locked base + trainable encoder copy + **$1\times1$ zero convolutions** (zero step-0 noise shock, immediate nonzero gradients).
+5. **"Compare VAEs, GANs, and Diffusion Models and name key non-art applications."** — Contrast the generative triad: VAEs (ELBO, stable, smooth latents, blurry, fast), GANs (minimax, sharp, 1-pass fast, unstable + mode collapse), Diffusion (noise MSE, stable, top FID + full coverage, slow multi-step sampling mitigated by LDMs). Mention molecular drug design (binding-affinity ligands) and *de novo* protein engineering (**RFDiffusion**, **AlphaFold 3**).
