@@ -40,7 +40,9 @@ jobs:
         run: npm ci
 
       - name: Build Quartz
-        run: npx quartz build
+        env:
+          NODE_OPTIONS: --max-old-space-size=10240
+        run: npx quartz build --concurrency 1
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
