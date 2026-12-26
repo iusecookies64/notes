@@ -13,7 +13,7 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "MSC DSAI/Trimester 4 (Lean)/Applied Financial Analytics/Week 1 - Financial Ratio Analysis, Trend Analysis, and Peer Benchmarking.md",
+                "file": "MSC DSAI/Trimester 4 (Lean)/Deep Learning/Week 1 - Deep Learning Foundations.md",
                 "mode": "preview",
                 "source": false,
                 "backlinks": null,
@@ -21,7 +21,7 @@
                 "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "Week 1 - Financial Ratio Analysis, Trend Analysis, and Peer Benchmarking"
+              "title": "Week 1 - Deep Learning Foundations"
             }
           }
         ]
@@ -185,8 +185,12 @@
       "bases:Create new base": false
     }
   },
-  "active": "fd3cbf3af0c347a2",
+  "active": "4ca88576478b0a7c",
   "lastOpenFiles": [
+    "Mathematics/Probability And Statistics",
+    "Mathematics/Calculus",
+    "MSC DSAI/Trimester 4 (Lean)/Applied Financial Analytics/Week 2 - Cash Flow Analysis and Financial Reporting Anomalies.md",
+    "MSC DSAI/Trimester 4 (Lean)/Applied Financial Analytics/Week 1 - Financial Ratio Analysis, Trend Analysis, and Peer Benchmarking.md",
     "MSC DSAI/Trimester 4 (Lean)/Applied Financial Analytics/Week 3 - Financial Data Visualization and Dashboards.md",
     "MSC DSAI/Trimester 4/Applied Financial Analytics/Week 3 - Financial Data Visualization and Dashboards.md",
     "MSC DSAI/Trimester 4/Financial Risk Analytics/00 - Course Map and Classification Charts.md",
@@ -210,9 +214,6 @@
     "MSC DSAI/Trimester 4/Deep Learning/Week 9 - Generative Adversarial Networks (GANs).md",
     "MSC DSAI/Trimester 4 (Lean)/Deep Learning/Week 13 - Course Recap and Architectural Review.md",
     "MSC DSAI/Trimester 4 (Lean)/Deep Learning/Week 12 - LLM Fine-Tuning, LoRA, RAG, and AI Agents.md",
-    "MSC DSAI/Trimester 4 (Lean)/AI ML Applications In Finance/Week 11 - Generative AI, LLMs, RAG, and Responsible Governance in Finance.md",
-    "MSC DSAI/Trimester 4 (Lean)/Deep Learning/Week 11 - Reinforcement Learning.md",
-    "MSC DSAI/Trimester 4 (Lean)/AI ML Applications In Finance/Week 1 - Digital Economy, Digital Identity, and KYC Infrastructure.md",
     "Mathematics/Introduction To Probability/tmpr23ug98b",
     "Mathematics/Introduction To Probability/tmpsyvnpw_8",
     "Mathematics/Introduction To Probability/tmp2du7ea1g",
@@ -230,7 +231,6 @@
     "MSC DSAI/Trimester 4/Deep Learning/dl_w10_time_conditioned_unet.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w10_noise_schedules.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w10_forward_reverse_chain.webm",
-    "MSC DSAI/Trimester 4/Deep Learning/dl_w12_react_agent_loop.webm",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w12_agentic_rag_and_mas.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w12_rag_pipeline.webp"
   ]
