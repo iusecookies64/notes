@@ -2,11 +2,11 @@
 
 Coordinate the notes for the textbook below, working on one chapter at a time (or the configured batch size) so I can check my quota before you continue.
 
-- **Textbook Name** — An Introduction to Statistical Learning with Applications in Python (ISLP) - James, Witten, Hastie, Tibshirani, Taylor
+- **Textbook Name** — Statistical Inference (2e) - George Casella, Roger L. Berger.pdf
 - **Starting Chapter** — 1
 - **Chapters per batch** — 1
-- **Input directory** — /home/iusecookies64/Desktop/Tushar/notes/tempp/Statistical Learning/extracted
-- **Output directory** — /home/iusecookies64/Desktop/Tushar/notes/content/Machine Learning/ISLP
+- **Input directory** — /home/iusecookies64/Desktop/Tushar/notes/tempp/Statistical Inference/extracted
+- **Output directory** — /home/iusecookies64/Desktop/Tushar/notes/content/Mathematics/Probability And Statistics/Stastical Inference
 - **Reporting style** — Terse (minimal progress pings; link finished notes and flag substantive issues only — no summaries)
 - **Special Instructions** — None
 
