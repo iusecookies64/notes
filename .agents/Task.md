@@ -2,11 +2,11 @@
 
 Coordinate the notes for the textbook below, working on one chapter at a time (or the configured batch size) so I can check my quota before you continue.
 
-- **Textbook Name** — Introduction To Mathematical Statistics (8e).pdf
-- **Starting Chapter** — 1
+- **Textbook Name** — Statistical Inference (2e)
+- **Starting Chapter** — 5
 - **Chapters per batch** — 1
-- **Input directory** — /home/iusecookies64/Desktop/Tushar/notes/tempp/Mathematical Statistics/extracted
-- **Output directory** — /home/iusecookies64/Desktop/Tushar/notes/content/Mathematics/Probability And Statistics/Introduction To Mathematical Statistics
+- **Input directory** — /home/iusecookies64/Desktop/Tushar/notes/tempp/Statistical Inference/extracted
+- **Output directory** — /home/iusecookies64/Desktop/Tushar/notes/content/Mathematics/Probability And Statistics/Stastical Inference
 - **Reporting style** — Terse (minimal progress pings; link finished notes and flag substantive issues only — no summaries)
 - **Special Instructions** — None
 

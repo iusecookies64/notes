@@ -4,24 +4,24 @@
     "type": "split",
     "children": [
       {
-        "id": "c7ee466478b4aa8f",
+        "id": "61a2843d5024f6d0",
         "type": "tabs",
         "children": [
           {
-            "id": "fd3cbf3af0c347a2",
+            "id": "9cbde77091a1a0ac",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "MSC DSAI/Trimester 4 (Lean)/Deep Learning/Week 1 - Deep Learning Foundations.md",
-                "mode": "preview",
+                "file": "Mathematics/Probability And Statistics/Introduction To Mathematical Statistics/01. Probability and Distributions.md",
+                "mode": "source",
                 "source": false,
                 "backlinks": null,
                 "propertiesDisplay": null,
                 "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "Week 1 - Deep Learning Foundations"
+              "title": "01. Probability and Distributions"
             }
           }
         ]
@@ -185,8 +185,9 @@
       "bases:Create new base": false
     }
   },
-  "active": "4ca88576478b0a7c",
+  "active": "9cbde77091a1a0ac",
   "lastOpenFiles": [
+    "MSC DSAI/Trimester 4 (Lean)/Deep Learning/Week 1 - Deep Learning Foundations.md",
     "Machine Learning/ISLP",
     "Mathematics/Probability And Statistics",
     "Mathematics/Calculus",
@@ -228,7 +229,6 @@
     "MSC DSAI/Trimester 4/Deep Learning/dl_w09_adversarial_game_flow.webm",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w10_cfg_and_controlnet.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w10_ldm_architecture.webp",
-    "MSC DSAI/Trimester 4/Deep Learning/dl_w10_ddpm_reverse_step.webm",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w10_time_conditioned_unet.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w10_noise_schedules.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w12_agentic_rag_and_mas.webp",

@@ -1,4 +1,4 @@
-### Generate Theory Notes Prompt
+# Generate Theory Notes Prompt
 
 We are in the process of developing notes for the book Calculus And Analytic Geometry (9ed). For this task you have to create notes for below mentioned sections and add them to the note @content/Mathematics/Calculus And Analytic Geometry (9e)/08. Infinite Series.md,
 
@@ -13,19 +13,23 @@ The section(s) are extracted as images and are present in the following page ran
 
 Coordinate the notes for the textbook below, working on one chapter at a time (or the configured batch size) so I can check my quota before you continue.
 
-- **Textbook Name** — Statistical Inference (2e) - George Casella, Roger L. Berger.pdf
-- **Starting Chapter** — 1
+- **Textbook Name** — Statistical Inference (2e)
+- **Starting Chapter** — 5
 - **Chapters per batch** — 1
 - **Input directory** — /home/iusecookies64/Desktop/Tushar/notes/tempp/Statistical Inference/extracted
 - **Output directory** — /home/iusecookies64/Desktop/Tushar/notes/content/Mathematics/Probability And Statistics/Stastical Inference
 - **Reporting style** — Terse (minimal progress pings; link finished notes and flag substantive issues only — no summaries)
 - **Special Instructions** — None
 
-1. Use the `contents/` images in the input directory to map each top-level section’s start and end pages (grouping subsections like `X.Y.1` under `X.Y`). Confirm the filename-to-printed-page offset on the chapter’s first page, and always inspect the `Problems` page since the last section often finishes above `Problems`. Save a short outline with draft numbers, full page ranges (including subsections), and the absolute input path in `tempp/<book-id>/ch<number>-work/outline.md`.
-2. Assign one fresh-context subagent per top-level included section (no shared conversation history). Give each writer the **full chapter outline** and **absolute image paths**, but instruct them to read **only their assigned pages** unless a table, figure, or data item referenced in their section sits on another page (log any extra page opened and why). Give the chapter opener to the first writer.
-3. Have every writer follow `AGENTS.md` for notes and active recall. Include all theory, proofs, worked examples, starred sections, and recaps; skip practice exercises. Use placeholders for textbook figures. Write all prose and example wording in original conversational phrasing (keeping formulas, data, tables, and formal definitions exact) to avoid verbatim copying. Flag obvious textbook typos or discrepancies briefly in a callout. **This is strictly a note-writing task — do not run or verify any code or scripts.**
-4. Ask each writer to save two files in the work folder, numbered in reading order. For example, `01.md` starts with `# 3.1 Section Title` and the actual printed page range; `01.index.md` starts with `## 3.1 Section Title`. Leave dividers and `# Skeleton Index` to the merger.
-5. Keep writer completion reports brief: file paths, actual printed page range, any extra pages opened and why, missing cross-page floats, and substantive errata only. Trust their reports — do not reread drafts or ask them to paste notes into chat. If interrupted, check which `XX.md`/`XX.index.md` pairs already exist and resume only unfinished sections from `outline.md`.
+1. Use the `contents/` images in the input directory to map each top-level section’s start and end pages (grouping subsections like `X.Y.1` under `X.Y`). Write an outline file essentially replicating the contents information that you read in the images. Also in that file mention input directory, image structure, and the guidelines file `AGENTS.md` and generic chapter/section agnostic description for the task at hand which is as follows,
+    - The subagent (writer) get's assigned chapter and section in it. The writer should find page number for it's relevant section and then open the images starting that page and keep opening next page until the section ends. And it may open other pages if required to reference any previous diagram/table or something else which is used in current section (but this it should do only when absolutely necessary).
+    - Once it has read through the content, then it should start with writing the notes for that section, it should create save two files, one containing the notes and other containing the skeleton index. The files should be named as follows,
+        1. The notes file names as section number e.g. `XY.md`.
+        2. The index file should be named as `XY.index.md`.
+This way to each new subagent you can used this common instruction file and just provide the assigned chapter and section (token efficiency).
+2. You Don't have to open textbook pages yourself, there is no offset in textbook page number and images name, they are completely in sync.
+3. Once a chapter is finished (all writers finished), you don't have to manually check their work, trust their reports.
+4. If interrupted, check which `XX.md`/`XX.index.md` pairs already exist and resume only unfinished sections.
 
 Once all sections are ready, run this from the repository root with the actual paths, section count, and a cross-platform-safe filename (e.g., use `-` instead of `:`):
 
@@ -33,11 +37,11 @@ Once all sections are ready, run this from the repository root with the actual p
 python scripts/merge_chapter.py --work-dir "<work folder>" --sections <count> --output "<output directory>/03. Chapter Title.md"
 ```
 
-After a successful merge, remove `outline.md` and the empty work folder, link me to the finished note(s), and flag any substantive issues. **Ask me before starting the next chapter, optional/starred chapter, or appendix.**
+After a successful merge, link me to the finished note(s), and flag any substantive issues. Don't give me summaries of the work, only form that it is done. **Ask me before starting the next chapter, optional/starred chapter, or appendix.**
 
 ---
 
-### Generate Problem Solutions Prompt
+# Generate Problem Solutions Prompt
 
 We are in the process of developing notes for the book Calculus And Analytic Geometry (9ed).
 
