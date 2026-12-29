@@ -3,7 +3,7 @@
 Coordinate the notes for the textbook below, working on one chapter at a time (or the configured batch size) so I can check my quota before you continue.
 
 - **Textbook Name** — Statistical Inference (2e)
-- **Starting Chapter** — 5
+- **Starting Chapter** — 6
 - **Chapters per batch** — 1
 - **Input directory** — /home/iusecookies64/Desktop/Tushar/notes/tempp/Statistical Inference/extracted
 - **Output directory** — /home/iusecookies64/Desktop/Tushar/notes/content/Mathematics/Probability And Statistics/Stastical Inference
