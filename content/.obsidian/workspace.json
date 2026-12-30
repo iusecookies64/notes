@@ -11,17 +11,10 @@
             "id": "9cbde77091a1a0ac",
             "type": "leaf",
             "state": {
-              "type": "markdown",
-              "state": {
-                "file": "Mathematics/Probability And Statistics/Introduction To Mathematical Statistics/01. Probability and Distributions.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": null,
-                "propertiesDisplay": null,
-                "inlineTitle": null
-              },
+              "type": "empty",
+              "state": {},
               "icon": "lucide-file",
-              "title": "01. Probability and Distributions"
+              "title": "New tab"
             }
           }
         ]
@@ -185,8 +178,11 @@
       "bases:Create new base": false
     }
   },
-  "active": "9cbde77091a1a0ac",
+  "active": "4ca88576478b0a7c",
   "lastOpenFiles": [
+    "Mathematics/FLT Proof/transcript/Chapter 2 - Basic of Sets and Number Theory.md",
+    "Mathematics/FLT Proof/transcript/Chapter 1 - Introduction.md",
+    "Mathematics/Probability And Statistics/Introduction To Mathematical Statistics/01. Probability and Distributions.md",
     "MSC DSAI/Trimester 4 (Lean)/Deep Learning/Week 1 - Deep Learning Foundations.md",
     "Machine Learning/ISLP",
     "Mathematics/Probability And Statistics",
@@ -213,9 +209,6 @@
     "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 2 - Regulatory Framework for Credit Risk.md",
     "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 3 - Management of Credit Risk I.md",
     "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 1 - Introduction to Banking, Credit Products and Legal Aspects.md",
-    "MSC DSAI/Trimester 4/Deep Learning/Week 9 - Generative Adversarial Networks (GANs).md",
-    "MSC DSAI/Trimester 4 (Lean)/Deep Learning/Week 13 - Course Recap and Architectural Review.md",
-    "MSC DSAI/Trimester 4 (Lean)/Deep Learning/Week 12 - LLM Fine-Tuning, LoRA, RAG, and AI Agents.md",
     "Mathematics/Introduction To Probability/tmpr23ug98b",
     "Mathematics/Introduction To Probability/tmpsyvnpw_8",
     "Mathematics/Introduction To Probability/tmp2du7ea1g",
