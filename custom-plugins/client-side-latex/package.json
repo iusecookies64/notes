@@ -1,0 +1,14 @@
+{
+  "name": "client-side-latex",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./index.js",
+  "quartz": {
+    "name": "client-side-latex",
+    "displayName": "Client-side LaTeX",
+    "category": "transformer",
+    "quartzVersion": ">=5.1.0",
+    "defaultOrder": 80
+  }
+}
