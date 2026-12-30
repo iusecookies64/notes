@@ -8,13 +8,20 @@
         "type": "tabs",
         "children": [
           {
-            "id": "9cbde77091a1a0ac",
+            "id": "fac00a4c3e79c087",
             "type": "leaf",
             "state": {
-              "type": "empty",
-              "state": {},
+              "type": "markdown",
+              "state": {
+                "file": "Mathematics/Linear Algebra (Strang)/01. Vectors And Matrices.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
+              },
               "icon": "lucide-file",
-              "title": "New tab"
+              "title": "01. Vectors And Matrices"
             }
           }
         ]
@@ -178,11 +185,26 @@
       "bases:Create new base": false
     }
   },
-  "active": "4ca88576478b0a7c",
+  "active": "fac00a4c3e79c087",
   "lastOpenFiles": [
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/07. Multiple Regression - Estimation.md",
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/tmpufarsbqb",
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/06. Simple Linear Regression.md",
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/05. Distribution of Quadratic Forms in y.md",
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/04. Multivariate Normal Distribution.md",
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/tmpzsu0blrr",
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/03. Random Vectors and Matrices.md",
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/tmpkt6k0ngy",
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/02. Matrix Algebra.md",
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/tmpqnz1yub3",
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/01. Introduction.md",
+    "Mathematics/Probability And Statistics/Introduction To Mathematical Statistics/03. Some Special Distributions.md",
+    "Mathematics/Probability And Statistics/Introduction To Mathematical Statistics/02. Multivariate Distributions.md",
+    "Mathematics/Probability And Statistics/Introduction To Mathematical Statistics/01. Probability and Distributions.md",
+    "Mathematics/Linear Algebra (Strang)/01. Vectors And Matrices.md",
+    "Mathematics/Calculus/Calculus And Analytic Geometry (9e)/01. Limits And Continuity.md",
     "Mathematics/FLT Proof/transcript/Chapter 2 - Basic of Sets and Number Theory.md",
     "Mathematics/FLT Proof/transcript/Chapter 1 - Introduction.md",
-    "Mathematics/Probability And Statistics/Introduction To Mathematical Statistics/01. Probability and Distributions.md",
     "MSC DSAI/Trimester 4 (Lean)/Deep Learning/Week 1 - Deep Learning Foundations.md",
     "Machine Learning/ISLP",
     "Mathematics/Probability And Statistics",
@@ -198,28 +220,13 @@
     "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 5 - Management of Credit Risk III.md",
     "MSC DSAI/Trimester 4 (Lean)/00 - Trimester 4 (Lean) Exam Roadmap.md",
     "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 4 - Management of Credit Risk II.md",
-    "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 12 - Value at Risk for Credit Risk.md",
-    "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 13 - Risk Pricing, RAROC and Economic Capital Modelling.md",
-    "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 11 - Credit Risk Modelling - Securitisation of Loan Portfolios.md",
-    "MSC DSAI/Trimester 4 (Lean)/Deep Learning/Week 9 - Generative Adversarial Networks (GANs).md",
-    "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 9 - Credit Risk Modelling - Corporate Credit Rating Models.md",
-    "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 6 - Credit Risk Modelling - Estimation of PD.md",
-    "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 8 - Credit Risk Modelling - Retail Credit Scorecards.md",
-    "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 10 - Credit Risk Modelling - Counterparty Credit Risk.md",
-    "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 2 - Regulatory Framework for Credit Risk.md",
-    "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 3 - Management of Credit Risk I.md",
-    "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 1 - Introduction to Banking, Credit Products and Legal Aspects.md",
     "Mathematics/Introduction To Probability/tmpr23ug98b",
     "Mathematics/Introduction To Probability/tmpsyvnpw_8",
     "Mathematics/Introduction To Probability/tmp2du7ea1g",
-    "Mathematics/Introduction To Probability/tmp6f7t1bj3",
-    "Mathematics/Introduction To Probability/tmpi__nvdle",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w09_cdcgan_mnist_grid.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w09_bigan_architecture.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w09_dcgan_cgan_cyclegan_architectures.webp",
-    "MSC DSAI/Trimester 4/Deep Learning/dl_w09_js_vs_wasserstein_animation.webm",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w09_loss_saturation_and_oscillation.webp",
-    "MSC DSAI/Trimester 4/Deep Learning/dl_w09_adversarial_game_flow.webm",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w10_cfg_and_controlnet.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w10_ldm_architecture.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w10_time_conditioned_unet.webp",
