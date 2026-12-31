@@ -13,7 +13,7 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Mathematics/Linear Algebra (Strang)/01. Vectors And Matrices.md",
+                "file": "Mathematics/Linear Algebra (Strang)/02. Solving Linear Equations.md",
                 "mode": "source",
                 "source": false,
                 "backlinks": null,
@@ -21,7 +21,7 @@
                 "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "01. Vectors And Matrices"
+              "title": "02. Solving Linear Equations"
             }
           }
         ]
@@ -187,6 +187,9 @@
   },
   "active": "fac00a4c3e79c087",
   "lastOpenFiles": [
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/12. Analysis-of-Variance Models.md",
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/tmpojccxltq",
+    "Mathematics/Linear Algebra (Strang)/01. Vectors And Matrices.md",
     "Mathematics/Probability And Statistics/Linear Models In Statistics/07. Multiple Regression - Estimation.md",
     "Mathematics/Probability And Statistics/Linear Models In Statistics/tmpufarsbqb",
     "Mathematics/Probability And Statistics/Linear Models In Statistics/06. Simple Linear Regression.md",
@@ -201,7 +204,6 @@
     "Mathematics/Probability And Statistics/Introduction To Mathematical Statistics/03. Some Special Distributions.md",
     "Mathematics/Probability And Statistics/Introduction To Mathematical Statistics/02. Multivariate Distributions.md",
     "Mathematics/Probability And Statistics/Introduction To Mathematical Statistics/01. Probability and Distributions.md",
-    "Mathematics/Linear Algebra (Strang)/01. Vectors And Matrices.md",
     "Mathematics/Calculus/Calculus And Analytic Geometry (9e)/01. Limits And Continuity.md",
     "Mathematics/FLT Proof/transcript/Chapter 2 - Basic of Sets and Number Theory.md",
     "Mathematics/FLT Proof/transcript/Chapter 1 - Introduction.md",
@@ -219,10 +221,8 @@
     "MSC DSAI/Trimester 4/Financial Risk Analytics/Week 5 - Management of Credit Risk III.md",
     "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 5 - Management of Credit Risk III.md",
     "MSC DSAI/Trimester 4 (Lean)/00 - Trimester 4 (Lean) Exam Roadmap.md",
-    "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 4 - Management of Credit Risk II.md",
     "Mathematics/Introduction To Probability/tmpr23ug98b",
     "Mathematics/Introduction To Probability/tmpsyvnpw_8",
-    "Mathematics/Introduction To Probability/tmp2du7ea1g",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w09_cdcgan_mnist_grid.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w09_bigan_architecture.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w09_dcgan_cgan_cyclegan_architectures.webp",
