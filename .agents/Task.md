@@ -2,11 +2,11 @@
 
 Coordinate the notes for the textbook below, working on one chapter at a time (or the configured batch size) so I can check my quota before you continue.
 
-- **Textbook Name** — Sampling Techniques (3e) - William G. Cochran
-- **Starting Chapter** — 1
+- **Textbook Name** — Linear Models in Statistics (2e) - Alvin C. Rencher, G. Bruce Schaalje
+- **Starting Chapter** — 13
 - **Chapters per batch** — 1
-- **Input directory** — /home/iusecookies64/Desktop/Tushar/notes/tempp/Sampling Techniques/extracted
-- **Output directory** — /home/iusecookies64/Desktop/Tushar/notes/content/Mathematics/Probability And Statistics/Sampling Techniques
+- **Input directory** — C:\Users\tragh\Desktop\Tushar\notes\tempp\Linear Models In Statistics\extracted
+- **Output directory** — C:\Users\tragh\Desktop\Tushar\notes\content\Mathematics\Probability And Statistics\Linear Models In Statistics
 - **Reporting style** — Terse (minimal progress pings; link finished notes and flag substantive issues only — no summaries)
 - **Special Instructions** — Any R code must be converted to python
 

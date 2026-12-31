@@ -13,13 +13,13 @@ The section(s) are extracted as images and are present in the following page ran
 
 Coordinate the notes for the textbook below, working on one chapter at a time (or the configured batch size) so I can check my quota before you continue.
 
-- **Textbook Name** — Statistical Inference (2e)
-- **Starting Chapter** — 5
+- **Textbook Name** — Sampling Techniques (3e) - William G. Cochran
+- **Starting Chapter** — 1
 - **Chapters per batch** — 1
-- **Input directory** — /home/iusecookies64/Desktop/Tushar/notes/tempp/Statistical Inference/extracted
-- **Output directory** — /home/iusecookies64/Desktop/Tushar/notes/content/Mathematics/Probability And Statistics/Stastical Inference
+- **Input directory** — /home/iusecookies64/Desktop/Tushar/notes/tempp/Sampling Techniques/extracted
+- **Output directory** — /home/iusecookies64/Desktop/Tushar/notes/content/Mathematics/Probability And Statistics/Sampling Techniques
 - **Reporting style** — Terse (minimal progress pings; link finished notes and flag substantive issues only — no summaries)
-- **Special Instructions** — None
+- **Special Instructions** — Any R code must be converted to python
 
 1. Use the `contents/` images in the input directory to map each top-level section’s start and end pages (grouping subsections like `X.Y.1` under `X.Y`). Write an outline file essentially replicating the contents information that you read in the images. Also in that file mention input directory, image structure, and the guidelines file `AGENTS.md` and generic chapter/section agnostic description for the task at hand which is as follows,
     - The subagent (writer) get's assigned chapter and section in it. The writer should find page number for it's relevant section and then open the images starting that page and keep opening next page until the section ends. And it may open other pages if required to reference any previous diagram/table or something else which is used in current section (but this it should do only when absolutely necessary).
