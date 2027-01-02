@@ -13,7 +13,7 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Mathematics/Linear Algebra (Strang)/02. Solving Linear Equations.md",
+                "file": "Mathematics/Linear Algebra (Strang)/03. The Four Fundamental Subspaces.md",
                 "mode": "source",
                 "source": false,
                 "backlinks": null,
@@ -21,10 +21,28 @@
                 "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "02. Solving Linear Equations"
+              "title": "03. The Four Fundamental Subspaces"
+            }
+          },
+          {
+            "id": "f465ff005a94da3b",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Mathematics/Linear Algebra (Strang)/03. The Four Fundamental Subspaces.md",
+                "mode": "preview",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
+              },
+              "icon": "lucide-file",
+              "title": "03. The Four Fundamental Subspaces"
             }
           }
-        ]
+        ],
+        "currentTab": 1
       }
     ],
     "direction": "vertical"
@@ -185,8 +203,9 @@
       "bases:Create new base": false
     }
   },
-  "active": "fac00a4c3e79c087",
+  "active": "f465ff005a94da3b",
   "lastOpenFiles": [
+    "Mathematics/Linear Algebra (Strang)/02. Solving Linear Equations.md",
     "Mathematics/Probability And Statistics/Linear Models In Statistics/12. Analysis-of-Variance Models.md",
     "Mathematics/Probability And Statistics/Linear Models In Statistics/tmpojccxltq",
     "Mathematics/Linear Algebra (Strang)/01. Vectors And Matrices.md",
@@ -220,7 +239,6 @@
     "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 7 - Credit Risk Modelling - Estimation of EAD and LGD.md",
     "MSC DSAI/Trimester 4/Financial Risk Analytics/Week 5 - Management of Credit Risk III.md",
     "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 5 - Management of Credit Risk III.md",
-    "MSC DSAI/Trimester 4 (Lean)/00 - Trimester 4 (Lean) Exam Roadmap.md",
     "Mathematics/Introduction To Probability/tmpr23ug98b",
     "Mathematics/Introduction To Probability/tmpsyvnpw_8",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w09_cdcgan_mnist_grid.webp",
