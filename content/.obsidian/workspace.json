@@ -13,7 +13,7 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Mathematics/Linear Algebra (Strang)/03. The Four Fundamental Subspaces.md",
+                "file": "Mathematics/Linear Algebra (Strang)/04. Orthogonality.md",
                 "mode": "source",
                 "source": false,
                 "backlinks": null,
@@ -21,7 +21,7 @@
                 "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "03. The Four Fundamental Subspaces"
+              "title": "04. Orthogonality"
             }
           },
           {
@@ -30,19 +30,18 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Mathematics/Linear Algebra (Strang)/03. The Four Fundamental Subspaces.md",
-                "mode": "preview",
+                "file": "Mathematics/Linear Algebra (Strang)/04. Orthogonality.md",
+                "mode": "source",
                 "source": false,
                 "backlinks": null,
                 "propertiesDisplay": null,
                 "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "03. The Four Fundamental Subspaces"
+              "title": "04. Orthogonality"
             }
           }
-        ],
-        "currentTab": 1
+        ]
       }
     ],
     "direction": "vertical"
@@ -203,8 +202,18 @@
       "bases:Create new base": false
     }
   },
-  "active": "f465ff005a94da3b",
+  "active": "fac00a4c3e79c087",
   "lastOpenFiles": [
+    "Mathematics/Probability And Statistics/Sampling Techniques/05A. Further Aspects of Stratified Sampling.md",
+    "Mathematics/Probability And Statistics/Sampling Techniques/05. Stratified Random Sampling.md",
+    "Mathematics/Probability And Statistics/Sampling Techniques/04. The Estimation of Sample Size.md",
+    "Mathematics/Linear Algebra (Strang)/03. The Four Fundamental Subspaces.md",
+    "Mathematics/Linear Algebra (Strang)/04. Orthogonality.md",
+    "Mathematics/Probability And Statistics/Sampling Techniques/03. Sampling Proportions and Percentages.md",
+    "Mathematics/Probability And Statistics/Sampling Techniques/02. Simple Random Sampling.md",
+    "Mathematics/Probability And Statistics/Sampling Techniques/01. Introduction.md",
+    "Mathematics/Probability And Statistics/Sampling Techniques",
+    "Mathematics/Probability And Statistics/Linear Models In Statistics/18. Additional Models.md",
     "Mathematics/Linear Algebra (Strang)/02. Solving Linear Equations.md",
     "Mathematics/Probability And Statistics/Linear Models In Statistics/12. Analysis-of-Variance Models.md",
     "Mathematics/Probability And Statistics/Linear Models In Statistics/tmpojccxltq",
@@ -230,17 +239,7 @@
     "Machine Learning/ISLP",
     "Mathematics/Probability And Statistics",
     "Mathematics/Calculus",
-    "MSC DSAI/Trimester 4 (Lean)/Applied Financial Analytics/Week 2 - Cash Flow Analysis and Financial Reporting Anomalies.md",
-    "MSC DSAI/Trimester 4 (Lean)/Applied Financial Analytics/Week 1 - Financial Ratio Analysis, Trend Analysis, and Peer Benchmarking.md",
-    "MSC DSAI/Trimester 4 (Lean)/Applied Financial Analytics/Week 3 - Financial Data Visualization and Dashboards.md",
-    "MSC DSAI/Trimester 4/Applied Financial Analytics/Week 3 - Financial Data Visualization and Dashboards.md",
-    "MSC DSAI/Trimester 4/Financial Risk Analytics/00 - Course Map and Classification Charts.md",
-    "MSC DSAI/Trimester 4/Financial Risk Analytics/Week 7 - Credit Risk Modelling - Estimation of EAD and LGD.md",
-    "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 7 - Credit Risk Modelling - Estimation of EAD and LGD.md",
-    "MSC DSAI/Trimester 4/Financial Risk Analytics/Week 5 - Management of Credit Risk III.md",
-    "MSC DSAI/Trimester 4 (Lean)/Financial Risk Analytics/Week 5 - Management of Credit Risk III.md",
     "Mathematics/Introduction To Probability/tmpr23ug98b",
-    "Mathematics/Introduction To Probability/tmpsyvnpw_8",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w09_cdcgan_mnist_grid.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w09_bigan_architecture.webp",
     "MSC DSAI/Trimester 4/Deep Learning/dl_w09_dcgan_cgan_cyclegan_architectures.webp",
